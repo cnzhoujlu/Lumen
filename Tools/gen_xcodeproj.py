@@ -23,6 +23,9 @@ TARGET_NAME = "LumenApp"
 BUNDLE_ID = "com.lumen.app"
 DEPLOYMENT_TARGET = "17.0"
 SOURCE_DIR = "Lumen"
+TEST_DIR = "LumenUITests"
+TEST_TARGET_NAME = "LumenAppUITests"
+TEST_BUNDLE_ID = BUNDLE_ID + ".uitests"
 
 # Stable 24-hex identifiers derived from a seed string (Xcode only needs them
 # to be unique and uppercase; stability keeps diffs small).
@@ -30,9 +33,11 @@ def oid(seed: str) -> str:
     return hashlib.md5(seed.encode("utf-8")).hexdigest()[:24].upper()
 
 
-def swift_files() -> list[str]:
+def swift_files(directory: str = SOURCE_DIR) -> list[str]:
     found: list[str] = []
-    base = os.path.join(ROOT, SOURCE_DIR)
+    base = os.path.join(ROOT, directory)
+    if not os.path.isdir(base):
+        return found
     for dirpath, _dirnames, filenames in os.walk(base):
         for name in filenames:
             if name.endswith(".swift"):
@@ -81,7 +86,8 @@ def build_group(name: str, path: str, children: list[str], objects: list[str], d
 
 
 def main() -> int:
-    sources = swift_files()
+    sources = swift_files(SOURCE_DIR)
+    test_sources = swift_files(TEST_DIR)
     assets = asset_catalogs()
     if not sources:
         print("no Swift files found under", SOURCE_DIR)
@@ -122,6 +128,38 @@ def main() -> int:
         file_refs.append(fid)
         build_files.append(bid)
         sources_children.append((path, fid))
+
+    # File references + build files for the UI test bundle.
+    test_children: list[str] = []
+    test_build_files: list[str] = []
+    for path in test_sources:
+        fid = oid("testfile:" + path)
+        bid = oid("testbuild:" + path)
+        name = os.path.basename(path)
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{fid} /* {name} */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\tlastKnownFileType = sourcecode.swift;",
+                    f'\t\t\tpath = "{name}";',
+                    '\t\t\tsourceTree = "<group>";',
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{bid} /* {name} in Sources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {fid} /* {name} */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        test_children.append(fid)
+        test_build_files.append(bid)
 
     # Asset catalog references.
     resource_children = []
@@ -208,6 +246,10 @@ def main() -> int:
 
     source_group = build_group("Lumen", SOURCE_DIR, source_group_children, objects, 0)
 
+    test_group_id = None
+    if test_children:
+        test_group_id = build_group("LumenUITests", TEST_DIR, test_children, objects, 0)
+
     products_group_id = oid("group:Products")
     main_group_id = oid("group:main")
     product_ref = oid("product:app")
@@ -231,6 +273,13 @@ def main() -> int:
                 "\t\t\tisa = PBXGroup;",
                 "\t\t\tchildren = (",
                 f"\t\t\t\t{product_ref} /* {TARGET_NAME}.app */,",
+                *(
+                    [
+                        f"\t\t\t\t{oid('product:tests')} /* {TEST_TARGET_NAME}.xctest */,"
+                    ]
+                    if test_children
+                    else []
+                ),
                 "\t\t\t);",
                 "\t\t\tname = Products;",
                 '\t\t\tsourceTree = "<group>";',
@@ -238,7 +287,23 @@ def main() -> int:
             ]
         )
     )
+    if test_children:
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{oid('product:tests')} /* {TEST_TARGET_NAME}.xctest */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\texplicitFileType = wrapper.cfbundle;",
+                    "\t\t\tincludeInIndex = 0;",
+                    f"\t\t\tpath = {TEST_TARGET_NAME}.xctest;",
+                    '\t\t\tsourceTree = BUILT_PRODUCTS_DIR;',
+                    "\t\t};",
+                ]
+            )
+        )
     main_children = [source_group]
+    if test_group_id:
+        main_children.append(test_group_id)
     main_children.extend(asset_groups)
     main_children.append(products_group_id)
     objects.append(
@@ -327,6 +392,111 @@ def main() -> int:
             ]
         )
     )
+
+    # ------------------------------------------------------------------
+    # UI test bundle (LumenAppUITests)
+    # ------------------------------------------------------------------
+    test_target_id = None
+    if test_children:
+        test_target_id = oid("target:uitests")
+        test_sources_phase = oid("testphase:sources")
+        test_frameworks_phase = oid("testphase:frameworks")
+        test_resources_phase = oid("testphase:resources")
+
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{test_sources_phase} /* Sources */ = {{",
+                    "\t\t\tisa = PBXSourcesBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    *[f"\t\t\t\t{b}," for b in test_build_files],
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{test_frameworks_phase} /* Frameworks */ = {{",
+                    "\t\t\tisa = PBXFrameworksBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{test_resources_phase} /* Resources */ = {{",
+                    "\t\t\tisa = PBXResourcesBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+
+        # The UI test bundle depends on the app so `xcodebuild test` builds and
+        # installs the host app before running the tests.
+        proxy_id = oid("proxy:app")
+        dependency_id = oid("dependency:app")
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{proxy_id} /* PBXContainerItemProxy */ = {{",
+                    "\t\t\tisa = PBXContainerItemProxy;",
+                    f"\t\t\tcontainerPortal = {project_id} /* Project object */;",
+                    "\t\t\tproxyType = 1;",
+                    f"\t\t\tremoteGlobalIDString = {target_id};",
+                    f"\t\t\tremoteInfo = {TARGET_NAME};",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{dependency_id} /* PBXTargetDependency */ = {{",
+                    "\t\t\tisa = PBXTargetDependency;",
+                    f"\t\t\ttarget = {target_id} /* {TARGET_NAME} */;",
+                    f"\t\t\ttargetProxy = {proxy_id} /* PBXContainerItemProxy */;",
+                    "\t\t};",
+                ]
+            )
+        )
+
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{test_target_id} /* {TEST_TARGET_NAME} */ = {{",
+                    "\t\t\tisa = PBXNativeTarget;",
+                    f"\t\t\tbuildConfigurationList = {oid('cfglist:uitests')} /* Build configuration list for PBXNativeTarget \"{TEST_TARGET_NAME}\" */;",
+                    "\t\t\tbuildPhases = (",
+                    f"\t\t\t\t{test_sources_phase} /* Sources */,",
+                    f"\t\t\t\t{test_frameworks_phase} /* Frameworks */,",
+                    f"\t\t\t\t{test_resources_phase} /* Resources */,",
+                    "\t\t\t);",
+                    "\t\t\tbuildRules = (",
+                    "\t\t\t);",
+                    "\t\t\tdependencies = (",
+                    f"\t\t\t\t{dependency_id} /* PBXTargetDependency */,",
+                    "\t\t\t);",
+                    f"\t\t\tname = {TEST_TARGET_NAME};",
+                    f"\t\t\tproductName = {TEST_TARGET_NAME};",
+                    f"\t\t\tproductReference = {oid('product:tests')} /* {TEST_TARGET_NAME}.xctest */;",
+                    "\t\t\tproductType = \"com.apple.product-type.bundle.ui-testing\";",
+                    "\t\t};",
+                ]
+            )
+        )
 
     debug_id = oid("config:project:debug")
     release_id = oid("config:project:release")
@@ -457,6 +627,58 @@ def main() -> int:
         )
     )
 
+    if test_target_id:
+        test_debug_id = oid("config:uitests:debug")
+        test_release_id = oid("config:uitests:release")
+        test_settings = [
+            "CODE_SIGN_STYLE = Automatic;",
+            "CURRENT_PROJECT_VERSION = 1;",
+            "GENERATE_INFOPLIST_FILE = YES;",
+            "IPHONEOS_DEPLOYMENT_TARGET = %s;" % DEPLOYMENT_TARGET,
+            "LD_RUNPATH_SEARCH_PATHS = (",
+            '\t\t\t\t\t"$(inherited)",',
+            '\t\t\t\t\t"@executable_path/Frameworks",',
+            '\t\t\t\t\t"@loader_path/Frameworks",',
+            "\t\t\t\t);",
+            "MARKETING_VERSION = 1.0;",
+            "PRODUCT_BUNDLE_IDENTIFIER = %s;" % TEST_BUNDLE_ID,
+            "PRODUCT_NAME = \"$(TARGET_NAME)\";",
+            "SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";",
+            "SWIFT_EMIT_LOC_STRINGS = NO;",
+            "SWIFT_VERSION = 5.0;",
+            "TARGETED_DEVICE_FAMILY = \"1,2\";",
+            "TEST_TARGET_NAME = %s;" % TARGET_NAME,
+        ]
+        for config_id, config_name in ((test_debug_id, "Debug"), (test_release_id, "Release")):
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{config_id} /* {config_name} */ = {{",
+                        "\t\t\tisa = XCBuildConfiguration;",
+                        "\t\t\tbuildSettings = {",
+                        *["\t\t\t\t" + line for line in test_settings],
+                        "\t\t\t};",
+                        f"\t\t\tname = {config_name};",
+                        "\t\t};",
+                    ]
+                )
+            )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{oid('cfglist:uitests')} /* Build configuration list for PBXNativeTarget \"{TEST_TARGET_NAME}\" */ = {{",
+                    "\t\t\tisa = XCConfigurationList;",
+                    "\t\t\tbuildConfigurations = (",
+                    f"\t\t\t\t{test_debug_id} /* Debug */,",
+                    f"\t\t\t\t{test_release_id} /* Release */,",
+                    "\t\t\t);",
+                    "\t\t\tdefaultConfigurationIsVisible = 0;",
+                    "\t\t\tdefaultConfigurationName = Release;",
+                    "\t\t};",
+                ]
+            )
+        )
+
     objects.append(
         "\n".join(
             [
@@ -501,6 +723,16 @@ def main() -> int:
                 f"\t\t\t\t\t{target_id} = {{",
                 "\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;",
                 "\t\t\t\t\t};",
+                *(
+                    [
+                        f"\t\t\t\t\t{test_target_id} = {{",
+                        "\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;",
+                        f"\t\t\t\t\t\tTestTargetID = {target_id};",
+                        "\t\t\t\t\t};",
+                    ]
+                    if test_target_id
+                    else []
+                ),
                 "\t\t\t\t};",
                 "\t\t\t};",
                 f"\t\t\tbuildConfigurationList = {oid('cfglist:project')} /* Build configuration list for PBXProject \"{PROJECT_NAME}\" */;",
@@ -518,6 +750,11 @@ def main() -> int:
                 "\t\t\tprojectRoot = \"\";",
                 "\t\t\ttargets = (",
                 f"\t\t\t\t{target_id} /* {TARGET_NAME} */,",
+                *(
+                    [f"\t\t\t\t{test_target_id} /* {TEST_TARGET_NAME} */,"]
+                    if test_target_id
+                    else []
+                ),
                 "\t\t\t);",
                 "\t\t};",
             ]
@@ -536,6 +773,10 @@ def main() -> int:
         "/* Begin PBXBuildFile section */",
         *[o for o in objects if "isa = PBXBuildFile;" in o],
         "/* End PBXBuildFile section */",
+        "",
+        "/* Begin PBXContainerItemProxy section */",
+        *[o for o in objects if "isa = PBXContainerItemProxy;" in o],
+        "/* End PBXContainerItemProxy section */",
         "",
         "/* Begin PBXFileReference section */",
         *[o for o in objects if "isa = PBXFileReference;" in o],
@@ -564,6 +805,10 @@ def main() -> int:
         "/* Begin PBXSourcesBuildPhase section */",
         *[o for o in objects if "isa = PBXSourcesBuildPhase;" in o],
         "/* End PBXSourcesBuildPhase section */",
+        "",
+        "/* Begin PBXTargetDependency section */",
+        *[o for o in objects if "isa = PBXTargetDependency;" in o],
+        "/* End PBXTargetDependency section */",
         "",
         "/* Begin XCBuildConfiguration section */",
         *[o for o in objects if "isa = XCBuildConfiguration;" in o],
@@ -597,6 +842,30 @@ def main() -> int:
     with open(os.path.join(proj_dir, "project.pbxproj"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(pbxproj))
 
+    extra_build_entry = ""
+    extra_testables = ""
+    if test_target_id:
+        extra_build_entry = f"""         <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{test_target_id}"
+               BuildableName = "{TEST_TARGET_NAME}.xctest"
+               BlueprintName = "{TEST_TARGET_NAME}"
+               ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+"""
+        extra_testables = f"""         <TestableReference skipped = "NO" parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{test_target_id}"
+               BuildableName = "{TEST_TARGET_NAME}.xctest"
+               BlueprintName = "{TEST_TARGET_NAME}"
+               ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+"""
+
     scheme = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion = "1600" version = "1.7">
    <BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">
@@ -610,11 +879,11 @@ def main() -> int:
                ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-      </BuildActionEntries>
+{extra_build_entry}      </BuildActionEntries>
    </BuildAction>
    <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
-      </Testables>
+{extra_testables}      </Testables>
    </TestAction>
    <LaunchAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
       <BuildableProductRunnable runnableDebuggingMode = "0">

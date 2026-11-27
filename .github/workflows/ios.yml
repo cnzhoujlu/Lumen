@@ -1,4 +1,4 @@
-name: iOS Build
+name: iOS Build & UI Tests
 
 on:
   push:
@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-build-${{ github.ref }}
+  group: ios-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build LumenApp for iOS Simulator
+  build-and-test:
+    name: Build, run UI tests and capture screenshots
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -23,7 +23,7 @@ jobs:
       - name: Show toolchain
         run: |
           xcodebuild -version
-          xcrun simctl list devices available | head -n 20
+          xcrun simctl list devices available | head -n 30
 
       - name: Verify project file is in sync with sources
         run: |
@@ -37,119 +37,73 @@ jobs:
       - name: List schemes
         run: xcodebuild -project Lumen.xcodeproj -list
 
-      - name: Build (simulator, unsigned)
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project Lumen.xcodeproj \
-            -scheme LumenApp \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
-
-      # ---------------------------------------------------------------------
-      # Run the built app on a simulator and capture what it looks like.
-      # The device is picked from whatever runtime the runner image ships with,
-      # so this keeps working when "macos-latest" moves to a new Xcode.
-      # ---------------------------------------------------------------------
-      - name: Boot iOS Simulator
+      # iPhone 15 is preferred as requested; if the runner image drops that
+      # device type the step falls back to any available iPhone so the pipeline
+      # keeps working after an Xcode upgrade.
+      - name: Resolve simulator destination
         id: simulator
         run: |
           set -euo pipefail
 
-          UDID=$(xcrun simctl list devices available \
-            | grep -m1 -E "^[[:space:]]+iPhone" \
-            | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
-
-          if [ -z "${UDID:-}" ]; then
-            echo "::error::No available iPhone simulator found on this runner."
-            xcrun simctl list runtimes
-            exit 1
+          if xcrun simctl list devices available | grep -q "iPhone 15 ("; then
+            DEST="platform=iOS Simulator,name=iPhone 15"
+            echo "Using iPhone 15"
+          else
+            UDID=$(xcrun simctl list devices available \
+              | grep -m1 -E "^[[:space:]]+iPhone" \
+              | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
+            if [ -z "${UDID:-}" ]; then
+              echo "::error::No iPhone simulator found on this runner."
+              xcrun simctl list runtimes
+              exit 1
+            fi
+            DEST="platform=iOS Simulator,id=$UDID"
+            echo "iPhone 15 not available, using $UDID"
           fi
 
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "Using simulator $UDID"
+          echo "destination=$DEST" >> "$GITHUB_OUTPUT"
 
-          # Already-booted devices make `simctl boot` exit non-zero; that is fine.
-          xcrun simctl boot "$UDID" 2>/dev/null || true
-          # Opening the Simulator UI makes framebuffer capture reliable on
-          # runners that start without a device window; headless still works.
-          open -a Simulator --args -CurrentDeviceUDID "$UDID" 2>/dev/null || true
-          xcrun simctl bootstatus "$UDID" -b
-
-          # Deterministic status bar so screenshots are comparable between runs.
-          xcrun simctl status_bar "$UDID" override \
-            --time "9:41" \
-            --dataNetwork wifi \
-            --wifiMode active --wifiBars 3 \
-            --cellularMode active --cellularBars 4 \
-            --batteryState charged --batteryLevel 100 || true
-
-      - name: Install and launch LumenApp
+      - name: Run UI tests
         run: |
-          set -euo pipefail
+          set -o pipefail
+          rm -rf TestResults.xcresult
+          xcodebuild test \
+            -project Lumen.xcodeproj \
+            -scheme LumenApp \
+            -destination "${{ steps.simulator.outputs.destination }}" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
 
-          UDID="${{ steps.simulator.outputs.udid }}"
-          APP="build/DerivedData/Build/Products/Debug-iphonesimulator/LumenApp.app"
-
-          if [ ! -d "$APP" ]; then
-            echo "::error::Built app not found at $APP"
-            find build/DerivedData/Build/Products -maxdepth 2 -name "*.app" || true
-            exit 1
-          fi
-
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-          echo "Installing $BUNDLE_ID"
-
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE_ID"
-
-          # First launch seeds SwiftData and lays out the dashboard.
-          sleep 8
-
-          if ! xcrun simctl spawn "$UDID" launchctl list | grep -qi "$BUNDLE_ID"; then
-            echo "::error::$BUNDLE_ID is not running after launch."
-            xcrun simctl spawn "$UDID" log show --last 3m \
-              --predicate "process == 'LumenApp'" --style compact | tail -n 120 || true
-            exit 1
-          fi
-
-      - name: Capture screenshots
+      # UI test screenshots live inside the .xcresult bundle. Export them as
+      # plain PNGs too, so the artefact can be previewed without Xcode.
+      - name: Export screenshot attachments
+        if: always()
         run: |
-          set -euo pipefail
-
-          UDID="${{ steps.simulator.outputs.udid }}"
           mkdir -p screenshots
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments \
+              --path TestResults.xcresult \
+              --output-path screenshots || true
+          fi
+          find screenshots -maxdepth 2 -type f | head -n 60 || true
 
-          xcrun simctl io "$UDID" screenshot screenshots/home-light.png
-
-          # The app reads the system appearance; switching mid-run exercises the
-          # dark palette without a rebuild.
-          xcrun simctl ui "$UDID" appearance dark
-          sleep 2
-          xcrun simctl io "$UDID" screenshot screenshots/home-dark.png
-
-          ls -lh screenshots
-
-      - name: Upload simulator screenshots
+      - name: Upload TestResults.xcresult
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-screenshots
-          path: screenshots/
+          name: TestResults
+          path: TestResults.xcresult
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload build products
+      - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-products
-          path: build/DerivedData/Build/Products/Debug-iphonesimulator/LumenApp.app
-          if-no-files-found: ignore
-          retention-days: 7
+          name: ui-test-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 14

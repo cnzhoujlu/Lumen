@@ -47,39 +47,12 @@ struct NextBatchView: View {
     }
 }
 
-struct MistakeBookView: View {
-    var body: some View {
-        NextBatchView(
-            title: "错题本",
-            subtitle: "错题录入、裁切、OCR 详情与组卷 PDF 会在下一批接入。",
-            bullets: [
-                "拍照或从相册导入，Core Image 裁切、旋转与增强",
-                "Vision 文字识别后自动拆分题干、选项、答案与解析",
-                "复习计数与正确率，以及按课程筛选",
-                "组卷导出 PDF（PDFKit），可选是否附答案"
-            ]
-        )
-    }
-}
-
 struct MistakeEditorView: View {
     var body: some View {
         NextBatchView(
             title: "录入错题",
             subtitle: "编辑器随错题本模块一起交付。",
             bullets: ["题干、选项、答案、解析", "题图与自动识别", "课程与题型"]
-        )
-    }
-}
-
-struct MistakeDetailView: View {
-    let mistakeID: String
-
-    var body: some View {
-        NextBatchView(
-            title: "错题详情",
-            subtitle: "详情页随错题本模块一起交付。",
-            bullets: ["题目与答案分栏", "复习记录", "删除与重新识别"]
         )
     }
 }

@@ -383,6 +383,7 @@ private struct TimelineDayColumn: View {
                 )
                 .onTapGesture { onSelect(block) }
                 .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("timeline.block")
             }
 
             ForEach(agenda.deadlines) { deadline in
@@ -568,6 +569,9 @@ struct TimelineBlockDetailSheet: View {
                         .foregroundStyle(Color.lumenInk)
                 }
                 Spacer()
+                Button("完成") { dismiss() }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("sheet.done")
             }
 
             VStack(spacing: LumenSpacing.md) {

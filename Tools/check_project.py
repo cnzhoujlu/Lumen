@@ -2,9 +2,10 @@
 """Sanity-check the generated Xcode project without Xcode.
 
 Verifies that every 24-hex identifier referenced in project.pbxproj is defined,
-that the Sources phase lists every Swift file on disk, that the resource phase
-contains the asset catalog, and that the shared scheme points at a real target.
-Exits non-zero with a readable message on the first problem.
+that both targets list every Swift file on disk (app + UI tests), that the
+resource phase contains the asset catalog, and that the shared scheme points at
+real targets and wires up the test action. Exits non-zero with a readable
+message on the first problem.
 """
 
 from __future__ import annotations
@@ -26,6 +27,16 @@ def fail(message: str) -> int:
     return 1
 
 
+def swift_files(directory: str) -> list[str]:
+    base = os.path.join(ROOT, directory)
+    found: list[str] = []
+    for dirpath, _dirs, files in os.walk(base):
+        for name in files:
+            if name.endswith(".swift"):
+                found.append(os.path.join(dirpath, name))
+    return found
+
+
 def main() -> int:
     text = open(PROJECT, encoding="utf-8").read()
     defined = set(DEF_RE.findall(text))
@@ -36,18 +47,23 @@ def main() -> int:
     if text.count("{") != text.count("}"):
         return fail("unbalanced braces in project.pbxproj")
 
-    swift_on_disk = []
-    for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "Lumen")):
-        for name in files:
-            if name.endswith(".swift"):
-                swift_on_disk.append(os.path.join(dirpath, name))
+    app_sources = swift_files("Lumen")
+    test_sources = swift_files("LumenUITests")
 
     sources_section = re.search(r"Begin PBXSourcesBuildPhase section(.*?)End PBXSourcesBuildPhase", text, re.S)
     if not sources_section:
         return fail("missing PBXSourcesBuildPhase")
     listed = len(re.findall(r"^\t\t\t\t[0-9A-F]{24},", sources_section.group(1), re.MULTILINE))
-    if listed != len(swift_on_disk):
-        return fail(f"project lists {listed} sources, disk has {len(swift_on_disk)}")
+    expected = len(app_sources) + len(test_sources)
+    if listed != expected:
+        return fail(f"project lists {listed} sources, disk has {expected}")
+
+    if "com.apple.product-type.bundle.ui-testing" not in text:
+        return fail("UI test target missing (no ui-testing product type)")
+    if "TEST_TARGET_NAME = LumenApp;" not in text:
+        return fail("UI test target is not wired to LumenApp")
+    if "PBXTargetDependency" not in text:
+        return fail("UI test target has no dependency on the app")
 
     resources_section = re.search(r"Begin PBXResourcesBuildPhase section(.*?)End PBXResourcesBuildPhase", text, re.S)
     if not resources_section or not re.search(
@@ -58,13 +74,18 @@ def main() -> int:
         return fail("Assets.xcassets/Contents.json is missing")
 
     scheme = open(SCHEME, encoding="utf-8").read()
-    target_id = re.search(r"BlueprintIdentifier = \"([0-9A-F]{24})\"", scheme)
-    if not target_id or target_id.group(1) not in defined:
-        return fail("scheme does not reference a defined target")
+    blueprints = re.findall(r"BlueprintIdentifier = \"([0-9A-F]{24})\"", scheme)
+    if not blueprints:
+        return fail("scheme does not reference any target")
+    missing = [b for b in blueprints if b not in defined]
+    if missing:
+        return fail(f"scheme references undefined target ids {missing[:2]}")
     if "LumenApp" not in scheme:
         return fail("scheme is not named LumenApp")
+    if "<TestableReference" not in scheme:
+        return fail("scheme TestAction has no TestableReference")
 
-    print(f"OK: {len(defined)} objects, {listed} sources, resources + scheme valid")
+    print(f"OK: {len(defined)} objects, {listed} sources ({len(app_sources)} app + {len(test_sources)} UI tests)")
     return 0
 
 
