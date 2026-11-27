@@ -1,0 +1,660 @@
+#!/usr/bin/env python3
+"""Generate Lumen.xcodeproj/project.pbxproj from the files on disk.
+
+The project file is a build artefact of this script: every Swift file under
+`Lumen/` becomes a source build phase entry, every `.xcassets` becomes a
+resource. Run it after adding or removing files:
+
+    python Tools/gen_xcodeproj.py
+
+Keeping the generator in the repository means the checked-in `.xcodeproj` can
+always be reproduced byte-for-byte, so CI and Xcode agree on the file list.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_NAME = "Lumen"
+TARGET_NAME = "LumenApp"
+BUNDLE_ID = "com.lumen.app"
+DEPLOYMENT_TARGET = "17.0"
+SOURCE_DIR = "Lumen"
+
+# Stable 24-hex identifiers derived from a seed string (Xcode only needs them
+# to be unique and uppercase; stability keeps diffs small).
+def oid(seed: str) -> str:
+    return hashlib.md5(seed.encode("utf-8")).hexdigest()[:24].upper()
+
+
+def swift_files() -> list[str]:
+    found: list[str] = []
+    base = os.path.join(ROOT, SOURCE_DIR)
+    for dirpath, _dirnames, filenames in os.walk(base):
+        for name in filenames:
+            if name.endswith(".swift"):
+                rel = os.path.relpath(os.path.join(dirpath, name), ROOT)
+                found.append(rel.replace("\\", "/"))
+    return sorted(found)
+
+
+def asset_catalogs() -> list[str]:
+    base = os.path.join(ROOT, SOURCE_DIR)
+    found = []
+    for dirpath, dirnames, _filenames in os.walk(base):
+        for name in list(dirnames):
+            if name.endswith(".xcassets"):
+                rel = os.path.relpath(os.path.join(dirpath, name), ROOT)
+                found.append(rel.replace("\\", "/"))
+                dirnames.remove(name)
+    return sorted(found)
+
+
+def group_tree(paths: list[str]) -> dict:
+    """Nested dict describing the PBXGroup hierarchy for `paths`."""
+    tree: dict = {}
+    for path in paths:
+        parts = path.split("/")
+        cursor = tree
+        for part in parts[:-1]:
+            cursor = cursor.setdefault(part, {})
+    return tree
+
+
+def build_group(name: str, path: str, children: list[str], objects: list[str], depth: int) -> str:
+    gid = oid(f"group:{path or 'main'}")
+    lines = [f"\t\t{gid} /* {name} */ = {{", "\t\t\tisa = PBXGroup;", "\t\t\tchildren = ("]
+    for child in children:
+        lines.append(f"\t\t\t\t{child},")
+    lines.append("\t\t\t);")
+    if name:
+        lines.append(f"\t\t\tname = {name};")
+    if path:
+        lines.append(f'\t\t\tpath = "{path}";')
+    lines.append("\t\t\tsourceTree = \"<group>\";")
+    lines.append("\t\t};")
+    objects.append("\n".join(lines))
+    return gid
+
+
+def main() -> int:
+    sources = swift_files()
+    assets = asset_catalogs()
+    if not sources:
+        print("no Swift files found under", SOURCE_DIR)
+        return 1
+
+    objects: list[str] = []
+    file_refs: list[str] = []
+    build_files: list[str] = []
+
+    # File references + build files for sources.
+    sources_children = []
+    for path in sources:
+        fid = oid("file:" + path)
+        bid = oid("build:" + path)
+        name = os.path.basename(path)
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{fid} /* {name} */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\tlastKnownFileType = sourcecode.swift;",
+                    f'\t\t\tpath = "{name}";',
+                    '\t\t\tsourceTree = "<group>";',
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{bid} /* {name} in Sources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {fid} /* {name} */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        file_refs.append(fid)
+        build_files.append(bid)
+        sources_children.append((path, fid))
+
+    # Asset catalog references.
+    resource_children = []
+    assets_build = []
+    for path in assets:
+        fid = oid("file:" + path)
+        bid = oid("build:" + path)
+        name = os.path.basename(path)
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{fid} /* {name} */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\tlastKnownFileType = folder.assetcatalog;",
+                    f'\t\t\tpath = "{name}";',
+                    '\t\t\tsourceTree = "<group>";',
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{bid} /* {name} in Resources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {fid} /* {name} */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        assets_build.append(bid)
+        resource_children.append((path, fid))
+
+    # Groups: one group per directory, nested.
+    group_ids: dict[str, str] = {}
+
+    def make_groups(prefix: str, entries: list[tuple[str, str]]) -> list[str]:
+        """Return child ids for the group whose folder path is `prefix`.
+
+        `prefix` is used for identifiers only; child groups store a path
+        relative to their parent (`App`, not `Lumen/App`).
+        """
+        buckets: dict[str, list[tuple[str, str]]] = {}
+        direct: list[str] = []
+        for path, fid in entries:
+            rel = path[len(prefix):] if prefix else path
+            if "/" in rel:
+                head = rel.split("/", 1)[0]
+                buckets.setdefault(head, []).append((path, fid))
+            else:
+                direct.append(fid)
+        children = list(direct)
+        for head, items in sorted(buckets.items()):
+            sub_prefix = (prefix + head + "/") if prefix else (head + "/")
+            child_ids = make_groups(sub_prefix, items)
+            gid = build_group(head, head, child_ids, objects, 0)
+            group_ids[sub_prefix] = gid
+            children.append(gid)
+        return children
+
+    source_entries = [(p, fid) for p, fid in sources_children]
+    source_group_children = make_groups(SOURCE_DIR + "/", source_entries)
+
+    # Keep asset catalogs reachable through the folder that actually holds them,
+    # otherwise Xcode looks for Assets.xcassets at the project root.
+    asset_groups: list[str] = []
+    if resource_children:
+        by_dir: dict[str, list[str]] = {}
+        for path, fid in resource_children:
+            directory = os.path.dirname(path).replace("\\", "/")
+            by_dir.setdefault(directory, []).append(fid)
+        for directory, fids in sorted(by_dir.items()):
+            group_name = os.path.basename(directory) or "Resources"
+            gid = oid(f"assets:{directory}")
+            lines = [f"\t\t{gid} /* {group_name} */ = {{", "\t\t\tisa = PBXGroup;", "\t\t\tchildren = ("]
+            for fid in fids:
+                lines.append(f"\t\t\t\t{fid},")
+            lines.append("\t\t\t);")
+            lines.append(f"\t\t\tpath = \"{directory}\";")
+            lines.append('\t\t\tsourceTree = "<group>";')
+            lines.append("\t\t};")
+            objects.append("\n".join(lines))
+            asset_groups.append(gid)
+
+    source_group = build_group("Lumen", SOURCE_DIR, source_group_children, objects, 0)
+
+    products_group_id = oid("group:Products")
+    main_group_id = oid("group:main")
+    product_ref = oid("product:app")
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{product_ref} /* {TARGET_NAME}.app */ = {{",
+                "\t\t\tisa = PBXFileReference;",
+                "\t\t\texplicitFileType = wrapper.application;",
+                "\t\t\tincludeInIndex = 0;",
+                f"\t\t\tpath = {TARGET_NAME}.app;",
+                '\t\t\tsourceTree = BUILT_PRODUCTS_DIR;',
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{products_group_id} /* Products */ = {{",
+                "\t\t\tisa = PBXGroup;",
+                "\t\t\tchildren = (",
+                f"\t\t\t\t{product_ref} /* {TARGET_NAME}.app */,",
+                "\t\t\t);",
+                "\t\t\tname = Products;",
+                '\t\t\tsourceTree = "<group>";',
+                "\t\t};",
+            ]
+        )
+    )
+    main_children = [source_group]
+    main_children.extend(asset_groups)
+    main_children.append(products_group_id)
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{main_group_id} = {{",
+                "\t\t\tisa = PBXGroup;",
+                "\t\t\tchildren = (",
+                *[f"\t\t\t\t{c}," for c in main_children],
+                "\t\t\t);",
+                '\t\t\tsourceTree = "<group>";',
+                "\t\t};",
+            ]
+        )
+    )
+
+    # Build phases.
+    sources_phase = oid("phase:sources")
+    resources_phase = oid("phase:resources")
+    frameworks_phase = oid("phase:frameworks")
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{sources_phase} /* Sources */ = {{",
+                "\t\t\tisa = PBXSourcesBuildPhase;",
+                "\t\t\tbuildActionMask = 2147483647;",
+                "\t\t\tfiles = (",
+                *[f"\t\t\t\t{b}," for b in build_files],
+                "\t\t\t);",
+                "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{resources_phase} /* Resources */ = {{",
+                "\t\t\tisa = PBXResourcesBuildPhase;",
+                "\t\t\tbuildActionMask = 2147483647;",
+                "\t\t\tfiles = (",
+                *[f"\t\t\t\t{b}," for b in assets_build],
+                "\t\t\t);",
+                "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{frameworks_phase} /* Frameworks */ = {{",
+                "\t\t\tisa = PBXFrameworksBuildPhase;",
+                "\t\t\tbuildActionMask = 2147483647;",
+                "\t\t\tfiles = (",
+                "\t\t\t);",
+                "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                "\t\t};",
+            ]
+        )
+    )
+
+    target_id = oid("target:app")
+    project_id = oid("project:root")
+
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{target_id} /* {TARGET_NAME} */ = {{",
+                "\t\t\tisa = PBXNativeTarget;",
+                f"\t\t\tbuildConfigurationList = {oid('cfglist:target')} /* Build configuration list for PBXNativeTarget \"{TARGET_NAME}\" */;",
+                "\t\t\tbuildPhases = (",
+                f"\t\t\t\t{sources_phase} /* Sources */,",
+                f"\t\t\t\t{frameworks_phase} /* Frameworks */,",
+                f"\t\t\t\t{resources_phase} /* Resources */,",
+                "\t\t\t);",
+                "\t\t\tbuildRules = (",
+                "\t\t\t);",
+                "\t\t\tdependencies = (",
+                "\t\t\t);",
+                f"\t\t\tname = {TARGET_NAME};",
+                f"\t\t\tproductName = {TARGET_NAME};",
+                f"\t\t\tproductReference = {product_ref} /* {TARGET_NAME}.app */;",
+                f"\t\t\tproductType = \"com.apple.product-type.application\";",
+                "\t\t};",
+            ]
+        )
+    )
+
+    debug_id = oid("config:project:debug")
+    release_id = oid("config:project:release")
+    target_debug_id = oid("config:target:debug")
+    target_release_id = oid("config:target:release")
+
+    shared_project_settings = [
+        "ALWAYS_SEARCH_USER_PATHS = NO;",
+        "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;",
+        "CLANG_ANALYZER_NONNULL = YES;",
+        "CLANG_ENABLE_MODULES = YES;",
+        "CLANG_ENABLE_OBJC_ARC = YES;",
+        "CLANG_WARN_BOOL_CONVERSION = YES;",
+        "CLANG_WARN_DOCUMENTATION_COMMENTS = YES;",
+        "CLANG_WARN_EMPTY_BODY = YES;",
+        "CLANG_WARN_UNREACHABLE_CODE = YES;",
+        "COPY_PHASE_STRIP = NO;",
+        "ENABLE_STRICT_OBJC_MSGSEND = YES;",
+        "GCC_C_LANGUAGE_STANDARD = gnu17;",
+        "GCC_NO_COMMON_BLOCKS = YES;",
+        "IPHONEOS_DEPLOYMENT_TARGET = %s;" % DEPLOYMENT_TARGET,
+        "SDKROOT = iphoneos;",
+        "SWIFT_EMIT_LOC_STRINGS = YES;",
+        "SWIFT_VERSION = 5.0;",
+    ]
+
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{debug_id} /* Debug */ = {{",
+                "\t\t\tisa = XCBuildConfiguration;",
+                "\t\t\tbuildSettings = {",
+                *["\t\t\t\t" + line for line in shared_project_settings],
+                "\t\t\t\tDEBUG_INFORMATION_FORMAT = dwarf;",
+                "\t\t\t\tENABLE_TESTABILITY = YES;",
+                "\t\t\t\tGCC_OPTIMIZATION_LEVEL = 0;",
+                "\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = (",
+                '\t\t\t\t\t"DEBUG=1",',
+                '\t\t\t\t\t"$(inherited)",',
+                "\t\t\t\t);",
+                "\t\t\t\tONLY_ACTIVE_ARCH = YES;",
+                "\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;",
+                "\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = \"-Onone\";",
+                "\t\t\t};",
+                "\t\t\tname = Debug;",
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{release_id} /* Release */ = {{",
+                "\t\t\tisa = XCBuildConfiguration;",
+                "\t\t\tbuildSettings = {",
+                *["\t\t\t\t" + line for line in shared_project_settings],
+                "\t\t\t\tDEBUG_INFORMATION_FORMAT = \"dwarf-with-dsym\";",
+                "\t\t\t\tENABLE_NS_ASSERTIONS = NO;",
+                "\t\t\t\tSWIFT_COMPILATION_MODE = wholemodule;",
+                "\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = \"-O\";",
+                "\t\t\t\tVALIDATE_PRODUCT = YES;",
+                "\t\t\t};",
+                "\t\t\tname = Release;",
+                "\t\t};",
+            ]
+        )
+    )
+
+    target_settings = [
+        "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;",
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;",
+        "CODE_SIGN_STYLE = Automatic;",
+        "CURRENT_PROJECT_VERSION = 1;",
+        "ENABLE_PREVIEWS = YES;",
+        "GENERATE_INFOPLIST_FILE = YES;",
+        'INFOPLIST_KEY_CFBundleDisplayName = "Lumen";',
+        'INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";',
+        'INFOPLIST_KEY_NSCameraUsageDescription = "拍摄或扫描错题、作业截图，用于本地文字识别。";',
+        'INFOPLIST_KEY_NSMicrophoneUsageDescription = "录制语音提醒备注。";',
+        'INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "把生成的错题试卷 PDF 保存到相册或文件。";',
+        'INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "选择照片以识别作业、导入错题图片。";',
+        'INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;',
+        'INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;',
+        'INFOPLIST_KEY_UILaunchScreen_Generation = YES;',
+        'INFOPLIST_KEY_UIRequiresFullScreen = NO;',
+        'INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleDefault;',
+        'INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";',
+        'INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";',
+        "IPHONEOS_DEPLOYMENT_TARGET = %s;" % DEPLOYMENT_TARGET,
+        "LD_RUNPATH_SEARCH_PATHS = (",
+        '\t\t\t\t\t"$(inherited)",',
+        '\t\t\t\t\t"@executable_path/Frameworks",',
+        "\t\t\t\t);",
+        "MARKETING_VERSION = 1.0;",
+        "PRODUCT_BUNDLE_IDENTIFIER = %s;" % BUNDLE_ID,
+        "PRODUCT_NAME = \"$(TARGET_NAME)\";",
+        "SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";",
+        "SUPPORTS_MACCATALYST = NO;",
+        "SWIFT_EMIT_LOC_STRINGS = YES;",
+        "SWIFT_VERSION = 5.0;",
+        "TARGETED_DEVICE_FAMILY = \"1,2\";",
+    ]
+
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{target_debug_id} /* Debug */ = {{",
+                "\t\t\tisa = XCBuildConfiguration;",
+                "\t\t\tbuildSettings = {",
+                *["\t\t\t\t" + line for line in target_settings],
+                "\t\t\t};",
+                "\t\t\tname = Debug;",
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{target_release_id} /* Release */ = {{",
+                "\t\t\tisa = XCBuildConfiguration;",
+                "\t\t\tbuildSettings = {",
+                *["\t\t\t\t" + line for line in target_settings],
+                "\t\t\t};",
+                "\t\t\tname = Release;",
+                "\t\t};",
+            ]
+        )
+    )
+
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{oid('cfglist:project')} /* Build configuration list for PBXProject \"{PROJECT_NAME}\" */ = {{",
+                "\t\t\tisa = XCConfigurationList;",
+                "\t\t\tbuildConfigurations = (",
+                f"\t\t\t\t{debug_id} /* Debug */,",
+                f"\t\t\t\t{release_id} /* Release */,",
+                "\t\t\t);",
+                "\t\t\tdefaultConfigurationIsVisible = 0;",
+                "\t\t\tdefaultConfigurationName = Release;",
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{oid('cfglist:target')} /* Build configuration list for PBXNativeTarget \"{TARGET_NAME}\" */ = {{",
+                "\t\t\tisa = XCConfigurationList;",
+                "\t\t\tbuildConfigurations = (",
+                f"\t\t\t\t{target_debug_id} /* Debug */,",
+                f"\t\t\t\t{target_release_id} /* Release */,",
+                "\t\t\t);",
+                "\t\t\tdefaultConfigurationIsVisible = 0;",
+                "\t\t\tdefaultConfigurationName = Release;",
+                "\t\t\t};",
+            ]
+        )
+    )
+
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{project_id} /* Project object */ = {{",
+                "\t\t\tisa = PBXProject;",
+                "\t\t\tattributes = {",
+                "\t\t\t\tBuildIndependentTargetsInParallel = 1;",
+                "\t\t\t\tLastSwiftUpdateCheck = 1600;",
+                "\t\t\t\tLastUpgradeCheck = 1600;",
+                "\t\t\t\tTargetAttributes = {",
+                f"\t\t\t\t\t{target_id} = {{",
+                "\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;",
+                "\t\t\t\t\t};",
+                "\t\t\t\t};",
+                "\t\t\t};",
+                f"\t\t\tbuildConfigurationList = {oid('cfglist:project')} /* Build configuration list for PBXProject \"{PROJECT_NAME}\" */;",
+                "\t\t\tcompatibilityVersion = \"Xcode 14.0\";",
+                "\t\t\tdevelopmentRegion = en;",
+                "\t\t\thasScannedForEncodings = 0;",
+                "\t\t\tknownRegions = (",
+                "\t\t\t\ten,",
+                '\t\t\t\t"zh-Hans",',
+                "\t\t\t\tBase,",
+                "\t\t\t);",
+                f"\t\t\tmainGroup = {main_group_id};",
+                f"\t\t\tproductRefGroup = {products_group_id} /* Products */;",
+                "\t\t\tprojectDirPath = \"\";",
+                "\t\t\tprojectRoot = \"\";",
+                "\t\t\ttargets = (",
+                f"\t\t\t\t{target_id} /* {TARGET_NAME} */,",
+                "\t\t\t);",
+                "\t\t};",
+            ]
+        )
+    )
+
+    pbxproj = [
+        "// !$*UTF8*$!",
+        "{",
+        "\tarchiveVersion = 1;",
+        "\tclasses = {",
+        "\t};",
+        "\tobjectVersion = 56;",
+        "\tobjects = {",
+        "",
+        "/* Begin PBXBuildFile section */",
+        *[o for o in objects if "isa = PBXBuildFile;" in o],
+        "/* End PBXBuildFile section */",
+        "",
+        "/* Begin PBXFileReference section */",
+        *[o for o in objects if "isa = PBXFileReference;" in o],
+        "/* End PBXFileReference section */",
+        "",
+        "/* Begin PBXFrameworksBuildPhase section */",
+        *[o for o in objects if "isa = PBXFrameworksBuildPhase;" in o],
+        "/* End PBXFrameworksBuildPhase section */",
+        "",
+        "/* Begin PBXGroup section */",
+        *[o for o in objects if "isa = PBXGroup;" in o],
+        "/* End PBXGroup section */",
+        "",
+        "/* Begin PBXNativeTarget section */",
+        *[o for o in objects if "isa = PBXNativeTarget;" in o],
+        "/* End PBXNativeTarget section */",
+        "",
+        "/* Begin PBXProject section */",
+        *[o for o in objects if "isa = PBXProject;" in o],
+        "/* End PBXProject section */",
+        "",
+        "/* Begin PBXResourcesBuildPhase section */",
+        *[o for o in objects if "isa = PBXResourcesBuildPhase;" in o],
+        "/* End PBXResourcesBuildPhase section */",
+        "",
+        "/* Begin PBXSourcesBuildPhase section */",
+        *[o for o in objects if "isa = PBXSourcesBuildPhase;" in o],
+        "/* End PBXSourcesBuildPhase section */",
+        "",
+        "/* Begin XCBuildConfiguration section */",
+        *[o for o in objects if "isa = XCBuildConfiguration;" in o],
+        "/* End XCBuildConfiguration section */",
+        "",
+        "/* Begin XCConfigurationList section */",
+        *[o for o in objects if "isa = XCConfigurationList;" in o],
+        "/* End XCConfigurationList section */",
+        "\t};",
+        f"\trootObject = {project_id} /* Project object */;",
+        "}",
+        "",
+    ]  # noqa: E501
+
+    proj_dir = os.path.join(ROOT, f"{PROJECT_NAME}.xcodeproj")
+    os.makedirs(os.path.join(proj_dir, "xcshareddata", "xcschemes"), exist_ok=True)
+    os.makedirs(os.path.join(proj_dir, "project.xcworkspace"), exist_ok=True)
+    with open(
+        os.path.join(proj_dir, "project.xcworkspace", "contents.xcworkspacedata"),
+        "w",
+        encoding="utf-8",
+        newline="\n",
+    ) as fh:
+        fh.write(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<Workspace version = "1.0">\n'
+            '   <FileRef location = "self:">\n'
+            "   </FileRef>\n"
+            "</Workspace>\n"
+        )
+    with open(os.path.join(proj_dir, "project.pbxproj"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(pbxproj))
+
+    scheme = f"""<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion = "1600" version = "1.7">
+   <BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "YES" buildForArchiving = "YES" buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{target_id}"
+               BuildableName = "{TARGET_NAME}.app"
+               BlueprintName = "{TARGET_NAME}"
+               ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+      </Testables>
+   </TestAction>
+   <LaunchAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle = "0" useCustomWorkingDirectory = "NO" ignoresPersistentStateOnLaunch = "NO" debugDocumentVersioning = "YES" debugServiceExtension = "internal" allowLocationSimulation = "YES">
+      <BuildableProductRunnable runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{target_id}"
+            BuildableName = "{TARGET_NAME}.app"
+            BlueprintName = "{TARGET_NAME}"
+            ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ProfileAction buildConfiguration = "Release" shouldUseLaunchSchemeArgsEnv = "YES" savedToolIdentifier = "" useCustomWorkingDirectory = "NO" debugDocumentVersioning = "YES">
+      <BuildableProductRunnable runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{target_id}"
+            BuildableName = "{TARGET_NAME}.app"
+            BlueprintName = "{TARGET_NAME}"
+            ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction buildConfiguration = "Release" revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>
+"""
+    with open(
+        os.path.join(proj_dir, "xcshareddata", "xcschemes", f"{TARGET_NAME}.xcscheme"),
+        "w",
+        encoding="utf-8",
+        newline="\n",
+    ) as fh:
+        fh.write(scheme)
+
+    print(f"wrote {PROJECT_NAME}.xcodeproj with {len(sources)} Swift files, {len(assets)} asset catalogs")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

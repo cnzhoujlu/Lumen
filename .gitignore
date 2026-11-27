@@ -1,35 +1,90 @@
-# Gradle files
-.gradle/
+# ---------------------------------------------------------------------------
+# Lumen monorepo — Android (Kotlin/Compose) + iOS (SwiftUI/Xcode)
+# ---------------------------------------------------------------------------
+
+# === iOS / Xcode ============================================================
+.DS_Store
 build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+# CocoaPods — keep the manifest, drop the checkout
+Pods/
+!Podfile
+!Podfile.lock
+
+# Swift Package Manager
+.swiftpm/
+.build/
+Packages/
+
+# Signing identities and certificates: never commit
+*.mobileprovision
+*.p12
+*.cer
+*.pem
+*.key
+*.p8
+
+# === Android / Gradle =======================================================
+.gradle/
 .kotlin/
-
-# Local configuration file (sdk path, etc)
+build/
 local.properties
-
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
 captures/
-.externalNativeBuild/
 .cxx/
-*.aab
+.externalNativeBuild/
 *.apk
+*.aab
+*.ap_
+*.dex
+*.class
 output-metadata.json
+release/
 
-# IntelliJ
-*.iml
-.idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
-
-# Keystore files
+# Release signing material and local-only config
 *.jks
 *.keystore
-
-# Google Services (e.g. APIs or Firebase)
 google-services.json
-
-# Android Profiling
 *.hprof
+
+# The Gradle wrapper JAR is part of the build contract, never ignore it
+!gradle/wrapper/gradle-wrapper.jar
+
+# === IDE ====================================================================
+# JetBrains — keep the shared code style, drop everything else
+.idea/*
+!.idea/codeStyles/
+!.idea/codeStyles/**
+*.iml
+
+# VS Code
+.vscode/
+
+# === Environment ============================================================
+.env
+.env.*
+*.local
+
+# === System / editor debris =================================================
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+Thumbs.db
+
+# === Project-local scratch ==================================================
+_skills/

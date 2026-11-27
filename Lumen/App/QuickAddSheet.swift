@@ -1,0 +1,82 @@
+import Foundation
+import SwiftUI
+
+/// Partial-height sheet for the one global creation gesture. It is glass
+/// because it is a floating panel over content; the rows inside use fills, not
+/// a second glass layer.
+struct QuickAddSheet: View {
+    var onSelect: (Route) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private struct Option: Identifiable {
+        let id = UUID()
+        let title: String
+        let subtitle: String
+        let symbol: String
+        let accent: String
+        let route: Route
+    }
+
+    private var options: [Option] {
+        [
+            Option(title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal", accent: "blue", route: .assignmentForm),
+            Option(title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
+            Option(title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
+            Option(title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm)
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+            HStack {
+                Text("添加")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(Color.lumenInk)
+                Spacer()
+                Button("完成") { dismiss() }
+                    .font(.subheadline.weight(.semibold))
+            }
+            .padding(.top, LumenSpacing.sm)
+
+            VStack(spacing: LumenSpacing.sm) {
+                ForEach(options) { option in
+                    Button {
+                        onSelect(option.route)
+                    } label: {
+                        HStack(spacing: LumenSpacing.md) {
+                            Image(systemName: option.symbol)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.lumenAccentDeep(option.accent))
+                                .frame(width: 40, height: 40)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Color.lumenAccentSoft(option.accent))
+                                )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.title)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.lumenInk)
+                                Text(option.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.lumenInkSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.lumenInkTertiary)
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, LumenSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .presentationDetents([.height(420), .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.thinMaterial)
+    }
+}

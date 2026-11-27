@@ -1,0 +1,768 @@
+import Foundation
+import SwiftData
+
+// MARK: - Semester
+
+/// One semester: a Monday-anchored week grid plus the number of teaching weeks.
+/// Week numbers always advance on Monday, matching the Android source, even
+/// when the chosen start day is mid-week.
+@Model
+final class Semester {
+    var startDate: Date
+    var totalWeeks: Int
+    var createdAt: Date
+
+    init(startDate: Date = Date(), totalWeeks: Int = 18, createdAt: Date = .now) {
+        self.startDate = startDate
+        self.totalWeeks = totalWeeks
+        self.createdAt = createdAt
+    }
+
+    var firstMonday: Date {
+        let calendar = Calendar.current
+        let weekday = calendar.component(.weekday, from: startDate) // 1 = Sunday
+        let daysFromMonday = (weekday + 5) % 7
+        return calendar.startOfDay(for: calendar.date(byAdding: .day, value: -daysFromMonday, to: startDate) ?? startDate)
+    }
+
+    /// Monday of the week that contains `date`, independent of the device's
+    /// firstWeekday setting.
+    func monday(containing date: Date) -> Date {
+        let calendar = Calendar.current
+        let weekday = calendar.component(.weekday, from: date)
+        let daysFromMonday = (weekday + 5) % 7
+        return calendar.startOfDay(for: calendar.date(byAdding: .day, value: -daysFromMonday, to: date) ?? date)
+    }
+
+    func week(of date: Date) -> Int? {
+        let calendar = Calendar.current
+        let target = monday(containing: date)
+        guard let days = calendar.dateComponents([.day], from: firstMonday, to: target).day else {
+            return nil
+        }
+        let value = days / 7 + 1
+        return (1...max(totalWeeks, 1)).contains(value) ? value : nil
+    }
+
+    func monday(ofWeek week: Int) -> Date {
+        Calendar.current.date(byAdding: .weekOfYear, value: week - 1, to: firstMonday) ?? firstMonday
+    }
+}
+
+// MARK: - Periods
+
+@Model
+final class PeriodSlot {
+    var index: Int
+    var startMinute: Int
+    var endMinute: Int
+
+    init(index: Int, startMinute: Int, endMinute: Int) {
+        self.index = index
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+    }
+
+    var durationMinutes: Int { max(endMinute - startMinute, 0) }
+}
+
+// MARK: - Courses
+
+@Model
+final class Course {
+    var id: String
+    var name: String
+    var teacher: String
+    var colorKey: String
+    var sourceRaw: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    @Relationship(deleteRule: .cascade, inverse: \CourseSlot.course)
+    var slots: [CourseSlot] = []
+
+    @Relationship(deleteRule: .nullify, inverse: \Assignment.course)
+    var assignments: [Assignment] = []
+
+    @Relationship(deleteRule: .nullify, inverse: \Exam.course)
+    var exams: [Exam] = []
+
+    @Relationship(deleteRule: .nullify, inverse: \StudyResource.course)
+    var resources: [StudyResource] = []
+
+    @Relationship(deleteRule: .nullify, inverse: \Mistake.course)
+    var mistakes: [Mistake] = []
+
+    init(
+        id: String = UUID().uuidString,
+        name: String,
+        teacher: String = "",
+        colorKey: String = "blue",
+        source: EntrySource = .manual,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.name = name
+        self.teacher = teacher
+        self.colorKey = colorKey
+        self.sourceRaw = source.rawValue
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var source: EntrySource {
+        get { EntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    var orderedSlots: [CourseSlot] {
+        slots.sorted { lhs, rhs in
+            let l = lhs.weekdays.min() ?? 0
+            let r = rhs.weekdays.min() ?? 0
+            if l == r { return lhs.startPeriod < rhs.startPeriod }
+            return l < r
+        }
+    }
+
+    /// True when two meeting slots can occupy the same real-world time window.
+    var hasOverlappingSlots: Bool {
+        let list = slots
+        guard list.count > 1 else { return false }
+        for i in list.indices {
+            for j in (i + 1)..<list.count where list[i].overlaps(list[j]) {
+                return true
+            }
+        }
+        return false
+    }
+
+    var meetingCount: Int { slots.count }
+}
+
+@Model
+final class CourseSlot {
+    var id: String
+    var weekdays: [Int]          // 1 = Monday … 7 = Sunday
+    var startPeriod: Int
+    var endPeriod: Int
+    var startWeek: Int
+    var endWeek: Int
+    var parityRaw: String
+    var room: String
+    var teacher: String          // blank falls back to the course's teacher
+    var course: Course?
+
+    init(
+        id: String = UUID().uuidString,
+        weekdays: [Int] = [1],
+        startPeriod: Int = 1,
+        endPeriod: Int = 2,
+        startWeek: Int = 1,
+        endWeek: Int = 16,
+        parity: WeekParity = .all,
+        room: String = "",
+        teacher: String = "",
+        course: Course? = nil
+    ) {
+        self.id = id
+        self.weekdays = weekdays.sorted()
+        self.startPeriod = startPeriod
+        self.endPeriod = endPeriod
+        self.startWeek = startWeek
+        self.endWeek = endWeek
+        self.parityRaw = parity.rawValue
+        self.room = room
+        self.teacher = teacher
+        self.course = course
+    }
+
+    var parity: WeekParity {
+        get { WeekParity(rawValue: parityRaw) ?? .all }
+        set { parityRaw = newValue.rawValue }
+    }
+
+    func overlaps(_ other: CourseSlot) -> Bool {
+        guard !Set(weekdays).isDisjoint(with: Set(other.weekdays)) else { return false }
+        guard endPeriod >= other.startPeriod, other.endPeriod >= startPeriod else { return false }
+        guard endWeek >= other.startWeek, other.endWeek >= startWeek else { return false }
+        if parity == .all || other.parity == .all { return true }
+        return parity == other.parity
+    }
+
+    var weekdayLabel: String {
+        weekdays.map { ScheduleText.weekdaySymbol($0) }.joined(separator: "、")
+    }
+
+    var periodLabel: String {
+        startPeriod == endPeriod ? "第 \(startPeriod) 节" : "第 \(startPeriod)–\(endPeriod) 节"
+    }
+
+    var weekLabel: String {
+        let base = startWeek == endWeek ? "第 \(startWeek) 周" : "第 \(startWeek)–\(endWeek) 周"
+        return parity == .all ? base : "\(base) · \(parity.label)"
+    }
+}
+
+// MARK: - Schedule items
+
+@Model
+final class ScheduleItem {
+    var id: String
+    var title: String
+    var date: Date
+    var startMinute: Int
+    var endMinute: Int
+    var location: String
+    var notes: String
+    var categoryRaw: String
+    var sourceRaw: String
+    var reminderOffsets: [Int]?
+    var createdAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        date: Date,
+        startMinute: Int,
+        endMinute: Int,
+        location: String = "",
+        notes: String = "",
+        category: ScheduleCategory = .study,
+        source: EntrySource = .manual,
+        reminderOffsets: [Int]? = nil,
+        createdAt: Date = .now
+    ) {
+        self.id = id
+        self.title = title
+        self.date = Calendar.current.startOfDay(for: date)
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+        self.location = location
+        self.notes = notes
+        self.categoryRaw = category.rawValue
+        self.sourceRaw = source.rawValue
+        self.reminderOffsets = reminderOffsets
+        self.createdAt = createdAt
+    }
+
+    var category: ScheduleCategory {
+        get { ScheduleCategory(rawValue: categoryRaw) ?? .other }
+        set { categoryRaw = newValue.rawValue }
+    }
+
+    var source: EntrySource {
+        get { EntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+}
+
+// MARK: - Assignments
+
+@Model
+final class Assignment {
+    var id: String
+    var title: String
+    var courseName: String
+    var dueDate: Date
+    var dueMinute: Int
+    var dueSecond: Int
+    var notes: String
+    var sourceRaw: String
+    var externalKey: String?
+    var done: Bool
+    var reminderOffsets: [Int]?
+    var sourcePlatform: String
+    var sourcePackage: String
+    var importedFromScreenshot: Bool
+    var createdAt: Date
+    var updatedAt: Date
+    var course: Course?
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        courseName: String = "",
+        dueDate: Date,
+        dueMinute: Int = 23 * 60,
+        dueSecond: Int = 0,
+        notes: String = "",
+        source: EntrySource = .manual,
+        externalKey: String? = nil,
+        done: Bool = false,
+        reminderOffsets: [Int]? = nil,
+        sourcePlatform: String = "",
+        sourcePackage: String = "",
+        importedFromScreenshot: Bool = false,
+        createdAt: Date = .now,
+        updatedAt: Date = .now,
+        course: Course? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.courseName = courseName
+        self.dueDate = Calendar.current.startOfDay(for: dueDate)
+        self.dueMinute = dueMinute
+        self.dueSecond = dueSecond
+        self.notes = notes
+        self.sourceRaw = source.rawValue
+        self.externalKey = externalKey
+        self.done = done
+        self.reminderOffsets = reminderOffsets
+        self.sourcePlatform = sourcePlatform
+        self.sourcePackage = sourcePackage
+        self.importedFromScreenshot = importedFromScreenshot
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.course = course
+    }
+
+    var source: EntrySource {
+        get { EntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    var dueDateTime: Date {
+        Calendar.current.date(
+            bySettingHour: dueMinute / 60,
+            minute: dueMinute % 60,
+            second: dueSecond,
+            of: dueDate
+        ) ?? dueDate
+    }
+
+    var effectiveCourseName: String {
+        course?.name ?? courseName
+    }
+}
+
+// MARK: - Exams
+
+@Model
+final class Exam {
+    var id: String
+    var title: String
+    var courseName: String
+    var date: Date
+    var startMinute: Int
+    var endMinute: Int
+    var location: String
+    var notes: String
+    var sourceRaw: String
+    var externalKey: String?
+    var done: Bool
+    var reminderOffsets: [Int]?
+    var openBook: Bool?
+    var deliveryModeRaw: String
+    var scoreTypeRaw: String
+    var scoreNote: String
+    var createdAt: Date
+    var updatedAt: Date
+    var course: Course?
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        courseName: String = "",
+        date: Date,
+        startMinute: Int = 9 * 60,
+        endMinute: Int = 11 * 60,
+        location: String = "",
+        notes: String = "",
+        source: EntrySource = .manual,
+        externalKey: String? = nil,
+        done: Bool = false,
+        reminderOffsets: [Int]? = nil,
+        openBook: Bool? = nil,
+        deliveryMode: ExamDeliveryMode = .offline,
+        scoreType: ExamScoreType = .raw,
+        scoreNote: String = "",
+        createdAt: Date = .now,
+        updatedAt: Date = .now,
+        course: Course? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.courseName = courseName
+        self.date = Calendar.current.startOfDay(for: date)
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+        self.location = location
+        self.notes = notes
+        self.sourceRaw = source.rawValue
+        self.externalKey = externalKey
+        self.done = done
+        self.reminderOffsets = reminderOffsets
+        self.openBook = openBook
+        self.deliveryModeRaw = deliveryMode.rawValue
+        self.scoreTypeRaw = scoreType.rawValue
+        self.scoreNote = scoreNote
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.course = course
+    }
+
+    var source: EntrySource {
+        get { EntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    var deliveryMode: ExamDeliveryMode {
+        get { ExamDeliveryMode(rawValue: deliveryModeRaw) ?? .offline }
+        set { deliveryModeRaw = newValue.rawValue }
+    }
+
+    var scoreType: ExamScoreType {
+        get { ExamScoreType(rawValue: scoreTypeRaw) ?? .raw }
+        set { scoreTypeRaw = newValue.rawValue }
+    }
+
+    var startDateTime: Date {
+        Calendar.current.date(bySettingHour: startMinute / 60, minute: startMinute % 60, second: 0, of: date) ?? date
+    }
+
+    var effectiveCourseName: String { course?.name ?? courseName }
+}
+
+// MARK: - Notices
+
+@Model
+final class Notice {
+    var id: String
+    var title: String
+    var summary: String
+    var createdAt: Date
+    var read: Bool
+    var deadlineDate: Date?
+    var deadlineMinute: Int?
+    var urgencyLevel: Int
+    var reminderOffsets: [Int]?
+    var sourceRaw: String
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        summary: String = "",
+        createdAt: Date = .now,
+        read: Bool = false,
+        deadlineDate: Date? = nil,
+        deadlineMinute: Int? = nil,
+        urgencyLevel: Int = 1,
+        reminderOffsets: [Int]? = nil,
+        source: EntrySource = .manual
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.createdAt = createdAt
+        self.read = read
+        self.deadlineDate = deadlineDate.map { Calendar.current.startOfDay(for: $0) }
+        self.deadlineMinute = deadlineMinute
+        self.urgencyLevel = min(max(urgencyLevel, 1), 3)
+        self.reminderOffsets = reminderOffsets
+        self.sourceRaw = source.rawValue
+    }
+
+    var source: EntrySource {
+        get { EntrySource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    var deadlineDateTime: Date? {
+        guard let deadlineDate, let deadlineMinute else { return nil }
+        return Calendar.current.date(
+            bySettingHour: deadlineMinute / 60,
+            minute: deadlineMinute % 60,
+            second: 0,
+            of: deadlineDate
+        )
+    }
+
+    var urgencyLabel: String {
+        switch min(max(urgencyLevel, 1), 3) {
+        case 1: return "普通"
+        case 2: return "重要"
+        default: return "紧急"
+        }
+    }
+}
+
+// MARK: - Resources
+
+@Model
+final class StudyResource {
+    var id: String
+    var title: String
+    var bookmarkData: Data?
+    var displayName: String
+    var mimeType: String
+    var sizeBytes: Int64
+    var courseName: String
+    var progressPercent: Int
+    var lastPosition: String
+    var addedAt: Date
+    var lastOpenedAt: Date
+    var course: Course?
+
+    @Relationship(deleteRule: .cascade, inverse: \ResourceNote.resource)
+    var notes: [ResourceNote] = []
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        bookmarkData: Data? = nil,
+        displayName: String = "",
+        mimeType: String = "",
+        sizeBytes: Int64 = 0,
+        courseName: String = "",
+        progressPercent: Int = 0,
+        lastPosition: String = "",
+        addedAt: Date = .now,
+        lastOpenedAt: Date = .now,
+        course: Course? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.bookmarkData = bookmarkData
+        self.displayName = displayName
+        self.mimeType = mimeType
+        self.sizeBytes = sizeBytes
+        self.courseName = courseName
+        self.progressPercent = progressPercent
+        self.lastPosition = lastPosition
+        self.addedAt = addedAt
+        self.lastOpenedAt = lastOpenedAt
+        self.course = course
+    }
+
+    var orderedNotes: [ResourceNote] {
+        notes.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    var effectiveCourseName: String { course?.name ?? courseName }
+}
+
+@Model
+final class ResourceNote {
+    var id: String
+    var content: String
+    var createdAt: Date
+    var resource: StudyResource?
+
+    init(id: String = UUID().uuidString, content: String, createdAt: Date = .now, resource: StudyResource? = nil) {
+        self.id = id
+        self.content = content
+        self.createdAt = createdAt
+        self.resource = resource
+    }
+}
+
+// MARK: - Mistakes
+
+@Model
+final class Mistake {
+    var id: String
+    var courseName: String
+    var questionTypeRaw: String
+    var stem: String
+    var options: [String]
+    var answer: String
+    var explanation: String
+    var imageFileNames: [String]
+    var createdAt: Date
+    var reviewCount: Int
+    var correctCount: Int
+    var lastReviewedAt: Date
+    var course: Course?
+
+    init(
+        id: String = UUID().uuidString,
+        courseName: String = "",
+        questionType: MistakeQuestionType = .other,
+        stem: String = "",
+        options: [String] = [],
+        answer: String = "",
+        explanation: String = "",
+        imageFileNames: [String] = [],
+        createdAt: Date = .now,
+        reviewCount: Int = 0,
+        correctCount: Int = 0,
+        lastReviewedAt: Date = .distantPast,
+        course: Course? = nil
+    ) {
+        self.id = id
+        self.courseName = courseName
+        self.questionTypeRaw = questionType.rawValue
+        self.stem = stem
+        self.options = options
+        self.answer = answer
+        self.explanation = explanation
+        self.imageFileNames = imageFileNames
+        self.createdAt = createdAt
+        self.reviewCount = reviewCount
+        self.correctCount = correctCount
+        self.lastReviewedAt = lastReviewedAt
+        self.course = course
+    }
+
+    var questionType: MistakeQuestionType {
+        get { MistakeQuestionType(rawValue: questionTypeRaw) ?? .other }
+        set { questionTypeRaw = newValue.rawValue }
+    }
+
+    var effectiveCourseName: String { course?.name ?? courseName }
+
+    var accuracy: Double {
+        reviewCount == 0 ? 0 : Double(correctCount) / Double(reviewCount)
+    }
+}
+
+// MARK: - Preferences
+
+/// Singleton row. `LumenApp` creates it on first launch and every screen reads
+/// through `@Query`.
+@Model
+final class AppPreferences {
+    var clock24h: Bool
+    var defaultTimelineModeRaw: String
+    var xuexitongRiskAcceptedAt: Date?
+    var showCompletedAssignments: Bool
+    var assignmentUrgentHours: Int
+    var examUrgentHours: Int
+    var assignmentLayoutRaw: String
+    var examLayoutRaw: String
+    var showSecondsForLongCountdowns: Bool
+    var useChineseCountdownUnits: Bool
+
+    // Notifications
+    var notificationsEnabled: Bool
+    var assignmentNotificationsEnabled: Bool
+    var examNotificationsEnabled: Bool
+    var scheduleNotificationsEnabled: Bool
+    var noticeNotificationsEnabled: Bool
+    var assignmentTemplateMinutes: [Int]
+    var examTemplateMinutes: [Int]
+    var scheduleTemplateMinutes: [Int]
+    var noticeTemplateMinutes: [Int]
+    var quietHoursEnabled: Bool
+    var quietStartMinute: Int
+    var quietEndMinute: Int
+    var weekendQuiet: Bool
+    var examFullScreen: Bool
+    var hideCourseOnLockScreen: Bool
+    var groupNotifications: Bool
+    var defaultSnoozeMinutes: Int
+    var setupGuideSeen: Bool
+
+    init() {
+        clock24h = true
+        defaultTimelineModeRaw = TimelineMode.threeDay.rawValue
+        xuexitongRiskAcceptedAt = nil
+        showCompletedAssignments = false
+        assignmentUrgentHours = 12
+        examUrgentHours = 36
+        assignmentLayoutRaw = EntryLayoutStyle.vertical.rawValue
+        examLayoutRaw = EntryLayoutStyle.vertical.rawValue
+        showSecondsForLongCountdowns = false
+        useChineseCountdownUnits = false
+
+        notificationsEnabled = true
+        assignmentNotificationsEnabled = true
+        examNotificationsEnabled = true
+        scheduleNotificationsEnabled = true
+        noticeNotificationsEnabled = true
+        assignmentTemplateMinutes = ReminderPreset.assignmentDefaults
+        examTemplateMinutes = ReminderPreset.examDefaults
+        scheduleTemplateMinutes = ReminderPreset.scheduleDefaults
+        noticeTemplateMinutes = ReminderPreset.noticeDefaults
+        quietHoursEnabled = false
+        quietStartMinute = 23 * 60
+        quietEndMinute = 7 * 60
+        weekendQuiet = false
+        examFullScreen = false
+        hideCourseOnLockScreen = false
+        groupNotifications = true
+        defaultSnoozeMinutes = 10
+        setupGuideSeen = false
+    }
+
+    var defaultTimelineMode: TimelineMode {
+        get { TimelineMode(rawValue: defaultTimelineModeRaw) ?? .threeDay }
+        set { defaultTimelineModeRaw = newValue.rawValue }
+    }
+
+    var assignmentLayout: EntryLayoutStyle {
+        get { EntryLayoutStyle(rawValue: assignmentLayoutRaw) ?? .vertical }
+        set { assignmentLayoutRaw = newValue.rawValue }
+    }
+
+    var examLayout: EntryLayoutStyle {
+        get { EntryLayoutStyle(rawValue: examLayoutRaw) ?? .vertical }
+        set { examLayoutRaw = newValue.rawValue }
+    }
+
+    /// Quiet hours may wrap midnight; the check handles both shapes.
+    func isQuiet(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard quietHoursEnabled else { return false }
+        let weekday = calendar.component(.weekday, from: date)
+        if weekendQuiet && (weekday == 1 || weekday == 7) { return true }
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        if quietStartMinute == quietEndMinute { return false }
+        if quietStartMinute < quietEndMinute {
+            return minute >= quietStartMinute && minute < quietEndMinute
+        }
+        return minute >= quietStartMinute || minute < quietEndMinute
+    }
+
+    func template(for kind: ReminderKind) -> [Int] {
+        switch kind {
+        case .assignment: return assignmentTemplateMinutes
+        case .exam: return examTemplateMinutes
+        case .schedule: return scheduleTemplateMinutes
+        case .notice: return noticeTemplateMinutes
+        }
+    }
+}
+
+// MARK: - Xuexitong account
+
+@Model
+final class XuexitongAccount {
+    var loggedIn: Bool
+    var nickname: String
+    var uid: String
+    var savedAt: Date?
+    var lastSyncAt: Date?
+    var importedAssignments: Int
+    var importedExams: Int
+    var lastWarning: String
+
+    init() {
+        loggedIn = false
+        nickname = ""
+        uid = ""
+        savedAt = nil
+        lastSyncAt = nil
+        importedAssignments = 0
+        importedExams = 0
+        lastWarning = ""
+    }
+}
+
+enum ReminderKind: String, CaseIterable, Identifiable, Sendable {
+    case assignment
+    case exam
+    case schedule
+    case notice
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .assignment: return "作业"
+        case .exam: return "考试"
+        case .schedule: return "日程"
+        case .notice: return "通知"
+        }
+    }
+}

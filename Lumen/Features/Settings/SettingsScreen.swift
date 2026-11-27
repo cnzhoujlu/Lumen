@@ -1,0 +1,346 @@
+import Foundation
+import SwiftUI
+import SwiftData
+import UserNotifications
+
+struct SettingsScreen: View {
+    @Query private var preferences: [AppPreferences]
+    @Query private var semesters: [Semester]
+    @Query private var courses: [Course]
+    @Query private var assignments: [Assignment]
+    @Query private var exams: [Exam]
+    @Query private var mistakes: [Mistake]
+    @Query private var resources: [StudyResource]
+
+    var body: some View {
+        Group {
+            if let prefs = preferences.first {
+                SettingsForm(
+                    prefs: prefs,
+                    semester: semesters.first,
+                    counts: SettingsCounts(
+                        courses: courses.count,
+                        assignments: assignments.count,
+                        exams: exams.count,
+                        mistakes: mistakes.count,
+                        resources: resources.count
+                    )
+                )
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(LumenBackground())
+            }
+        }
+        .navigationTitle("设置")
+        .navigationBarTitleDisplayMode(.large)
+    }
+}
+
+struct SettingsCounts {
+    let courses: Int
+    let assignments: Int
+    let exams: Int
+    let mistakes: Int
+    let resources: Int
+}
+
+private struct SettingsForm: View {
+    @Environment(\.modelContext) private var context
+    @Environment(ToastCenter.self) private var toast
+
+    @Bindable var prefs: AppPreferences
+    let semester: Semester?
+    let counts: SettingsCounts
+
+    @State private var showClearConfirm = false
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink(value: Route.courseSettings) {
+                    LabeledContent("课程设置", value: "\(counts.courses) 门课程")
+                }
+                NavigationLink(value: Route.notificationSettings) {
+                    LabeledContent("提醒设置", value: prefs.notificationsEnabled ? "已开启" : "已关闭")
+                }
+                NavigationLink(value: Route.xuexitong) {
+                    Text("学习通同步")
+                }
+            } header: {
+                Text("学习")
+            }
+
+            Section {
+                Toggle("24 小时制", isOn: $prefs.clock24h)
+                Picker("默认时间线视图", selection: Binding(
+                    get: { prefs.defaultTimelineMode == .day ? TimelineMode.day : TimelineMode.threeDay },
+                    set: { prefs.defaultTimelineMode = $0 }
+                )) {
+                    Text("三日").tag(TimelineMode.threeDay)
+                    Text("单日").tag(TimelineMode.day)
+                }
+                .pickerStyle(.menu)
+                Toggle("显示已完成的作业", isOn: $prefs.showCompletedAssignments)
+            } header: {
+                Text("显示")
+            }
+
+            Section {
+                Toggle("长倒计时显示秒", isOn: $prefs.showSecondsForLongCountdowns)
+                Toggle("中文倒计时单位", isOn: $prefs.useChineseCountdownUnits)
+                Picker("作业布局", selection: $prefs.assignmentLayout) {
+                    ForEach(EntryLayoutStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Picker("考试布局", selection: $prefs.examLayout) {
+                    ForEach(EntryLayoutStyle.allCases) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("倒计时与布局")
+            } footer: {
+                Text("不足一天时按分秒显示；超过一天时使用“天 / 时 / 分”。")
+            }
+
+            Section {
+                Stepper(value: $prefs.assignmentUrgentHours, in: 1...72) {
+                    LabeledContent("作业紧急阈值", value: "\(prefs.assignmentUrgentHours) 小时")
+                }
+                Stepper(value: $prefs.examUrgentHours, in: 1...240) {
+                    LabeledContent("考试紧急阈值", value: "\(prefs.examUrgentHours) 小时")
+                }
+            } header: {
+                Text("紧急提醒")
+            } footer: {
+                Text("进入阈值后，主页会用强调色标出剩余时间。")
+            }
+
+            Section {
+                LabeledContent("学期", value: semester.map { "\($0.totalWeeks) 周" } ?? "未设置")
+                LabeledContent("作业 / 考试", value: "\(counts.assignments) / \(counts.exams)")
+                LabeledContent("错题 / 资料", value: "\(counts.mistakes) / \(counts.resources)")
+            } header: {
+                Text("数据概览")
+            }
+
+            Section {
+                Button(role: .destructive) {
+                    showClearConfirm = true
+                } label: {
+                    Text("清空本地学习数据")
+                }
+            } footer: {
+                Text("学期、课程、作业、考试、通知、错题与资料都会被删除，且无法恢复。")
+            }
+
+            Section {
+                NavigationLink(value: Route.developerPreview) {
+                    Text("开发者预览")
+                }
+                LabeledContent("版本", value: "1.0 (1)")
+            } header: {
+                Text("关于")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(LumenBackground())
+        .confirmationDialog("清空本地学习数据？", isPresented: $showClearConfirm, titleVisibility: .visible) {
+            Button("清空数据", role: .destructive) {
+                do {
+                    try LumenSeeder.clearStudyData(context)
+                    toast.show("本地学习数据已清空")
+                } catch {
+                    toast.show("清空失败，请稍后重试")
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("此操作会删除全部学期、课程与记录，无法撤销。")
+        }
+        .onDisappear { try? context.save() }
+    }
+}
+
+// MARK: - Notification settings
+
+struct NotificationSettingsView: View {
+    @Query private var preferences: [AppPreferences]
+
+    var body: some View {
+        Group {
+            if let prefs = preferences.first {
+                NotificationForm(prefs: prefs)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(LumenBackground())
+            }
+        }
+        .navigationTitle("提醒设置")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct NotificationForm: View {
+    @Environment(\.modelContext) private var context
+    @Bindable var prefs: AppPreferences
+
+    @State private var authorizationStatus: UNAuthorizationStatus = .notDetermined
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("系统提醒", isOn: $prefs.notificationsEnabled)
+                LabeledContent("通知权限", value: statusLabel)
+                if authorizationStatus == .notDetermined || authorizationStatus == .denied {
+                    Button("请求通知权限") { requestAuthorization() }
+                }
+            } header: {
+                Text("通知")
+            } footer: {
+                Text("关闭后不再安排任何本地提醒，已安排的提醒会在下次启动时清除。")
+            }
+
+            if prefs.notificationsEnabled {
+                Section {
+                    Toggle("作业提醒", isOn: $prefs.assignmentNotificationsEnabled)
+                    if prefs.assignmentNotificationsEnabled {
+                        ScheduleTemplateEditor(offsets: $prefs.assignmentTemplateMinutes)
+                    }
+                    Toggle("考试提醒", isOn: $prefs.examNotificationsEnabled)
+                    if prefs.examNotificationsEnabled {
+                        ScheduleTemplateEditor(offsets: $prefs.examTemplateMinutes)
+                    }
+                } header: {
+                    Text("作业与考试")
+                } footer: {
+                    Text("默认：作业提前 3 天 / 1 天 / 6 小时 / 1 小时；考试提前 1 周 / 2 天 / 2 小时 / 30 分钟。")
+                }
+
+                Section {
+                    Toggle("日程提醒", isOn: $prefs.scheduleNotificationsEnabled)
+                    if prefs.scheduleNotificationsEnabled {
+                        ScheduleTemplateEditor(offsets: $prefs.scheduleTemplateMinutes)
+                    }
+                    Toggle("通知截止提醒", isOn: $prefs.noticeNotificationsEnabled)
+                    if prefs.noticeNotificationsEnabled {
+                        ScheduleTemplateEditor(offsets: $prefs.noticeTemplateMinutes)
+                    }
+                } header: {
+                    Text("日程与通知")
+                }
+
+                Section {
+                    Toggle("安静时段", isOn: $prefs.quietHoursEnabled)
+                    if prefs.quietHoursEnabled {
+                        DatePicker(
+                            "开始",
+                            selection: timeBinding(\.quietStartMinute),
+                            displayedComponents: .hourAndMinute
+                        )
+                        DatePicker(
+                            "结束",
+                            selection: timeBinding(\.quietEndMinute),
+                            displayedComponents: .hourAndMinute
+                        )
+                        Toggle("周末全天安静", isOn: $prefs.weekendQuiet)
+                    }
+                } header: {
+                    Text("安静时段")
+                } footer: {
+                    Text("落在安静时段内的提醒会顺延到时段结束后发送，不会丢失。")
+                }
+
+                Section {
+                    Toggle("按模块分组", isOn: $prefs.groupNotifications)
+                    Stepper(value: $prefs.defaultSnoozeMinutes, in: 5...120, step: 5) {
+                        LabeledContent("稍后提醒", value: "\(prefs.defaultSnoozeMinutes) 分钟")
+                    }
+                    Toggle("考试提醒全屏呈现", isOn: $prefs.examFullScreen)
+                    Toggle("锁屏隐藏课程名", isOn: $prefs.hideCourseOnLockScreen)
+                } header: {
+                    Text("提醒样式")
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(LumenBackground())
+        .task { await refreshAuthorization() }
+        .onDisappear { try? context.save() }
+    }
+
+    private var statusLabel: String {
+        switch authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return "已允许"
+        case .denied: return "已拒绝"
+        case .notDetermined: return "未请求"
+        @unknown default: return "未知"
+        }
+    }
+
+    private func refreshAuthorization() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        authorizationStatus = settings.authorizationStatus
+    }
+
+    private func requestAuthorization() {
+        Task {
+            do {
+                _ = try await UNUserNotificationCenter.current()
+                    .requestAuthorization(options: [.alert, .badge, .sound])
+                await refreshAuthorization()
+            } catch {
+                // The settings row reflects the resulting status either way.
+                await refreshAuthorization()
+            }
+        }
+    }
+
+    private func timeBinding(_ keyPath: ReferenceWritableKeyPath<AppPreferences, Int>) -> Binding<Date> {
+        Binding(
+            get: { TimeFields.date(forMinute: prefs[keyPath: keyPath]) },
+            set: { newValue in
+                prefs[keyPath: keyPath] = TimeFields.minute(from: newValue)
+            }
+        )
+    }
+}
+
+private struct ScheduleTemplateEditor: View {
+    @Binding var offsets: [Int]
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(ReminderPreset.editable, id: \.self) { minutes in
+                    FilterChip(
+                        title: ReminderText.offsetLabel(minutes),
+                        isSelected: offsets.contains(minutes)
+                    ) {
+                        if let index = offsets.firstIndex(of: minutes) {
+                            offsets.remove(at: index)
+                        } else {
+                            offsets.append(minutes)
+                        }
+                        offsets = Array(Set(offsets)).sorted(by: >)
+                    }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+
+        Text(
+            offsets.isEmpty
+                ? "未启用提醒点"
+                : offsets.sorted(by: >).map(ReminderText.offsetLabel).joined(separator: "、")
+        )
+        .font(.caption)
+        .foregroundStyle(offsets.isEmpty ? Color.lumenInkSecondary : Color.lumenAccent)
+    }
+}
