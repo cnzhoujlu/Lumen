@@ -7,40 +7,38 @@ import SwiftData
 struct MainTabView: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
+    @Environment(AppNavigation.self) private var navigation
 
-    @State private var tab: AppTab = .home
-    @State private var homePath: [Route] = []
-    @State private var timelinePath: [Route] = []
-    @State private var toolsPath: [Route] = []
-    @State private var settingsPath: [Route] = []
     @State private var quickAddPresented = false
     @State private var didSeed = false
 
     var body: some View {
+        @Bindable var navigation = navigation
+
         ZStack(alignment: .bottom) {
-            TabView(selection: $tab) {
-                NavigationStack(path: $homePath) {
+            TabView(selection: $navigation.tab) {
+                NavigationStack(path: $navigation.homePath) {
                     HomeScreen()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.home.title, systemImage: AppTab.home.symbol) }
                 .tag(AppTab.home)
 
-                NavigationStack(path: $timelinePath) {
+                NavigationStack(path: $navigation.timelinePath) {
                     TimelineScreen()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.timeline.title, systemImage: AppTab.timeline.symbol) }
                 .tag(AppTab.timeline)
 
-                NavigationStack(path: $toolsPath) {
+                NavigationStack(path: $navigation.toolsPath) {
                     ToolsScreen()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.tools.title, systemImage: AppTab.tools.symbol) }
                 .tag(AppTab.tools)
 
-                NavigationStack(path: $settingsPath) {
+                NavigationStack(path: $navigation.settingsPath) {
                     SettingsScreen()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
@@ -78,11 +76,11 @@ struct MainTabView: View {
     }
 
     private func push(_ route: Route) {
-        switch tab {
-        case .home: homePath.append(route)
-        case .timeline: timelinePath.append(route)
-        case .tools: toolsPath.append(route)
-        case .settings: settingsPath.append(route)
+        switch navigation.tab {
+        case .home: navigation.homePath.append(route)
+        case .timeline: navigation.timelinePath.append(route)
+        case .tools: navigation.toolsPath.append(route)
+        case .settings: navigation.settingsPath.append(route)
         }
     }
 }

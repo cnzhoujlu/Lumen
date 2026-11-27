@@ -62,6 +62,21 @@ enum AppTab: Int, Hashable, CaseIterable {
     }
 }
 
+// MARK: - Navigation state
+
+/// Owns the selected tab and one navigation path per tab. Living in the
+/// environment lets a screen deep inside one tab jump to another tab — what
+/// tapping the "next class" card on Home must do, matching the Android build's
+/// `navigateMain(ROUTE_TIMELINE)`.
+@Observable
+final class AppNavigation {
+    var tab: AppTab = .home
+    var homePath: [Route] = []
+    var timelinePath: [Route] = []
+    var toolsPath: [Route] = []
+    var settingsPath: [Route] = []
+}
+
 // MARK: - Toast
 
 @Observable

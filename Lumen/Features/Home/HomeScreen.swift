@@ -329,15 +329,21 @@ private struct EmptyModuleRow: View {
 
 private struct ScheduleHeroCarousel: View {
     let items: [HomeAgendaItem]
+    @Environment(AppNavigation.self) private var navigation
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: LumenSpacing.md) {
                 ForEach(items) { item in
-                    NavigationLink(value: Route.timeline) {
+                    Button {
+                        // Jump to the Timeline tab rather than pushing a second
+                        // copy of the timeline into the Home stack.
+                        navigation.tab = .timeline
+                    } label: {
                         ScheduleHeroCard(item: item)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityHint("打开时间线")
                 }
             }
             .scrollTargetLayout()

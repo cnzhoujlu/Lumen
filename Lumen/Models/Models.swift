@@ -191,7 +191,7 @@ final class CourseSlot {
     }
 
     var weekdayLabel: String {
-        weekdays.map { ScheduleText.weekdaySymbol($0) }.joined(separator: "、")
+        weekdays.map { LumenText.weekdaySymbol($0) }.joined(separator: "、")
     }
 
     var periodLabel: String {

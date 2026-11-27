@@ -163,6 +163,16 @@ struct CountdownValue {
 
 enum ScheduleEngine {
 
+    // MARK: Formatting
+    //
+    // `LumenText` owns every label shape. The engine re-exports the zero-padded
+    // number helper because the timeline grid formats hour ticks in engine
+    // terms, and `countdown` below uses the same helper for its 天/时/分 output.
+
+    static func two(_ value: Int) -> String {
+        LumenText.two(value)
+    }
+
     // MARK: Week maths
 
     static func weekNumber(_ snapshot: LumenSnapshot, date: Date) -> Int? {
