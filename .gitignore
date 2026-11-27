@@ -61,13 +61,14 @@ google-services.json
 *.hprof
 
 # The Gradle wrapper JAR is part of the build contract, never ignore it
-!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
 # === IDE ====================================================================
-# JetBrains — keep the shared code style, drop everything else
-.idea/*
-!.idea/codeStyles/
-!.idea/codeStyles/**
+# JetBrains — keep the shared code style, drop everything else.
+# `**/` keeps this working now that the Android project lives in android/.
+**/.idea/*
+!**/.idea/codeStyles/
+!**/.idea/codeStyles/**
 *.iml
 
 # VS Code
