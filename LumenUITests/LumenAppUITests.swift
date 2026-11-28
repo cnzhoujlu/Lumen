@@ -168,7 +168,7 @@ final class LumenAppUITests: XCTestCase {
         wait(seconds: 2)
         attach(app, name: "07-课程设置")
 
-        let addCourse = app.buttons["course.add"]
+        let addCourse = app.descendants(matching: .any).matching(identifier: "course.add").firstMatch
         if addCourse.waitForExistence(timeout: 5), addCourse.isHittable {
             addCourse.tap()
             wait(seconds: 2)
@@ -233,7 +233,7 @@ final class LumenAppUITests: XCTestCase {
         openTab(containing: "首页", in: app)
         wait(seconds: 1)
 
-        let profile = app.buttons.matching(identifier: "home.profile").firstMatch
+        let profile = app.descendants(matching: .any).matching(identifier: "home.profile").firstMatch
         guard profile.waitForExistence(timeout: 5), profile.isHittable else { return }
         profile.tap()
         wait(seconds: 2)
