@@ -39,7 +39,7 @@ struct NextBatchView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(LumenSpacing.lg)
-            .padding(.bottom, 120)
+            .padding(.bottom, 168)
         }
         .background(LumenBackground())
         .navigationTitle(title)

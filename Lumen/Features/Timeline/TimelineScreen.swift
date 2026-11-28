@@ -66,6 +66,10 @@ struct TimelineScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            controlsRow
+                .padding(.horizontal, LumenSpacing.lg)
+                .padding(.top, LumenSpacing.xs)
+                .padding(.bottom, LumenSpacing.sm)
             navigator
             dayHeader
             grid
@@ -73,28 +77,6 @@ struct TimelineScreen: View {
         .background(LumenBackground())
         .navigationTitle("时间线")
         .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Picker(
-                    "视图",
-                    selection: Binding(
-                        get: { mode },
-                        set: { setMode($0) }
-                    )
-                ) {
-                    Text("三日").tag(TimelineMode.threeDay)
-                    Text("单日").tag(TimelineMode.day)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 132)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.courseSettings) {
-                    Image(systemName: "calendar.badge.clock")
-                }
-                .accessibilityLabel("课程设置")
-            }
-        }
         .sheet(item: $selectedBlock) { block in
             TimelineBlockDetailSheet(block: block, clock24h: preferences.first?.clock24h ?? true)
                 .presentationDetents([.height(320), .medium])
@@ -107,6 +89,42 @@ struct TimelineScreen: View {
             if let preferred = preferences.first?.defaultTimelineMode, preferred == .day {
                 mode = .day
             }
+        }
+    }
+
+    // MARK: Controls
+    //
+    // These used to live in the navigation bar, where the segmented control
+    // crowded the status bar next to a large title. In the content they sit
+    // below the title and above the week navigator, with predictable spacing.
+
+    private var controlsRow: some View {
+        HStack(spacing: LumenSpacing.sm) {
+            Picker(
+                "视图",
+                selection: Binding(
+                    get: { mode },
+                    set: { setMode($0) }
+                )
+            ) {
+                Text("三日").tag(TimelineMode.threeDay)
+                Text("单日").tag(TimelineMode.day)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 132)
+
+            Spacer(minLength: 0)
+
+            NavigationLink(value: Route.courseSettings) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.lumenAccent)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.lumenSurface))
+                    .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel("课程设置")
         }
     }
 
@@ -206,7 +224,9 @@ struct TimelineScreen: View {
 
     private var dayHeader: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: gutterWidth)
+            // A bare `Color.clear` would expand vertically and push the dates to
+            // the middle of the screen; pin it to the header's real height.
+            Color.clear.frame(width: gutterWidth, height: 44)
             ForEach(visibleDays, id: \.self) { day in
                 Button {
                     openDay(day)
@@ -262,26 +282,32 @@ struct TimelineScreen: View {
 
             ScrollViewReader { reader in
                 ScrollView(.vertical) {
-                    HStack(alignment: .top, spacing: 0) {
-                        hourGutter
-                        ForEach(visibleDays, id: \.self) { day in
-                            TimelineDayColumn(
-                                agenda: ScheduleEngine.agenda(snapshot, on: day),
-                                day: day,
-                                isToday: isToday(day),
-                                now: now,
-                                width: columnWidth,
-                                hourHeight: hourHeight,
-                                startHour: startHour,
-                                endHour: endHour,
-                                clock24h: preferences.first?.clock24h ?? true,
-                                onSelect: { selectedBlock = $0 }
-                            )
-                            .frame(width: columnWidth)
+                    VStack(spacing: 0) {
+                        HStack(alignment: .top, spacing: 0) {
+                            hourGutter
+                            ForEach(visibleDays, id: \.self) { day in
+                                TimelineDayColumn(
+                                    agenda: ScheduleEngine.agenda(snapshot, on: day),
+                                    day: day,
+                                    isToday: isToday(day),
+                                    now: now,
+                                    width: columnWidth,
+                                    hourHeight: hourHeight,
+                                    startHour: startHour,
+                                    endHour: endHour,
+                                    clock24h: preferences.first?.clock24h ?? true,
+                                    onSelect: { selectedBlock = $0 }
+                                )
+                                .frame(width: columnWidth)
+                            }
                         }
+                        .frame(height: totalHeight)
+                        .id("grid")
+
+                        // Room for the floating tab bar / quick-add button so the
+                        // last hour of the grid is never trapped behind them.
+                        Color.clear.frame(height: 140)
                     }
-                    .frame(height: totalHeight)
-                    .id("grid")
                 }
                 .scrollIndicators(.hidden)
                 .onAppear {
@@ -366,11 +392,17 @@ private struct TimelineDayColumn: View {
 
             ForEach(agenda.blocks) { block in
                 let info = lanes[block.id] ?? (lane: 0, count: 1)
-                let laneWidth = (width - 6) / CGFloat(info.count)
+                let laneCount = info.count
+                let gap: CGFloat = laneCount > 1 ? 3 : 0
+                let inset: CGFloat = 2
+                let available = width - inset * 2 - CGFloat(max(laneCount - 1, 0)) * gap
+                let laneWidth = max(available / CGFloat(laneCount), 30)
+
                 TimelineBlockCard(
                     block: block,
-                    compact: width < 130,
-                    clock24h: clock24h
+                    compact: width < 150,
+                    clock24h: clock24h,
+                    laneCount: laneCount
                 )
                 .frame(
                     width: laneWidth,
@@ -378,7 +410,7 @@ private struct TimelineDayColumn: View {
                     alignment: .top
                 )
                 .offset(
-                    x: CGFloat(info.lane) * laneWidth + 2,
+                    x: inset + CGFloat(info.lane) * (laneWidth + gap),
                     y: y(for: block.startMinute)
                 )
                 .onTapGesture { onSelect(block) }
@@ -436,18 +468,33 @@ private struct TimelineBlockCard: View {
     let block: TimelineBlock
     let compact: Bool
     let clock24h: Bool
+    let laneCount: Int
+
+    private var accent: Color { Color.lumenAccent(block.accentKey) }
+    private var deep: Color { Color.lumenAccentDeep(block.accentKey) }
+    private var soft: Color { Color.lumenAccentSoft(block.accentKey) }
 
     var body: some View {
         HStack(spacing: 0) {
             Rectangle()
-                .fill(Color.lumenAccent(block.accentKey))
+                .fill(accent)
                 .frame(width: 3)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: compact ? 2 : 3) {
+                if compact {
+                    Text(LumenText.timeLabel(block.startMinute, clock24h: clock24h))
+                        .font(.system(size: 8, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(deep.opacity(0.72))
+                        .lineLimit(1)
+                }
+
                 Text(block.title)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Color.lumenAccentDeep(block.accentKey))
-                    .lineLimit(compact ? 2 : 3)
+                    .font(.system(size: compact ? (laneCount > 1 ? 11 : 11.5) : 12, weight: .bold))
+                    .foregroundStyle(deep)
+                    .lineLimit(compact ? 4 : 3)
+                    .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
+
                 if !compact {
                     Text(block.subtitle)
                         .font(.caption2)
@@ -455,24 +502,29 @@ private struct TimelineBlockCard: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
+
                 Spacer(minLength: 0)
-                Text(LumenText.timeRange(block.startMinute, block.endMinute, clock24h: clock24h))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(Color.lumenAccentDeep(block.accentKey).opacity(0.8))
-                    .monospacedDigit()
-                    .lineLimit(1)
+
+                if !compact {
+                    Text(LumenText.timeRange(block.startMinute, block.endMinute, clock24h: clock24h))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(deep.opacity(0.8))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
+            .padding(.horizontal, compact ? 5 : 6)
+            .padding(.vertical, compact ? 4 : 5)
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.lumenAccentSoft(block.accentKey))
+                .fill(soft)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.lumenAccent(block.accentKey).opacity(0.25), lineWidth: 0.5)
+                .strokeBorder(accent.opacity(0.25), lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .combine)

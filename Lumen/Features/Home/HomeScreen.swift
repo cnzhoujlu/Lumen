@@ -81,26 +81,14 @@ struct HomeScreen: View {
                 Spacer(minLength: 24)
             }
             .padding(.horizontal, LumenSpacing.lg)
-            .padding(.bottom, 120)
+            .padding(.top, LumenSpacing.xs)
+            .padding(.bottom, 168)
         }
         .background(LumenBackground())
         .scrollIndicators(.hidden)
-        .navigationTitle("Lumen")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.courseSettings) {
-                    Image(systemName: "calendar.badge.clock")
-                }
-                .accessibilityLabel("课程设置")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.notificationSettings) {
-                    Image(systemName: "bell.badge")
-                }
-                .accessibilityLabel("提醒设置")
-            }
-        }
+        // The wordmark lives in the content header so it can sit tight under the
+        // status bar, matching the Android header without the large-title gap.
+        .toolbar(.hidden, for: .navigationBar)
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
             now = value
         }
@@ -109,10 +97,34 @@ struct HomeScreen: View {
     // MARK: Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text("Lumen")
+                        .font(.system(size: 34, weight: .bold))
+                        .foregroundStyle(Color.lumenInk)
+                    Circle()
+                        .fill(Color.lumenAccent)
+                        .frame(width: 7, height: 7)
+                        .offset(y: -2)
+                }
+                Spacer()
+                HStack(spacing: LumenSpacing.sm) {
+                    NavigationLink(value: Route.courseSettings) {
+                        headerIcon("calendar.badge.clock")
+                    }
+                    .accessibilityLabel("课程设置")
+                    NavigationLink(value: Route.notificationSettings) {
+                        headerIcon("bell.badge")
+                    }
+                    .accessibilityLabel("提醒设置")
+                }
+            }
+
             Text("\(LumenText.greeting(now: now))，\(LumenText.dateLabel(now))")
                 .font(.subheadline)
                 .foregroundStyle(Color.lumenInkSecondary)
+
             HStack(spacing: LumenSpacing.sm) {
                 Text(ScheduleEngine.weekLabel(snapshot, date: now))
                     .font(.title3.weight(.semibold))
@@ -124,7 +136,16 @@ struct HomeScreen: View {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func headerIcon(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Color.lumenAccent)
+            .frame(width: 38, height: 38)
+            .background(Circle().fill(Color.lumenSurface))
+            .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+            .contentShape(Circle())
     }
 
     // MARK: Today
@@ -574,12 +595,14 @@ struct AssignmentRowView: View {
     let now: Date
     @Environment(\.modelContext) private var context
 
+    private var overdue: Bool { assignment.dueDateTime < now && !assignment.done }
+
     private var urgent: Bool {
         ScheduleEngine.isAssignmentUrgent(assignment, now: now, hours: 12) && assignment.dueDateTime >= now
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: LumenSpacing.md) {
+        HStack(alignment: .center, spacing: LumenSpacing.md) {
             Button {
                 assignment.done.toggle()
                 assignment.updatedAt = .now
@@ -600,8 +623,10 @@ struct AssignmentRowView: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(assignment.done ? Color.lumenInkTertiary : Color.lumenInk)
                         .strikethrough(assignment.done)
-                        .lineLimit(1)
-                    if urgent {
+                        .lineLimit(2)
+                    if overdue {
+                        AccentPill(text: "已截止", accentKey: "coral")
+                    } else if urgent {
                         AccentPill(text: "紧急", accentKey: "coral")
                     }
                 }
@@ -609,14 +634,23 @@ struct AssignmentRowView: View {
                     if !assignment.effectiveCourseName.isEmpty {
                         MetaLabel(systemImage: "book.closed", text: assignment.effectiveCourseName)
                     }
-                    MetaLabel(systemImage: "clock", text: dueText, tint: assignment.dueDateTime < now ? Color.lumenCoral : Color.lumenInkSecondary)
+                    MetaLabel(
+                        systemImage: "clock",
+                        text: dueText,
+                        tint: overdue ? Color.lumenCoral : Color.lumenInkSecondary
+                    )
                     if assignment.source == .xuexitong {
                         SourcePill(source: .xuexitong)
                     }
                 }
-                RelativeDeadlineText(target: assignment.dueDateTime)
             }
-            Spacer(minLength: 0)
+
+            Spacer(minLength: LumenSpacing.xs)
+
+            TrailingCountdown(
+                target: assignment.dueDateTime,
+                tint: overdue || urgent ? Color.lumenCoral : Color.lumenAccent
+            )
         }
         .padding(.vertical, LumenSpacing.sm)
         .contentShape(Rectangle())
@@ -642,7 +676,7 @@ struct ExamRowView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: LumenSpacing.md) {
+        HStack(alignment: .center, spacing: LumenSpacing.md) {
             VStack(spacing: 2) {
                 Text(dayNumber)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
@@ -662,7 +696,7 @@ struct ExamRowView: View {
                     Text(exam.title)
                         .font(.body.weight(.medium))
                         .foregroundStyle(Color.lumenInk)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     if urgent { AccentPill(text: "临近", accentKey: "violet") }
                 }
                 HStack(spacing: LumenSpacing.sm) {
@@ -679,7 +713,13 @@ struct ExamRowView: View {
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+
+            Spacer(minLength: LumenSpacing.xs)
+
+            TrailingCountdown(
+                target: exam.startDateTime,
+                tint: urgent ? Color.lumenCoral : Color.lumenMint
+            )
         }
         .padding(.vertical, LumenSpacing.sm)
         .contentShape(Rectangle())
@@ -701,7 +741,7 @@ struct NoticeRowView: View {
     @Environment(\.modelContext) private var context
 
     var body: some View {
-        HStack(alignment: .top, spacing: LumenSpacing.md) {
+        HStack(alignment: .center, spacing: LumenSpacing.md) {
             Image(systemName: notice.read ? "envelope.open" : "envelope.badge")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(notice.read ? Color.lumenInkTertiary : Color.lumenAmber)
@@ -715,7 +755,7 @@ struct NoticeRowView: View {
                     Text(notice.title)
                         .font(.body.weight(.medium))
                         .foregroundStyle(Color.lumenInk)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     UrgencyPill(level: notice.urgencyLevel)
                 }
                 if !notice.summary.isEmpty {
@@ -725,17 +765,19 @@ struct NoticeRowView: View {
                         .lineLimit(2)
                 }
                 if let deadline = notice.deadlineDateTime {
-                    HStack(spacing: LumenSpacing.sm) {
-                        MetaLabel(systemImage: "hourglass", text: deadlineText(deadline))
-                        RelativeDeadlineText(target: deadline, prefix: "剩")
-                    }
+                    MetaLabel(systemImage: "hourglass", text: deadlineText(deadline))
                 } else {
                     Text(LumenText.relativeTime(since: notice.createdAt, now: now))
                         .font(.caption2)
                         .foregroundStyle(Color.lumenInkTertiary)
                 }
             }
-            Spacer(minLength: 0)
+
+            Spacer(minLength: LumenSpacing.xs)
+
+            if let deadline = notice.deadlineDateTime {
+                TrailingCountdown(target: deadline, tint: countdownTint, size: 18)
+            }
         }
         .padding(.vertical, LumenSpacing.sm)
         .contentShape(Rectangle())
@@ -746,6 +788,14 @@ struct NoticeRowView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(notice.read ? "" : "轻点标记为已读")
+    }
+
+    private var countdownTint: Color {
+        switch min(max(notice.urgencyLevel, 1), 3) {
+        case 3: return .lumenCoral
+        case 2: return .lumenAmber
+        default: return .lumenInkSecondary
+        }
     }
 
     private func deadlineText(_ date: Date) -> String {

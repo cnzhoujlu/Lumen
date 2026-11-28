@@ -72,7 +72,7 @@ struct ToolsScreen: View {
                 }
             }
             .padding(.horizontal, LumenSpacing.lg)
-            .padding(.bottom, 120)
+            .padding(.bottom, 168)
         }
         .background(LumenBackground())
         .scrollIndicators(.hidden)

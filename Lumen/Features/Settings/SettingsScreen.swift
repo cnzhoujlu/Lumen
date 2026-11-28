@@ -34,6 +34,8 @@ struct SettingsScreen: View {
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.large)
+        // Keep the last section of the Form clear of the floating quick-add.
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 120) }
     }
 }
 

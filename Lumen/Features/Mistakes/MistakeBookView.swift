@@ -76,7 +76,7 @@ struct MistakeBookView: View {
                 }
             }
             .padding(.horizontal, LumenSpacing.lg)
-            .padding(.bottom, 120)
+            .padding(.bottom, 168)
         }
         .background(LumenBackground())
         .scrollIndicators(.hidden)
@@ -305,6 +305,9 @@ struct MistakeDetailView: View {
         .scrollIndicators(.hidden)
         .navigationTitle("错题详情")
         .navigationBarTitleDisplayMode(.inline)
+        // Immersive detail: the floating tab bar would otherwise sit on top of
+        // the answer/explanation cards.
+        .toolbar(.hidden, for: .tabBar)
         .accessibilityIdentifier("mistake.detail")
         .confirmationDialog("删除这道错题？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
             Button("删除", role: .destructive) {

@@ -47,13 +47,15 @@ struct MainTabView: View {
             }
             .tint(Color.lumenAccent)
 
-            HStack {
-                Spacer()
-                GlassFloatingButton(accessibilityLabel: "快速添加") {
-                    quickAddPresented = true
+            if isAtRoot {
+                HStack {
+                    Spacer()
+                    GlassFloatingButton(accessibilityLabel: "快速添加") {
+                        quickAddPresented = true
+                    }
+                    .padding(.trailing, LumenSpacing.xl)
+                    .padding(.bottom, 78)
                 }
-                .padding(.trailing, LumenSpacing.xl)
-                .padding(.bottom, 78)
             }
 
             if let message = toast.message {
@@ -81,6 +83,17 @@ struct MainTabView: View {
         case .timeline: navigation.timelinePath.append(route)
         case .tools: navigation.toolsPath.append(route)
         case .settings: navigation.settingsPath.append(route)
+        }
+    }
+
+    /// The quick-add button only belongs to the four root screens; on a pushed
+    /// detail page it would float over the content and duplicate the toolbar.
+    private var isAtRoot: Bool {
+        switch navigation.tab {
+        case .home: return navigation.homePath.isEmpty
+        case .timeline: return navigation.timelinePath.isEmpty
+        case .tools: return navigation.toolsPath.isEmpty
+        case .settings: return navigation.settingsPath.isEmpty
         }
     }
 }

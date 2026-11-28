@@ -178,6 +178,54 @@ struct RelativeDeadlineText: View {
     }
 }
 
+/// The countdown that trails every home row.
+///
+/// This is the Android layout's signature element: a small "剩余" caption over a
+/// large monospaced number, pinned to the trailing edge so the eye can scan the
+/// column vertically. Digits tick once a second without invalidating the row.
+struct TrailingCountdown: View {
+    let target: Date
+    var tint: Color = .lumenAccent
+    var caption: String = "剩余"
+    var size: CGFloat = 20
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let overdue = target <= context.date
+            let countdown = ScheduleEngine.countdown(
+                to: target,
+                now: context.date,
+                showSecondsForLong: false,
+                useChineseUnits: false
+            )
+            let elapsed = ScheduleEngine.countdown(
+                to: context.date,
+                now: target,
+                showSecondsForLong: false,
+                useChineseUnits: false
+            )
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(overdue ? "已逾期" : caption)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkTertiary)
+
+                Text(overdue ? elapsed.value : countdown.value)
+                    .font(.system(size: size, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(overdue ? Color.lumenCoral : tint)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+            .frame(minWidth: 86, alignment: .trailing)
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(overdue ? "已逾期" : "剩余 \(countdown.value)")
+        }
+    }
+}
+
 // MARK: - Rows
 
 struct DetailRow: View {

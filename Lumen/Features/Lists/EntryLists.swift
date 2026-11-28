@@ -84,6 +84,7 @@ struct AssignmentListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.bottom, 132, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
         .navigationTitle("全部作业")
@@ -238,6 +239,7 @@ struct ExamListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.bottom, 132, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
         .navigationTitle("全部考试")
@@ -379,6 +381,7 @@ struct NoticeListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.bottom, 132, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
         .navigationTitle("全部通知")
