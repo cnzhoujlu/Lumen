@@ -83,6 +83,7 @@ struct CourseSettingsView: View {
                 NavigationLink(value: Route.courseForm(nil)) {
                     Label("添加课程", systemImage: "plus.circle")
                 }
+                .accessibilityIdentifier("course.add")
             } header: {
                 Text("我的课程")
             } footer: {

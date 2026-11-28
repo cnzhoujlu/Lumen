@@ -66,17 +66,22 @@ struct TimelineScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            controlsRow
+            headerRow
                 .padding(.horizontal, LumenSpacing.lg)
                 .padding(.top, LumenSpacing.xs)
+            controlsRow
+                .padding(.horizontal, LumenSpacing.lg)
+                .padding(.top, LumenSpacing.sm)
                 .padding(.bottom, LumenSpacing.sm)
             navigator
             dayHeader
             grid
         }
         .background(LumenBackground())
-        .navigationTitle("时间线")
-        .navigationBarTitleDisplayMode(.large)
+        // Previously a large navigation title left ~90 pt of dead space above
+        // the week navigator; the custom header keeps the same type scale with a
+        // tight, predictable top gap.
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $selectedBlock) { block in
             TimelineBlockDetailSheet(block: block, clock24h: preferences.first?.clock24h ?? true)
                 .presentationDetents([.height(320), .medium])
@@ -89,6 +94,29 @@ struct TimelineScreen: View {
             if let preferred = preferences.first?.defaultTimelineMode, preferred == .day {
                 mode = .day
             }
+        }
+    }
+
+    // MARK: Header
+
+    private var headerRow: some View {
+        HStack(alignment: .center) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("时间线")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(Color.lumenInk)
+            }
+            Spacer()
+            NavigationLink(value: Route.courseSettings) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.lumenAccent)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Color.lumenSurface))
+                    .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel("课程设置")
         }
     }
 
@@ -114,17 +142,6 @@ struct TimelineScreen: View {
             .frame(width: 132)
 
             Spacer(minLength: 0)
-
-            NavigationLink(value: Route.courseSettings) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.lumenAccent)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.lumenSurface))
-                    .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-                    .contentShape(Circle())
-            }
-            .accessibilityLabel("课程设置")
         }
     }
 

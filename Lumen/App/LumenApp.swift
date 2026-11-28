@@ -6,6 +6,7 @@ struct LumenApp: App {
     private let container: ModelContainer
     @State private var toast = ToastCenter()
     @State private var navigation = AppNavigation()
+    @State private var auth = AuthStore()
 
     init() {
         let container = LumenSchema.container
@@ -18,11 +19,30 @@ struct LumenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainTabView()
+            RootGate()
                 .environment(toast)
                 .environment(navigation)
+                .environment(auth)
                 .modelContainer(container)
                 .tint(.lumenAccent)
         }
+    }
+}
+
+/// Chooses between the launch login screen and the tabbed app. Guests may skip
+/// the launch screen; signing out returns them here.
+struct RootGate: View {
+    @Environment(AuthStore.self) private var auth
+
+    var body: some View {
+        Group {
+            if auth.isSignedIn || auth.hasSkippedLogin {
+                MainTabView()
+            } else {
+                LoginView(context: .onboarding)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: auth.isSignedIn)
+        .animation(.easeInOut(duration: 0.2), value: auth.hasSkippedLogin)
     }
 }

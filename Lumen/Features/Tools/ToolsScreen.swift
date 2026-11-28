@@ -13,6 +13,11 @@ struct ToolsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+                Text("工具")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(Color.lumenInk)
+                    .padding(.top, LumenSpacing.xs)
+
                 Text("把课程资料、错题与外部平台收在一处。")
                     .font(.subheadline)
                     .foregroundStyle(Color.lumenInkSecondary)
@@ -76,8 +81,7 @@ struct ToolsScreen: View {
         }
         .background(LumenBackground())
         .scrollIndicators(.hidden)
-        .navigationTitle("工具")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

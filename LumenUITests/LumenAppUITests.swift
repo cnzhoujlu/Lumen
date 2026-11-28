@@ -1,13 +1,12 @@
 import XCTest
 
-/// UI test that drives the real app through its main surfaces and records every
-/// screen as a screenshot attachment. The test is intentionally *adaptive*: it
-/// enumerates whatever tabs the app exposes, and only drills into a detail page
-/// when a tappable card actually exists, so it keeps passing while the product is
-/// still growing.
+/// End-to-end walkthrough that records every meaningful screen into the result
+/// bundle: the login gate, the tab roots, the quick-add forms, course editing,
+/// mistakes, the timeline detail sheet, the account page and the scrolled home.
 ///
-/// The app seeds rich mock data when `CI=true` (see MockDataManager), which is why
-/// the detail pages below have content to show.
+/// The test is intentionally *adaptive*: tabs are discovered at runtime and
+/// detail pages are only opened when a tappable card actually exists, so the
+/// suite keeps working while the product grows.
 final class LumenAppUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -19,98 +18,236 @@ final class LumenAppUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["CI"] = "true"
         app.launchEnvironment["UITEST_SEED"] = "1"
-        app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments += ["-UITestResetAuth", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
 
-        XCTAssertTrue(
-            app.wait(for: .runningForeground, timeout: 30),
-            "App did not reach the foreground"
-        )
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "App did not reach the foreground")
 
-        // Give SwiftData time to finish loading and the first layout to settle.
-        wait(seconds: 3)
+        signIn(app)
 
-        // A seeded semester is the cheapest proof that MockDataManager ran:
-        // without it the header reads "学期未设置".
-        let seededWeek = app.staticTexts
-            .matching(NSPredicate(format: "label CONTAINS %@", "第 12 周"))
-            .firstMatch
+        // Login gate finished; the tab bar is the reliable "app is ready" signal.
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20), "App did not reach the tab bar")
+        wait(seconds: 2)
+
         XCTAssertTrue(
-            seededWeek.waitForExistence(timeout: 15),
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "第 12 周")).firstMatch
+                .waitForExistence(timeout: 15),
             "Seeded semester missing — MockDataManager probably did not run"
         )
-        attach(app, name: "01-首屏-首页")
+        attach(app, name: "01-首页")
 
-        // 1. Walk every tab the tab bar exposes. The count is discovered at
-        //    runtime, so adding or reordering tabs does not break the suite.
+        walkTabs(app)
+        captureQuickAddAndForms(app)
+        captureCourseFlow(app)
+        captureMistakes(app)
+        captureTimelineDetail(app)
+        captureAccount(app)
+
+        openTab(containing: "首页", in: app)
+        wait(seconds: 1)
+        app.swipeUp()
+        wait(seconds: 2)
+        attach(app, name: "14-首页-上滑")
+    }
+
+    // MARK: - Sign in
+
+    private func signIn(_ app: XCUIApplication) {
+        let appleButton = app.buttons["login.apple"]
+        XCTAssertTrue(appleButton.waitForExistence(timeout: 20), "Login screen did not appear")
+        wait(seconds: 1)
+        attach(app, name: "00-登录页")
+
+        // Apple first: it must land on the phone-binding step.
+        appleButton.tap()
+        XCTAssertTrue(
+            app.staticTexts["最后一步，绑定手机号"].waitForExistence(timeout: 10),
+            "Apple sign-in did not ask for a phone number"
+        )
+        wait(seconds: 1)
+        attach(app, name: "00b-登录-绑定手机号")
+
+        app.buttons["login.back"].tap()
+        wait(seconds: 1)
+
+        // Then complete the mocked SMS flow.
+        type("13800000000", into: app.textFields["login.phone"], app: app)
+        let send = app.buttons["login.send"]
+        if send.waitForExistence(timeout: 5), !send.isHittable { app.swipeUp() }
+        send.tap()
+        wait(seconds: 1)
+
+        let codeField = app.textFields["login.code"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+        type("123456", into: codeField, app: app)
+        wait(seconds: 1)
+
+        let submit = app.buttons["login.submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        if !submit.isHittable { app.swipeUp() }
+        submit.tap()
+    }
+
+    // MARK: - Tabs
+
+    private func walkTabs(_ app: XCUIApplication) {
         let tabs = app.tabBars.firstMatch
-        if tabs.waitForExistence(timeout: 10) {
-            let buttons = tabs.buttons
-            let count = buttons.count
-            for index in 0..<count {
-                let button = buttons.element(boundBy: index)
-                guard button.exists, button.isHittable else { continue }
-                button.tap()
+        guard tabs.waitForExistence(timeout: 10) else { return }
+        let buttons = tabs.buttons
+        for index in 0..<buttons.count {
+            let button = buttons.element(boundBy: index)
+            guard button.exists, button.isHittable else { continue }
+            button.tap()
+            wait(seconds: 2)
+            attach(app, name: "02-标签-\(index + 1)-\(button.label)")
+        }
+    }
+
+    // MARK: - Quick add + forms
+
+    private func captureQuickAddAndForms(_ app: XCUIApplication) {
+        openTab(containing: "首页", in: app)
+        wait(seconds: 1)
+
+        // Assignment form, through the quick-add sheet.
+        let fab = app.buttons["快速添加"]
+        guard fab.waitForExistence(timeout: 5), fab.isHittable else { return }
+        fab.tap()
+        wait(seconds: 1)
+        attach(app, name: "03-快速添加")
+
+        let assignmentOption = app.buttons["quickadd.assignment"]
+        if assignmentOption.waitForExistence(timeout: 5) {
+            assignmentOption.tap()
+            wait(seconds: 2)
+            attach(app, name: "04-表单-作业")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
+
+        // Exam form.
+        if fab.waitForExistence(timeout: 5), fab.isHittable {
+            fab.tap()
+            wait(seconds: 1)
+            let examOption = app.buttons["quickadd.exam"]
+            if examOption.waitForExistence(timeout: 5) {
+                examOption.tap()
                 wait(seconds: 2)
-                attach(app, name: "02-标签-\(index + 1)-\(button.label)")
+                attach(app, name: "05-表单-考试")
+                goBack(in: app)
+                wait(seconds: 1)
             }
         }
 
-        // 2. Mistakes live inside the tools tab. Look for the tile by label
-        //    rather than by hard-coded position.
+        // Notice form.
+        if fab.waitForExistence(timeout: 5), fab.isHittable {
+            fab.tap()
+            wait(seconds: 1)
+            let noticeOption = app.buttons["quickadd.notice"]
+            if noticeOption.waitForExistence(timeout: 5) {
+                noticeOption.tap()
+                wait(seconds: 2)
+                attach(app, name: "06-表单-通知")
+                goBack(in: app)
+                wait(seconds: 1)
+            }
+        }
+    }
+
+    // MARK: - Courses
+
+    private func captureCourseFlow(_ app: XCUIApplication) {
         openTab(containing: "资料库", in: app)
+        wait(seconds: 1)
+
+        let courseTile = app.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", "课程表"))
+            .firstMatch
+        guard courseTile.waitForExistence(timeout: 5), courseTile.isHittable else { return }
+        courseTile.tap()
         wait(seconds: 2)
+        attach(app, name: "07-课程设置")
+
+        let addCourse = app.buttons["course.add"]
+        if addCourse.waitForExistence(timeout: 5), addCourse.isHittable {
+            addCourse.tap()
+            wait(seconds: 2)
+            attach(app, name: "08-表单-课程")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
+        goBack(in: app)
+    }
+
+    // MARK: - Mistakes
+
+    private func captureMistakes(_ app: XCUIApplication) {
+        openTab(containing: "资料库", in: app)
+        wait(seconds: 1)
 
         let mistakeTile = app.buttons
             .matching(NSPredicate(format: "label CONTAINS %@", "错题本"))
             .firstMatch
-        if mistakeTile.waitForExistence(timeout: 5), mistakeTile.isHittable {
-            mistakeTile.tap()
+        guard mistakeTile.waitForExistence(timeout: 5), mistakeTile.isHittable else { return }
+        mistakeTile.tap()
+        wait(seconds: 2)
+        attach(app, name: "09-错题本-列表")
+
+        let card = app.buttons.matching(identifier: "mistake.card").firstMatch
+        if card.waitForExistence(timeout: 5), card.isHittable {
+            card.tap()
             wait(seconds: 2)
-            attach(app, name: "03-错题本-列表")
-
-            let card = app.buttons.matching(identifier: "mistake.card").firstMatch
-            if card.waitForExistence(timeout: 5), card.isHittable {
-                card.tap()
-                wait(seconds: 2)
-                attach(app, name: "04-错题本-详情")
-                goBack(in: app)
-                wait(seconds: 1)
-            }
+            attach(app, name: "10-错题本-详情")
             goBack(in: app)
+            wait(seconds: 1)
         }
+        goBack(in: app)
+    }
 
-        // 3. Timeline: tap the first course/exam block if the seeded day has one.
+    // MARK: - Timeline
+
+    private func captureTimelineDetail(_ app: XCUIApplication) {
         openTab(containing: "时间线", in: app)
         wait(seconds: 2)
 
         let block = app.descendants(matching: .any)
             .matching(identifier: "timeline.block")
             .firstMatch
-        if block.waitForExistence(timeout: 5), block.isHittable {
-            block.tap()
-            wait(seconds: 2)
-            attach(app, name: "05-时间线-详情")
-
-            let done = app.buttons["sheet.done"]
-            if done.waitForExistence(timeout: 3) {
-                done.tap()
-            } else {
-                app.swipeDown()
-            }
-            wait(seconds: 1)
-        }
-
-        // 4. Back to home as a final "everything still works" state.
-        openTab(containing: "首页", in: app)
+        guard block.waitForExistence(timeout: 5), block.isHittable else { return }
+        block.tap()
         wait(seconds: 2)
-        attach(app, name: "06-回到首页")
+        attach(app, name: "11-时间线-详情")
+
+        let done = app.buttons["sheet.done"]
+        if done.waitForExistence(timeout: 3) {
+            done.tap()
+        } else {
+            app.swipeDown()
+        }
+        wait(seconds: 1)
+    }
+
+    // MARK: - Account
+
+    private func captureAccount(_ app: XCUIApplication) {
+        openTab(containing: "首页", in: app)
+        wait(seconds: 1)
+
+        let profile = app.buttons.matching(identifier: "home.profile").firstMatch
+        guard profile.waitForExistence(timeout: 5), profile.isHittable else { return }
+        profile.tap()
+        wait(seconds: 2)
+
+        let signOut = app.buttons["account.signout"]
+        if signOut.waitForExistence(timeout: 5) {
+            attach(app, name: "12-账号")
+            goBack(in: app)
+        }
+        wait(seconds: 1)
     }
 
     // MARK: - Helpers
 
-    /// Finds a tab whose label contains `title`, falling back to no-op when the
-    /// tab bar is missing.
     private func openTab(containing title: String, in app: XCUIApplication) {
         let tabs = app.tabBars.firstMatch
         guard tabs.waitForExistence(timeout: 5) else { return }
@@ -127,8 +264,13 @@ final class LumenAppUITests: XCTestCase {
         }
     }
 
-    /// Saves a full-screen screenshot into the result bundle. `.keepAlways` is
-    /// required, otherwise XCTest strips attachments from passing tests.
+    private func type(_ text: String, into element: XCUIElement, app: XCUIApplication) {
+        guard element.waitForExistence(timeout: 5) else { return }
+        element.tap()
+        wait(seconds: 0.3)
+        element.typeText(text)
+    }
+
     private func attach(_ app: XCUIApplication, name: String) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = name
@@ -137,7 +279,6 @@ final class LumenAppUITests: XCTestCase {
     }
 
     private func wait(seconds: TimeInterval) {
-        // Pumps the run loop so the app keeps rendering/animating while we wait.
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 }

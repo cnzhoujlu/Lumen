@@ -35,6 +35,9 @@ enum Route: Hashable {
     // Settings
     case notificationSettings
     case developerPreview
+
+    // Account
+    case account
 }
 
 enum AppTab: Int, Hashable, CaseIterable {

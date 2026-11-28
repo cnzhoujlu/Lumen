@@ -45,6 +45,8 @@ struct RouteDestination: View {
             NotificationSettingsView()
         case .developerPreview:
             DeveloperPreviewView()
+        case .account:
+            AccountView()
         }
     }
 }

@@ -51,6 +51,22 @@
 			isa = PBXBuildFile;
 			fileRef = 0278C649DE9959EF54E25A16 /* ScheduleEngine.swift */;
 		};
+		088A15949661EA8864FC46CD /* AccountView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 49E7FD807B9BC47514BF04F8 /* AccountView.swift */;
+		};
+		23329834FC623CD4F3947654 /* AuthBackends.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F875F075818CC37714494DB6 /* AuthBackends.swift */;
+		};
+		C88316A66D68EE526D487542 /* AuthStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E333C88FEDBA5CF0B1BE4C03 /* AuthStore.swift */;
+		};
+		6D52BD154E708730321A50B5 /* LoginView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 22163086B8AA891A211F3C42 /* LoginView.swift */;
+		};
 		FD8B744C9B12375AF397C651 /* CourseFormView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7A95781895E8F9775368652D /* CourseFormView.swift */;
@@ -192,6 +208,30 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "ScheduleEngine.swift";
+			sourceTree = "<group>";
+		};
+		49E7FD807B9BC47514BF04F8 /* AccountView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AccountView.swift";
+			sourceTree = "<group>";
+		};
+		F875F075818CC37714494DB6 /* AuthBackends.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AuthBackends.swift";
+			sourceTree = "<group>";
+		};
+		E333C88FEDBA5CF0B1BE4C03 /* AuthStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AuthStore.swift";
+			sourceTree = "<group>";
+		};
+		22163086B8AA891A211F3C42 /* LoginView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LoginView.swift";
 			sourceTree = "<group>";
 		};
 		7A95781895E8F9775368652D /* CourseFormView.swift */ = {
@@ -359,6 +399,18 @@
 			path = "Domain";
 			sourceTree = "<group>";
 		};
+		0C4D2107A352132CBC4AA9AE /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				49E7FD807B9BC47514BF04F8,
+				F875F075818CC37714494DB6,
+				E333C88FEDBA5CF0B1BE4C03,
+				22163086B8AA891A211F3C42,
+			);
+			name = Auth;
+			path = "Auth";
+			sourceTree = "<group>";
+		};
 		850E23FF2F7BED39F6E7D5C3 /* Courses */ = {
 			isa = PBXGroup;
 			children = (
@@ -446,6 +498,7 @@
 			isa = PBXGroup;
 			children = (
 				C2FF6149F3CCD9457D7222EA,
+				0C4D2107A352132CBC4AA9AE,
 				850E23FF2F7BED39F6E7D5C3,
 				D309856645652AFC99BAF1FE,
 				FBB3A11ACA2CF4520567DD1F,
@@ -630,6 +683,10 @@
 				C5AFDEAF461A8EC520B53CD6,
 				4B92536B8C2FF16A31815C1D,
 				F043792E0AB226FD03DB5B34,
+				088A15949661EA8864FC46CD,
+				23329834FC623CD4F3947654,
+				C88316A66D68EE526D487542,
+				6D52BD154E708730321A50B5,
 				FD8B744C9B12375AF397C651,
 				9B0C129DEEE4A8009EA4716D,
 				F8102E5875CD3CA032E92804,

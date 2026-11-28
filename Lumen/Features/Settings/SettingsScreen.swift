@@ -13,27 +13,39 @@ struct SettingsScreen: View {
     @Query private var resources: [StudyResource]
 
     var body: some View {
-        Group {
-            if let prefs = preferences.first {
-                SettingsForm(
-                    prefs: prefs,
-                    semester: semesters.first,
-                    counts: SettingsCounts(
-                        courses: courses.count,
-                        assignments: assignments.count,
-                        exams: exams.count,
-                        mistakes: mistakes.count,
-                        resources: resources.count
+        VStack(spacing: 0) {
+            HStack(alignment: .center) {
+                Text("设置")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(Color.lumenInk)
+                Spacer()
+            }
+            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.top, LumenSpacing.xs)
+            .padding(.bottom, LumenSpacing.sm)
+
+            Group {
+                if let prefs = preferences.first {
+                    SettingsForm(
+                        prefs: prefs,
+                        semester: semesters.first,
+                        counts: SettingsCounts(
+                            courses: courses.count,
+                            assignments: assignments.count,
+                            exams: exams.count,
+                            mistakes: mistakes.count,
+                            resources: resources.count
+                        )
                     )
-                )
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(LumenBackground())
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(LumenBackground())
+                }
             }
         }
-        .navigationTitle("设置")
-        .navigationBarTitleDisplayMode(.large)
+        // Same treatment as Home and Timeline: no large-title dead space.
+        .toolbar(.hidden, for: .navigationBar)
         // Keep the last section of the Form clear of the floating quick-add.
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 120) }
     }

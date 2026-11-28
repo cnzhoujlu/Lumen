@@ -9,20 +9,22 @@ struct QuickAddSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private struct Option: Identifiable {
-        let id = UUID()
+        let key: String
         let title: String
         let subtitle: String
         let symbol: String
         let accent: String
         let route: Route
+
+        var id: String { key }
     }
 
     private var options: [Option] {
         [
-            Option(title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal", accent: "blue", route: .assignmentForm),
-            Option(title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
-            Option(title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
-            Option(title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm)
+            Option(key: "assignment", title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal", accent: "blue", route: .assignmentForm),
+            Option(key: "exam", title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
+            Option(key: "schedule", title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
+            Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm)
         ]
     }
 
@@ -69,6 +71,7 @@ struct QuickAddSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("quickadd.\(option.key)")
                 }
             }
             Spacer(minLength: 0)

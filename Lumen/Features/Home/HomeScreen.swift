@@ -5,6 +5,7 @@ import Combine
 
 struct HomeScreen: View {
     @Environment(\.modelContext) private var context
+    @Environment(AuthStore.self) private var auth
     @Query private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
     @Query(sort: \Course.name) private var courses: [Course]
@@ -15,6 +16,7 @@ struct HomeScreen: View {
     @Query private var preferences: [AppPreferences]
 
     @State private var now = Date()
+    @State private var showLoginSheet = false
 
     private var prefs: AppPreferences? { preferences.first }
 
@@ -89,6 +91,14 @@ struct HomeScreen: View {
         // The wordmark lives in the content header so it can sit tight under the
         // status bar, matching the Android header without the large-title gap.
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showLoginSheet) {
+            LoginView(context: .inApp)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .onChange(of: auth.isSignedIn) { _, signedIn in
+            if signedIn { showLoginSheet = false }
+        }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
             now = value
         }
@@ -118,6 +128,23 @@ struct HomeScreen: View {
                         headerIcon("bell.badge")
                     }
                     .accessibilityLabel("提醒设置")
+
+                    if auth.isSignedIn {
+                        NavigationLink(value: Route.account) {
+                            profileIcon
+                        }
+                        .accessibilityLabel("账号")
+                        .accessibilityIdentifier("home.profile")
+                    } else {
+                        Button {
+                            showLoginSheet = true
+                        } label: {
+                            profileIcon
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("登录")
+                        .accessibilityIdentifier("home.profile")
+                    }
                 }
             }
 
@@ -146,6 +173,32 @@ struct HomeScreen: View {
             .background(Circle().fill(Color.lumenSurface))
             .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
             .contentShape(Circle())
+    }
+
+    private var profileIcon: some View {
+        Group {
+            if let session = auth.session {
+                Text(String((session.displayName ?? session.phone).prefix(1)))
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+            } else {
+                Image(systemName: "person.crop.circle")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.lumenAccent)
+            }
+        }
+        .frame(width: 38, height: 38)
+        .background(
+            Circle().fill(auth.isSignedIn
+                ? AnyShapeStyle(LinearGradient(
+                    colors: [Color.lumenAccent, Color.lumenViolet],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+                : AnyShapeStyle(Color.lumenSurface))
+        )
+        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .contentShape(Circle())
     }
 
     // MARK: Today
@@ -351,11 +404,12 @@ private struct EmptyModuleRow: View {
 private struct ScheduleHeroCarousel: View {
     let items: [HomeAgendaItem]
     @Environment(AppNavigation.self) private var navigation
+    @State private var index = 0
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: LumenSpacing.md) {
-                ForEach(items) { item in
+        VStack(spacing: LumenSpacing.sm) {
+            TabView(selection: $index) {
+                ForEach(Array(items.enumerated()), id: \.offset) { offset, item in
                     Button {
                         // Jump to the Timeline tab rather than pushing a second
                         // copy of the timeline into the Home stack.
@@ -365,13 +419,25 @@ private struct ScheduleHeroCarousel: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("打开时间线")
+                    .tag(offset)
                 }
             }
-            .scrollTargetLayout()
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 188)
+
+            if items.count > 1 {
+                HStack(spacing: 5) {
+                    ForEach(0..<items.count, id: \.self) { dot in
+                        Capsule()
+                            .fill(dot == index ? Color.lumenAccent : Color.lumenHairline)
+                            .frame(width: dot == index ? 16 : 6, height: 6)
+                            .animation(.snappy(duration: 0.2), value: index)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+            }
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
-        .frame(height: 172)
     }
 }
 
@@ -441,8 +507,8 @@ private struct ScheduleHeroCard: View {
                 .foregroundStyle(Color.lumenInkTertiary)
                 .monospacedDigit()
         }
-        .padding(LumenSpacing.lg)
-        .frame(width: 268, height: 168, alignment: .leading)
+        .padding(LumenSpacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
                 .fill(Color.lumenSurface)
