@@ -174,6 +174,11 @@ enum ScheduleEngine {
         LumenText.two(value)
     }
 
+    /// Monday-based weekday label: 1 = 周一, 7 = 周日.
+    static func weekdaySymbol(_ index: Int) -> String {
+        LumenText.weekdaySymbol(index)
+    }
+
     // MARK: Week maths
 
     static func weekNumber(_ snapshot: LumenSnapshot, date: Date) -> Int? {
