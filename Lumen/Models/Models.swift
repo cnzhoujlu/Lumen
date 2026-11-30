@@ -657,7 +657,8 @@ final class Mistake {
 final class AppPreferences {
     var clock24h: Bool
     var defaultTimelineModeRaw: String
-    var showCompletedAssignments: Bool    var assignmentUrgentHours: Int
+    var showCompletedAssignments: Bool
+    var assignmentUrgentHours: Int
     var examUrgentHours: Int
     var assignmentLayoutRaw: String
     var examLayoutRaw: String
