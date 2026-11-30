@@ -118,6 +118,8 @@ struct CourseSettingsView: View {
     }
 
     private func delete(_ course: Course) {
+        SyncTombstones.record("courses", id: course.id)
+        for slot in course.slots { SyncTombstones.record("course_slots", id: slot.id) }
         withAnimation {
             for assignment in course.assignments { assignment.course = nil }
             for exam in course.exams { exam.course = nil }

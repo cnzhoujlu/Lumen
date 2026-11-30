@@ -211,6 +211,7 @@ struct AssignmentListView: View {
     }
 
     private func delete(_ assignment: Assignment) {
+        SyncTombstones.record("assignments", id: assignment.id)
         withAnimation { context.delete(assignment) }
         try? context.save()
         toast.show("作业已删除")
@@ -398,6 +399,7 @@ struct ExamListView: View {
     }
 
     private func delete(_ exam: Exam) {
+        SyncTombstones.record("exams", id: exam.id)
         withAnimation { context.delete(exam) }
         try? context.save()
         toast.show("考试已删除")
@@ -582,6 +584,7 @@ struct NoticeListView: View {
     }
 
     private func delete(_ notice: Notice) {
+        SyncTombstones.record("notices", id: notice.id)
         withAnimation { context.delete(notice) }
         try? context.save()
     }

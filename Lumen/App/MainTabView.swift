@@ -6,8 +6,10 @@ import SwiftData
 /// floating quick-add control — the functional layer only.
 struct MainTabView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(ToastCenter.self) private var toast
     @Environment(AppNavigation.self) private var navigation
+    @Environment(AuthStore.self) private var auth
 
     @State private var quickAddPresented = false
     @State private var didSeed = false
@@ -74,7 +76,23 @@ struct MainTabView: View {
             guard !didSeed else { return }
             didSeed = true
             LumenSeeder.seedIfNeeded(context)
+            await syncNow()
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await syncNow() }
+            }
+        }
+        .onChange(of: auth.isSignedIn) { _, signedIn in
+            if signedIn {
+                Task { await syncNow() }
+            }
+        }
+    }
+
+    private func syncNow() async {
+        guard let userID = auth.session?.userID else { return }
+        await CloudSyncService.shared.sync(context: context, userID: userID)
     }
 
     private func push(_ route: Route) {

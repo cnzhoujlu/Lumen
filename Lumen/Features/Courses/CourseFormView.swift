@@ -254,6 +254,7 @@ struct CourseFormView: View {
             editingCourse.colorHex = colorHex
             editingCourse.updatedAt = .now
             let existingSlots = editingCourse.slots
+            for slot in existingSlots { SyncTombstones.record("course_slots", id: slot.id) }
             editingCourse.slots = []
             for slot in existingSlots { context.delete(slot) }
             course = editingCourse
@@ -289,6 +290,8 @@ struct CourseFormView: View {
         for exam in course.exams { exam.course = nil }
         for resource in course.resources { resource.course = nil }
         for mistake in course.mistakes { mistake.course = nil }
+        SyncTombstones.record("courses", id: course.id)
+        for slot in course.slots { SyncTombstones.record("course_slots", id: slot.id) }
         context.delete(course)
         try? context.save()
         toast.show("课程已删除")

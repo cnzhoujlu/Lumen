@@ -288,6 +288,7 @@ struct ScheduleFormView: View {
             editing.colorHex = colorHex
             editing.imageFileNames = fileNames
             editing.linkURL = cleanLink
+            editing.updatedAt = .now
         } else {
             let item = ScheduleItem(
                 title: cleanTitle,
@@ -434,6 +435,7 @@ struct NoticeFormView: View {
             editing.deadlineMinute = hasDeadline ? deadlineMinute : nil
             editing.reminderOffsets = hasDeadline ? reminderOffsets : nil
             editing.showOnHome = showOnHome
+            editing.updatedAt = .now
         } else {
             let item = Notice(
                 title: trimmed,

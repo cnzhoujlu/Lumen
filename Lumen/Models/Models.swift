@@ -11,11 +11,13 @@ final class Semester {
     var startDate: Date
     var totalWeeks: Int
     var createdAt: Date
+    var updatedAt: Date = .now
 
-    init(startDate: Date = Date(), totalWeeks: Int = 18, createdAt: Date = .now) {
+    init(startDate: Date = Date(), totalWeeks: Int = 18, createdAt: Date = .now, updatedAt: Date = .now) {
         self.startDate = startDate
         self.totalWeeks = totalWeeks
         self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 
     var firstMonday: Date {
@@ -56,11 +58,13 @@ final class PeriodSlot {
     var index: Int
     var startMinute: Int
     var endMinute: Int
+    var updatedAt: Date = .now
 
-    init(index: Int, startMinute: Int, endMinute: Int) {
+    init(index: Int, startMinute: Int, endMinute: Int, updatedAt: Date = .now) {
         self.index = index
         self.startMinute = startMinute
         self.endMinute = endMinute
+        self.updatedAt = updatedAt
     }
 
     var durationMinutes: Int { max(endMinute - startMinute, 0) }
@@ -155,6 +159,7 @@ final class CourseSlot {
     var room: String
     var teacher: String          // blank falls back to the course's teacher
     var course: Course?
+    var updatedAt: Date = .now
 
     init(
         id: String = UUID().uuidString,
@@ -166,7 +171,8 @@ final class CourseSlot {
         parity: WeekParity = .all,
         room: String = "",
         teacher: String = "",
-        course: Course? = nil
+        course: Course? = nil,
+        updatedAt: Date = .now
     ) {
         self.id = id
         self.weekdays = weekdays.sorted()
@@ -178,6 +184,7 @@ final class CourseSlot {
         self.room = room
         self.teacher = teacher
         self.course = course
+        self.updatedAt = updatedAt
     }
 
     var parity: WeekParity {
@@ -226,6 +233,7 @@ final class ScheduleItem {
     var imageFileNames: [String] = []
     var linkURL: String = ""
     var createdAt: Date
+    var updatedAt: Date = .now
 
     init(
         id: String = UUID().uuidString,
@@ -242,7 +250,8 @@ final class ScheduleItem {
         colorHex: String = "",
         imageFileNames: [String] = [],
         linkURL: String = "",
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        updatedAt: Date = .now
     ) {
         self.id = id
         self.title = title
@@ -259,6 +268,7 @@ final class ScheduleItem {
         self.imageFileNames = imageFileNames
         self.linkURL = linkURL
         self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 
     var category: ScheduleCategory {
@@ -460,6 +470,7 @@ final class Notice {
     var reminderOffsets: [Int]?
     var sourceRaw: String
     var showOnHome: Bool = true
+    var updatedAt: Date = .now
 
     init(
         id: String = UUID().uuidString,
@@ -472,7 +483,8 @@ final class Notice {
         urgencyLevel: Int = 1,
         reminderOffsets: [Int]? = nil,
         source: EntrySource = .manual,
-        showOnHome: Bool = true
+        showOnHome: Bool = true,
+        updatedAt: Date = .now
     ) {
         self.id = id
         self.title = title
@@ -485,6 +497,7 @@ final class Notice {
         self.reminderOffsets = reminderOffsets
         self.sourceRaw = source.rawValue
         self.showOnHome = showOnHome
+        self.updatedAt = updatedAt
     }
 
     var source: EntrySource {
@@ -691,6 +704,7 @@ final class AppPreferences {
     var timelineBackgroundOpacity: Double = 0.28
     var entrySortKeyRaw: String = "deadline"
     var entrySortAscending: Bool = true
+    var updatedAt: Date = .now
 
     init() {
         clock24h = true
@@ -726,6 +740,7 @@ final class AppPreferences {
         timelineBackgroundOpacity = 0.28
         entrySortKeyRaw = "deadline"
         entrySortAscending = true
+        updatedAt = .now
     }
 
     var defaultTimelineMode: TimelineMode {

@@ -159,6 +159,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7C2B555672C6E64C12C2B231 /* FileStore.swift */;
 		};
+		D2B9451C0653B1B0333748E5 /* CloudSyncService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */;
+		};
 		536EEF4432C70C9A221D7AD1 /* AgendaListView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4519B036CD3080FAAFC26D71 /* AgendaListView.swift */;
@@ -483,6 +487,12 @@
 			path = "FileStore.swift";
 			sourceTree = "<group>";
 		};
+		BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CloudSyncService.swift";
+			sourceTree = "<group>";
+		};
 		4519B036CD3080FAAFC26D71 /* AgendaListView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -790,6 +800,15 @@
 			path = "Storage";
 			sourceTree = "<group>";
 		};
+		F4615D2D4F542A859811D9FB /* Sync */ = {
+			isa = PBXGroup;
+			children = (
+				BF2E302B9DFF3DCE14C4BBB5,
+			);
+			name = Sync;
+			path = "Sync";
+			sourceTree = "<group>";
+		};
 		467B9BF601B1E6B6A5C41EA6 /* Timeline */ = {
 			isa = PBXGroup;
 			children = (
@@ -826,6 +845,7 @@
 				2320C699E400732A99BA54BB,
 				AB2523CA39B67EF88771EC93,
 				BD612EA5C49DA60018B2850A,
+				F4615D2D4F542A859811D9FB,
 				467B9BF601B1E6B6A5C41EA6,
 				5A01E8F9C572A893B6730D5D,
 			);
@@ -1085,6 +1105,7 @@
 				5AA6F2DB0BBB91F7C08342A4,
 				76C7C70439D4B95C96DD362B,
 				0BADCDF00020EB6E9337BA15,
+				D2B9451C0653B1B0333748E5,
 				536EEF4432C70C9A221D7AD1,
 				0094B21A6DC981A4A4C1FB69,
 				E03E668A425980F97B8B1E40,

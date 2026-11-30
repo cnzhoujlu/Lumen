@@ -247,7 +247,10 @@ private struct SettingsForm: View {
         } message: {
             Text("此操作会删除全部学期、课程与记录，无法撤销。")
         }
-        .onDisappear { try? context.save() }
+        .onDisappear {
+            prefs.updatedAt = .now
+            try? context.save()
+        }
     }
 
     private func loadBackground(_ item: PhotosPickerItem?) {

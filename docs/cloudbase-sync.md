@@ -37,9 +37,25 @@ same history.
 ## Conflict handling
 
 - `updated_at` is the client timestamp used for last-write-wins per row.
-- Deletes are soft (`deleted_at`); clients pull tombstones and remove the local
-  row. Nothing is hard-deleted by the app.
+- Deletes are soft (`deleted_at`) on the server; the app hard-deletes locally
+  and records the id in `lumen_tombstones` (local `SyncTombstones` queue). The
+  next sync pushes the tombstone; other devices pull it and delete their copy.
 - IDs are client-generated UUIDs, so an upsert from any device is idempotent.
+- One account per installation: local rows are never pushed into a different
+  CloudBase user. Signing out and back in as the same user keeps syncing.
+
+## Client implementation
+
+`Lumen/Features/Sync/CloudSyncService.swift`:
+
+1. Pulls every `lumen_*` table with the current access token.
+2. Applies rows whose `updated_at` is newer than the local row.
+3. Deletes local rows listed in `lumen_tombstones`.
+4. Upserts the merged local snapshot and the pending tombstones.
+5. Registers the device in `lumen_devices`.
+
+Triggered on app launch/foreground and right after sign-in. Mistakes and
+resources are intentionally absent.
 
 ## Apply
 
