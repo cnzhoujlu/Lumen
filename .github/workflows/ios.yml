@@ -1,24 +1,28 @@
-name: iOS Build & UI Tests
+name: iOS Release
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: ios-test-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-and-test:
-    name: Build, run UI tests and capture screenshots
+  archive-and-upload:
+    name: Archive, export and upload to TestFlight
     runs-on: macos-latest
     timeout-minutes: 60
 
     env:
       PROJECT: Lumen.xcodeproj
       SCHEME: LumenApp
-      DESTINATION: platform=iOS Simulator,name=iPhone 16
+      ARCHIVE_PATH: build/LumenApp.xcarchive
+      EXPORT_PATH: build/export
+      IPA_PATH: build/export/LumenApp.ipa
+      # Also resolves `$(APPLE_TEAM_ID)` in project.pbxproj.
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
     steps:
       - name: Checkout
@@ -27,7 +31,7 @@ jobs:
       - name: Show toolchain
         run: |
           xcodebuild -version
-          xcrun simctl list devices available | head -n 30
+          sw_vers
 
       - name: Verify project file is in sync with sources
         run: |
@@ -38,66 +42,110 @@ jobs:
           }
           python3 Tools/check_project.py
 
-      - name: Resolve simulator destination
-        id: simulator
+      - name: Write App Store Connect API key
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+        run: |
+          set -euo pipefail
+          KEY_DIR="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$KEY_DIR"
+          KEY_PATH="$KEY_DIR/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "${{ secrets.APP_STORE_CONNECT_API_KEY }}" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "AUTH_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          echo "Wrote App Store Connect API key to $KEY_PATH"
+
+      - name: Bump build number
+        run: |
+          set -euo pipefail
+          # Monotonic per-push build number. The attempt suffix keeps re-runs of
+          # the same workflow from reusing a build number TestFlight already has.
+          BUILD_NUMBER=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "$GITHUB_ENV"
+          echo "CFBundleVersion will be ${BUILD_NUMBER}"
+
+      - name: Archive (device build)
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
         run: |
           set -euo pipefail
 
-          if xcrun simctl list devices available | grep -q "iPhone 16 ("; then
-            DEST="platform=iOS Simulator,name=iPhone 16"
-          else
-            UDID=$(xcrun simctl list devices available \
-              | grep -m1 -E "^[[:space:]]+iPhone" \
-              | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/' || true)
-            if [ -z "${UDID:-}" ]; then
-              echo "::error::No iPhone simulator found on this runner."
-              xcrun simctl list runtimes
-              exit 1
-            fi
-            DEST="platform=iOS Simulator,id=$UDID"
+          if [ -z "${APPLE_TEAM_ID:-}" ]; then
+            echo "::error::APPLE_TEAM_ID secret is empty."
+            exit 1
           fi
 
-          echo "destination=$DEST" >> "$GITHUB_OUTPUT"
-
-      - name: Run UI tests
-        run: |
-          set -o pipefail
-          rm -rf TestResults.xcresult
-          xcodebuild test \
+          xcodebuild archive \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
-            -destination "${{ steps.simulator.outputs.destination }}" \
-            -derivedDataPath build/DerivedData \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$AUTH_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}"
 
-      - name: Export screenshot attachments
-        if: always()
+      - name: Export IPA
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
         run: |
-          mkdir -p screenshots
-          if [ -d TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments \
-              --path TestResults.xcresult \
-              --output-path screenshots || true
-          fi
-          find screenshots -maxdepth 2 -type f | head -n 80 || true
+          set -euo pipefail
 
-      - name: Upload TestResults.xcresult
+          cat << EOF > ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>compileBitcode</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" \
+            -exportOptionsPlist ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$AUTH_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+          test -f "$IPA_PATH" || {
+            echo "::error::IPA not found at $IPA_PATH"
+            ls -R build || true
+            exit 1
+          }
+
+      - name: Upload to TestFlight
+        run: |
+          # altool discovers the key at ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
+          xcrun altool --upload-app \
+            -f "$IPA_PATH" \
+            -t iOS \
+            --apiKey "${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}" \
+            --apiIssuer "${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}"
+
+      - name: Upload IPA artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: TestResults
-          path: TestResults.xcresult
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-test-screenshots
-          path: screenshots/
+          name: LumenApp-ipa
+          path: build/export/*.ipa
           if-no-files-found: warn
           retention-days: 14
