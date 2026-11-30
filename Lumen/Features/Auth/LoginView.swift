@@ -265,7 +265,7 @@ struct LoginView: View {
                 }
                 .padding(.top, LumenSpacing.sm)
             } label: {
-                Label("账号密码登录（测试员）", systemImage: "person.badge.key")
+                Label("账号密码登录", systemImage: "person.badge.key")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.lumenAccent)
             }
