@@ -47,6 +47,15 @@ jobs:
           echo "${{ secrets.APP_STORE_CONNECT_API_KEY }}" > ./AuthKey.p8
           chmod 600 ./AuthKey.p8
 
+      - name: Bump build number
+        run: |
+          set -euo pipefail
+          # Monotonic per-push build number. The attempt suffix keeps re-runs of
+          # the same workflow from reusing a build number TestFlight already has.
+          BUILD_NUMBER=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "$GITHUB_ENV"
+          echo "CFBundleVersion will be ${BUILD_NUMBER}"
+
       - name: Archive (device build)
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -66,10 +75,10 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE_PATH" \
             -allowProvisioningUpdates \
-            -authenticationKeyPath ./AuthKey.p8 \
+            -authenticationKeyPath "${{ github.workspace }}/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
             DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}"
 
       - name: Export IPA
@@ -105,7 +114,7 @@ jobs:
             -exportPath "$EXPORT_PATH" \
             -exportOptionsPlist ExportOptions.plist \
             -allowProvisioningUpdates \
-            -authenticationKeyPath ./AuthKey.p8 \
+            -authenticationKeyPath "${{ github.workspace }}/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
