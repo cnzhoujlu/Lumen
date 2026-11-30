@@ -20,7 +20,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT_NAME = "Lumen"
 TARGET_NAME = "LumenApp"
-BUNDLE_ID = "com.lumen.app"
+BUNDLE_ID = "com.cnzhou.lumen"
 DEPLOYMENT_TARGET = "17.0"
 SOURCE_DIR = "Lumen"
 TEST_DIR = "LumenUITests"
@@ -569,6 +569,9 @@ def main() -> int:
         "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;",
         "CODE_SIGN_STYLE = Automatic;",
+        # Resolved from the APPLE_TEAM_ID environment variable at build time so
+        # the team id never has to be committed. CI passes it explicitly too.
+        'DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";',
         "CURRENT_PROJECT_VERSION = 1;",
         "ENABLE_PREVIEWS = YES;",
         "GENERATE_INFOPLIST_FILE = YES;",
