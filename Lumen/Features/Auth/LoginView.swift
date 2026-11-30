@@ -21,8 +21,6 @@ struct LoginView: View {
 
     @State private var phone = ""
     @State private var code = ""
-    @State private var username = ""
-    @State private var password = ""
     @State private var showCredentialLogin = false
 
     var body: some View {
@@ -37,6 +35,17 @@ struct LoginView: View {
                     signInOptions
 
                     legalFooter
+
+                    Button {
+                        showCredentialLogin = true
+                    } label: {
+                        Text("开发者 / 审核登录")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("login.reviewer")
                 }
                 .padding(.horizontal, LumenSpacing.xxl)
                 .padding(.top, LumenSpacing.md)
@@ -52,6 +61,10 @@ struct LoginView: View {
         }
         .onChange(of: code) { _, value in
             if value.count >= 6 { hideKeyboard() }
+        }
+        .sheet(isPresented: $showCredentialLogin) {
+            ReviewerLoginView()
+                .presentationDetents([.medium, .large])
         }
     }
 
@@ -213,63 +226,6 @@ struct LoginView: View {
                 .font(.caption)
                 .foregroundStyle(Color.lumenInkTertiary)
 
-            DisclosureGroup(isExpanded: $showCredentialLogin) {
-                VStack(spacing: LumenSpacing.md) {
-                    LoginField(
-                        text: $username,
-                        placeholder: "账号",
-                        keyboard: .default,
-                        identifier: "login.username"
-                    )
-
-                    SecureField("密码", text: $password)
-                        .font(.body)
-                        .padding(.horizontal, LumenSpacing.md)
-                        .frame(height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.lumenSurfaceAlt)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-                        )
-                        .accessibilityIdentifier("login.password")
-
-                    if let message = auth.errorMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(Color.lumenCoral)
-                    }
-
-                    Button {
-                        Task {
-                            _ = await auth.signIn(username: username, password: password)
-                        }
-                    } label: {
-                        Group {
-                            if auth.isBusy {
-                                ProgressView().tint(.white)
-                            } else {
-                                Text("账号密码登录")
-                                    .font(.headline)
-                            }
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Capsule().fill(canSubmitCredential ? Color.lumenAccent : Color.lumenInkTertiary))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canSubmitCredential || auth.isBusy)
-                    .accessibilityIdentifier("login.credential.submit")
-                }
-                .padding(.top, LumenSpacing.sm)
-            } label: {
-                Label("账号密码登录", systemImage: "person.badge.key")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.lumenAccent)
-            }
-
             if context == .onboarding {
                 Button("先随便看看") { auth.skipLogin() }
                     .font(.subheadline.weight(.medium))
@@ -282,10 +238,6 @@ struct LoginView: View {
 
     private var canSubmitPhone: Bool {
         MockAuthBackend.isValidPhone(phone) && code.count >= 4
-    }
-
-    private var canSubmitCredential: Bool {
-        !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && password.count >= 6
     }
 
     /// Real Apple authorization in production; UI tests use the mock backend
@@ -312,6 +264,90 @@ struct LoginView: View {
             .font(.caption2)
             .foregroundStyle(Color.lumenInkTertiary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Reviewer credential login
+
+/// Hidden behind the small footer link on the sign-in screen. Only the review
+/// account uses it; the product itself is phone-code or Apple only.
+private struct ReviewerLoginView: View {
+    @Environment(AuthStore.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var username = ""
+    @State private var password = ""
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("账号", text: $username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("review.username")
+
+                    SecureField("密码", text: $password)
+                        .accessibilityIdentifier("review.password")
+                } header: {
+                    Text("开发者 / 审核登录")
+                } footer: {
+                    Text("仅用于开发调试与 App 审核；普通用户请使用手机号验证码登录。")
+                }
+
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenCoral)
+                    }
+                }
+
+                Section {
+                    Button {
+                        submit()
+                    } label: {
+                        HStack(spacing: LumenSpacing.sm) {
+                            if auth.isBusy {
+                                ProgressView()
+                            }
+                            Text("登录")
+                                .font(.headline)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .disabled(!canSubmit || auth.isBusy)
+                    .accessibilityIdentifier("review.submit")
+                }
+            }
+            .navigationTitle("开发者 / 审核登录")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+            .onChange(of: auth.isSignedIn) { _, signedIn in
+                if signedIn { dismiss() }
+            }
+        }
+    }
+
+    private var canSubmit: Bool {
+        !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && password.count >= 6
+    }
+
+    private func submit() {
+        errorMessage = nil
+        Task {
+            let ok = await auth.signIn(username: username, password: password)
+            if ok {
+                dismiss()
+            } else {
+                errorMessage = auth.errorMessage
+            }
+        }
     }
 }
 
