@@ -89,6 +89,38 @@ jobs:
             CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
             DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}"
 
+      - name: Verify widget extension is embedded
+        run: |
+          set -euo pipefail
+
+          APP_BUNDLE="$ARCHIVE_PATH/Products/Applications/LumenApp.app"
+          WIDGET_BUNDLE="$APP_BUNDLE/PlugIns/LumenWidgetsExtension.appex"
+
+          if [ ! -d "$WIDGET_BUNDLE" ]; then
+            echo "::error::Widget extension was not embedded into the app."
+            find "$APP_BUNDLE" -maxdepth 3 -type d || true
+            exit 1
+          fi
+
+          APP_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_BUNDLE/Info.plist")
+          WIDGET_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$WIDGET_BUNDLE/Info.plist")
+          echo "App bundle id:    $APP_ID"
+          echo "Widget bundle id: $WIDGET_ID"
+
+          if [ "$WIDGET_ID" != "com.cnzhou.lumen.widget" ]; then
+            echo "::error::Unexpected widget bundle id: $WIDGET_ID"
+            exit 1
+          fi
+
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_BUNDLE/Info.plist")
+          WIDGET_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$WIDGET_BUNDLE/Info.plist")
+          echo "App build: $APP_VERSION / widget build: $WIDGET_VERSION"
+
+          if [ "$APP_VERSION" != "$WIDGET_VERSION" ]; then
+            echo "::error::Widget CFBundleVersion ($WIDGET_VERSION) differs from the app ($APP_VERSION)."
+            exit 1
+          fi
+
       - name: Export IPA
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -96,6 +128,19 @@ jobs:
         run: |
           set -euo pipefail
 
+          # The app uses automatic signing, which signs every embedded target,
+          # including com.cnzhou.lumen.widget. A provisioningProfiles dictionary
+          # is only valid with signingStyle=manual, so it must NOT be added here
+          # while signingStyle stays automatic. If you switch this project to
+          # manual signing, set signingStyle to "manual" and add both targets:
+          #
+          #   <key>provisioningProfiles</key>
+          #   <dict>
+          #     <key>com.cnzhou.lumen</key>
+          #     <string>match AppStore com.cnzhou.lumen</string>
+          #     <key>com.cnzhou.lumen.widget</key>
+          #     <string>match AppStore com.cnzhou.lumen.widget</string>
+          #   </dict>
           cat << EOF > ExportOptions.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -107,6 +152,8 @@ jobs:
             <string>${{ secrets.APPLE_TEAM_ID }}</string>
             <key>signingStyle</key>
             <string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
             <key>uploadSymbols</key>
             <true/>
             <key>stripSwiftSymbols</key>
