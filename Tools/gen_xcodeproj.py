@@ -74,8 +74,17 @@ def group_tree(paths: list[str]) -> dict:
     return tree
 
 
-def build_group(name: str, path: str, children: list[str], objects: list[str], depth: int) -> str:
-    gid = oid(f"group:{path or 'main'}")
+def build_group(
+    name: str,
+    path: str,
+    children: list[str],
+    objects: list[str],
+    depth: int,
+    gid_seed: str | None = None,
+) -> str:
+    # Groups with the same folder name (Lumen/Shared vs Lumen/Features/Shared)
+    # must still get unique ids, so the full path seeds the id.
+    gid = oid(f"group:{gid_seed or path or 'main'}")
     lines = [f"\t\t{gid} /* {name} */ = {{", "\t\t\tisa = PBXGroup;", "\t\t\tchildren = ("]
     for child in children:
         lines.append(f"\t\t\t\t{child},")
@@ -258,7 +267,7 @@ def main() -> int:
         for head, items in sorted(buckets.items()):
             sub_prefix = (prefix + head + "/") if prefix else (head + "/")
             child_ids = make_groups(sub_prefix, items)
-            gid = build_group(head, head, child_ids, objects, 0)
+            gid = build_group(head, head, child_ids, objects, 0, gid_seed=sub_prefix)
             group_ids[sub_prefix] = gid
             children.append(gid)
         return children

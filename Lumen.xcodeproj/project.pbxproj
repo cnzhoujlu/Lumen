@@ -543,7 +543,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		D1D0524B025E57AFFF263442 /* App */ = {
+		27FEA5508316E09FC139DBA1 /* App */ = {
 			isa = PBXGroup;
 			children = (
 				192C2DAF9994164EC7D42862,
@@ -558,7 +558,7 @@
 			path = "App";
 			sourceTree = "<group>";
 		};
-		88F6051D365956F1766DE80E /* DesignSystem */ = {
+		6DE16E2FF1F86CEC6CA9EEC4 /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
 				44B7D5D555495C5471E8627B,
@@ -569,7 +569,7 @@
 			path = "DesignSystem";
 			sourceTree = "<group>";
 		};
-		77774BDDEBE30160BE11502D /* Domain */ = {
+		A4D686A0152AC430ECA5961E /* Domain */ = {
 			isa = PBXGroup;
 			children = (
 				0278C649DE9959EF54E25A16,
@@ -578,7 +578,7 @@
 			path = "Domain";
 			sourceTree = "<group>";
 		};
-		0C4D2107A352132CBC4AA9AE /* Auth */ = {
+		F20EB0C3B11DC2DA3A28A9FB /* Auth */ = {
 			isa = PBXGroup;
 			children = (
 				49E7FD807B9BC47514BF04F8,
@@ -590,7 +590,7 @@
 			path = "Auth";
 			sourceTree = "<group>";
 		};
-		850E23FF2F7BED39F6E7D5C3 /* Courses */ = {
+		632309229C86663F63C43631 /* Courses */ = {
 			isa = PBXGroup;
 			children = (
 				7A95781895E8F9775368652D,
@@ -600,7 +600,7 @@
 			path = "Courses";
 			sourceTree = "<group>";
 		};
-		D309856645652AFC99BAF1FE /* Forms */ = {
+		9AFD458F4B708DC14A2A55BD /* Forms */ = {
 			isa = PBXGroup;
 			children = (
 				AFE013384BE64B02C08137F3,
@@ -610,7 +610,7 @@
 			path = "Forms";
 			sourceTree = "<group>";
 		};
-		FBB3A11ACA2CF4520567DD1F /* Home */ = {
+		55C86BD0E11467202067B8D5 /* Home */ = {
 			isa = PBXGroup;
 			children = (
 				EA169167D4F7AF3361E97E98,
@@ -619,7 +619,7 @@
 			path = "Home";
 			sourceTree = "<group>";
 		};
-		A60D4A4447D0B27DC28BA747 /* Lists */ = {
+		E4CDF87057C5232E78D6E79B /* Lists */ = {
 			isa = PBXGroup;
 			children = (
 				D9DF435741E561D71741F87F,
@@ -628,7 +628,7 @@
 			path = "Lists";
 			sourceTree = "<group>";
 		};
-		DFFBFB57E1F36B1EA649EC2F /* LiveActivity */ = {
+		1BAA4C47E923D45C4BE40C17 /* LiveActivity */ = {
 			isa = PBXGroup;
 			children = (
 				C16BD16126A8016026A8C49A,
@@ -637,7 +637,7 @@
 			path = "LiveActivity";
 			sourceTree = "<group>";
 		};
-		B01841F77328E23301C37565 /* Mistakes */ = {
+		34DFD3CD4381005E650558BD /* Mistakes */ = {
 			isa = PBXGroup;
 			children = (
 				5F10065B6CAE06E3C782E1EC,
@@ -648,7 +648,7 @@
 			path = "Mistakes";
 			sourceTree = "<group>";
 		};
-		11D3DB8C4D3A0781BD4E7BFB /* OCR */ = {
+		30CBB6165A81324567FF75C6 /* OCR */ = {
 			isa = PBXGroup;
 			children = (
 				60147A0D70D71ED0E7D27094,
@@ -658,7 +658,7 @@
 			path = "OCR";
 			sourceTree = "<group>";
 		};
-		887A6F90336FF23D95C3914B /* Resources */ = {
+		BD37E2B8FB95405A48CAD337 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
 				00664CEB1D51B3E4097D6A08,
@@ -669,7 +669,7 @@
 			path = "Resources";
 			sourceTree = "<group>";
 		};
-		D0CA17BBA4161446FC3D6EE6 /* Settings */ = {
+		2320C699E400732A99BA54BB /* Settings */ = {
 			isa = PBXGroup;
 			children = (
 				7D5B859E4A740617F4D2AFD6,
@@ -678,7 +678,7 @@
 			path = "Settings";
 			sourceTree = "<group>";
 		};
-		B46A6AFB1DC88CE23F6E63F1 /* Shared */ = {
+		AB2523CA39B67EF88771EC93 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
 				1CCDA5B6F1F56AF1B1907B1C,
@@ -687,7 +687,7 @@
 			path = "Shared";
 			sourceTree = "<group>";
 		};
-		28A008544C936628384F2DAC /* Storage */ = {
+		BD612EA5C49DA60018B2850A /* Storage */ = {
 			isa = PBXGroup;
 			children = (
 				7C2B555672C6E64C12C2B231,
@@ -696,7 +696,7 @@
 			path = "Storage";
 			sourceTree = "<group>";
 		};
-		1BE74F20607AFB9CA24255B0 /* Timeline */ = {
+		467B9BF601B1E6B6A5C41EA6 /* Timeline */ = {
 			isa = PBXGroup;
 			children = (
 				9E5DD56B02C258B40E1D1068,
@@ -705,7 +705,7 @@
 			path = "Timeline";
 			sourceTree = "<group>";
 		};
-		1A11ADDBEC008589403A8A07 /* Tools */ = {
+		5A01E8F9C572A893B6730D5D /* Tools */ = {
 			isa = PBXGroup;
 			children = (
 				9DA7A2C4B19B8CC41ADB3068,
@@ -714,30 +714,30 @@
 			path = "Tools";
 			sourceTree = "<group>";
 		};
-		984D844B917CCD4C29DE2A97 /* Features */ = {
+		C4E3CDBE0EF740D4312D4D8A /* Features */ = {
 			isa = PBXGroup;
 			children = (
 				C2FF6149F3CCD9457D7222EA,
-				0C4D2107A352132CBC4AA9AE,
-				850E23FF2F7BED39F6E7D5C3,
-				D309856645652AFC99BAF1FE,
-				FBB3A11ACA2CF4520567DD1F,
-				A60D4A4447D0B27DC28BA747,
-				DFFBFB57E1F36B1EA649EC2F,
-				B01841F77328E23301C37565,
-				11D3DB8C4D3A0781BD4E7BFB,
-				887A6F90336FF23D95C3914B,
-				D0CA17BBA4161446FC3D6EE6,
-				B46A6AFB1DC88CE23F6E63F1,
-				28A008544C936628384F2DAC,
-				1BE74F20607AFB9CA24255B0,
-				1A11ADDBEC008589403A8A07,
+				F20EB0C3B11DC2DA3A28A9FB,
+				632309229C86663F63C43631,
+				9AFD458F4B708DC14A2A55BD,
+				55C86BD0E11467202067B8D5,
+				E4CDF87057C5232E78D6E79B,
+				1BAA4C47E923D45C4BE40C17,
+				34DFD3CD4381005E650558BD,
+				30CBB6165A81324567FF75C6,
+				BD37E2B8FB95405A48CAD337,
+				2320C699E400732A99BA54BB,
+				AB2523CA39B67EF88771EC93,
+				BD612EA5C49DA60018B2850A,
+				467B9BF601B1E6B6A5C41EA6,
+				5A01E8F9C572A893B6730D5D,
 			);
 			name = Features;
 			path = "Features";
 			sourceTree = "<group>";
 		};
-		A1C86A29E589D48EC70B6A32 /* Models */ = {
+		720E2D2630CFCE8488C45078 /* Models */ = {
 			isa = PBXGroup;
 			children = (
 				D1E85304F555B97E14D958F6,
@@ -747,7 +747,7 @@
 			path = "Models";
 			sourceTree = "<group>";
 		};
-		B46A6AFB1DC88CE23F6E63F1 /* Shared */ = {
+		00AB0EB42085B7D48316BE85 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
 				FE70567A17AAC54BE59F4965,
@@ -767,12 +767,12 @@
 		098CEEDD0B1ABE694727DC4B /* Lumen */ = {
 			isa = PBXGroup;
 			children = (
-				D1D0524B025E57AFFF263442,
-				88F6051D365956F1766DE80E,
-				77774BDDEBE30160BE11502D,
-				984D844B917CCD4C29DE2A97,
-				A1C86A29E589D48EC70B6A32,
-				B46A6AFB1DC88CE23F6E63F1,
+				27FEA5508316E09FC139DBA1,
+				6DE16E2FF1F86CEC6CA9EEC4,
+				A4D686A0152AC430ECA5961E,
+				C4E3CDBE0EF740D4312D4D8A,
+				720E2D2630CFCE8488C45078,
+				00AB0EB42085B7D48316BE85,
 			);
 			name = Lumen;
 			path = "Lumen";
