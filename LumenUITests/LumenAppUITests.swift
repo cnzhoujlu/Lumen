@@ -60,19 +60,8 @@ final class LumenAppUITests: XCTestCase {
         wait(seconds: 1)
         attach(app, name: "00-登录页")
 
-        // Apple first: it must land on the phone-binding step.
-        appleButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["最后一步，绑定手机号"].waitForExistence(timeout: 10),
-            "Apple sign-in did not ask for a phone number"
-        )
-        wait(seconds: 1)
-        attach(app, name: "00b-登录-绑定手机号")
-
-        app.buttons["login.back"].tap()
-        wait(seconds: 1)
-
-        // Then complete the mocked SMS flow.
+        // Apple opens the system sheet, which XCUITest cannot drive here; the
+        // CloudBase SMS flow covers the same session pipeline.
         type("13800000000", into: app.textFields["login.phone"], app: app)
         let send = app.buttons["login.send"]
         if send.waitForExistence(timeout: 5), !send.isHittable { app.swipeUp() }

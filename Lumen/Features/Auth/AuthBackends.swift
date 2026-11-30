@@ -2,10 +2,9 @@ import Foundation
 
 // MARK: - Auth domain
 //
-// The app ships with a mock backend so CI can drive the whole sign-in flow
-// without Apple credentials or an SMS provider. The real backend is expected to
-// be Tencent CloudBase; `CloudbaseAuthBackend` marks the integration points and
-// stays inert until an environment id is configured.
+// Production uses CloudBase Auth over its HTTP API (native apps have no
+// CloudBase iOS SDK). The deterministic mock stays available for UI tests and
+// for builds without a CloudBase environment.
 
 enum AuthProvider: String, Codable, Sendable {
     case phone
@@ -40,6 +39,9 @@ enum AuthError: LocalizedError {
     case invalidCode
     case notConfigured
     case network
+    case server(String)
+    case appleCancelled
+    case appleFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -47,38 +49,29 @@ enum AuthError: LocalizedError {
         case .invalidCode: return "验证码不正确"
         case .notConfigured: return "账号服务尚未配置"
         case .network: return "网络不可用，请稍后重试"
+        case .server(let message): return message
+        case .appleCancelled: return "已取消 Apple 登录"
+        case .appleFailed(let message): return message
         }
     }
-}
-
-/// What a successful Apple sign-in returns. A phone number is still required
-/// before an account exists, so this is only half of the flow.
-struct AppleIdentity: Sendable {
-    let userID: String
-    let displayName: String?
 }
 
 // MARK: - Backend
 
 protocol AuthBackend: Sendable {
-    /// Returns the code that was "sent". The mock returns its fixed demo code;
-    /// a real backend returns nil and delivers an SMS instead.
+    /// Mock returns the demo code; CloudBase returns nil and sends a real SMS.
     func requestCode(phone: String) async throws -> String?
     func verifyCode(phone: String, code: String) async throws -> AuthSession
-    func signInWithApple() async throws -> AppleIdentity
-    func bindPhone(appleUserID: String, phone: String, code: String) async throws -> AuthSession
+    func signInWithApple(identityToken: String, displayName: String?) async throws -> AuthSession
 }
 
 // MARK: - Mock backend
 
-/// Fully local, deterministic backend used by the simulator, previews and CI.
-/// The verification code is always `123456`; phones are remembered so a second
-/// sign-in is not reported as a new registration.
-final class MockAuthBackend: AuthBackend {
+actor MockAuthBackend: AuthBackend {
     static let demoCode = "123456"
 
     private static let knownPhonesKey = "lumen.auth.mock.knownPhones"
-    private let latency: UInt64 = 280_000_000
+    private let latency: UInt64 = 260_000_000
 
     func requestCode(phone: String) async throws -> String? {
         guard Self.isValidPhone(phone) else { throw AuthError.invalidPhone }
@@ -93,24 +86,22 @@ final class MockAuthBackend: AuthBackend {
         return makeSession(phone: phone, provider: .phone, displayName: nil)
     }
 
-    func signInWithApple() async throws -> AppleIdentity {
+    func signInWithApple(identityToken: String, displayName: String?) async throws -> AuthSession {
         try? await Task.sleep(nanoseconds: latency)
-        return AppleIdentity(userID: "apple-demo-0001", displayName: "Apple 用户")
-    }
-
-    func bindPhone(appleUserID: String, phone: String, code: String) async throws -> AuthSession {
-        guard Self.isValidPhone(phone) else { throw AuthError.invalidPhone }
-        try? await Task.sleep(nanoseconds: latency)
-        guard code == Self.demoCode else { throw AuthError.invalidCode }
-        return makeSession(phone: phone, provider: .apple, displayName: "Apple 用户")
+        return AuthSession(
+            userID: "apple-demo-0001",
+            phone: "",
+            provider: .apple,
+            displayName: displayName ?? "Apple 用户",
+            createdAt: .now,
+            isNewUser: true
+        )
     }
 
     static func isValidPhone(_ phone: String) -> Bool {
         phone.count == 11 && phone.allSatisfy(\.isNumber) && phone.hasPrefix("1")
     }
 
-    /// Clears the remembered phone numbers so a test run always exercises the
-    /// "new account is registered automatically" branch.
     static func resetDemoState(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: knownPhonesKey)
     }
@@ -133,62 +124,280 @@ final class MockAuthBackend: AuthBackend {
     }
 }
 
-// MARK: - CloudBase backend (scaffold)
+// MARK: - CloudBase configuration
 
 struct CloudbaseConfig: Sendable {
     var envId: String
-    var region: String = "ap-shanghai"
+    /// Optional: the CloudBase Apple provider's Client ID (usually the Apple
+    /// Service ID). Leave empty to let CloudBase default to the environment ID.
+    var appleClientID: String = ""
 
-    static var fromBundle: CloudbaseConfig? {
-        guard let env = Bundle.main.object(forInfoDictionaryKey: "CloudbaseEnvId") as? String,
-              !env.isEmpty,
-              !env.hasPrefix("$(") else { return nil }
-        return CloudbaseConfig(envId: env)
+    static let defaultEnvId = "kronoszhou-mobile-d1dfj9f083db8d"
+
+    var baseURL: URL {
+        URL(string: "https://\(envId).api.tcloudbasegateway.com")!
+    }
+
+    static var live: CloudbaseConfig {
+        var config = CloudbaseConfig(envId: defaultEnvId)
+        if let env = Bundle.main.object(forInfoDictionaryKey: "CloudbaseEnvId") as? String,
+           !env.isEmpty,
+           !env.hasPrefix("$(") {
+            config.envId = env
+        }
+        if let client = Bundle.main.object(forInfoDictionaryKey: "CloudbaseAppleClientID") as? String,
+           !client.isEmpty,
+           !client.hasPrefix("$(") {
+            config.appleClientID = client
+        }
+        return config
     }
 }
 
-/// Integration points for 腾讯云开发（CloudBase）Auth.
-///
-/// The intended wiring is:
-///   1. `requestCode` → CloudBase `auth.sendSmsCode`
-///   2. `verifyCode`  → CloudBase `auth.signInWithSmsCode`, then `getUserInfo`
-///   3. `signInWithApple` → exchange the Apple identity token for a CloudBase
-///      custom login ticket
-///   4. `bindPhone` → `auth.bindPhone` on the signed-in user
-///
-/// Until the SDK is added and an env id is supplied, every call fails with
-/// `notConfigured`, which the UI surfaces as a readable error instead of a crash.
-final class CloudbaseAuthBackend: AuthBackend {
+// MARK: - CloudBase HTTP backend
+
+actor CloudbaseAuthBackend: AuthBackend {
+    private struct VerificationResponse: Decodable {
+        let verification_id: String
+        let is_user: Bool?
+    }
+
+    private struct VerifyResponse: Decodable {
+        let verification_token: String
+    }
+
+    private struct TokenResponse: Decodable {
+        let access_token: String
+        let refresh_token: String?
+        let sub: String?
+    }
+
+    private struct ProviderTokenResponse: Decodable {
+        struct Profile: Decodable {
+            let name: String?
+            let sub: String?
+        }
+        let provider_token: String
+        let provider_profile: Profile?
+    }
+
+    private struct UserProfile: Decodable {
+        let sub: String?
+        let name: String?
+        let phone_number: String?
+    }
+
+    private struct ServerErrorBody: Decodable {
+        let error: String?
+        let error_description: String?
+        let message: String?
+        let code: String?
+    }
+
     private let config: CloudbaseConfig
+    private let deviceID: String
+    private let urlSession: URLSession
+
+    private var pendingVerificationID: String?
+    private var pendingVerificationPhone: String?
+    private var pendingUserExists: Bool = false
 
     init(config: CloudbaseConfig) {
         self.config = config
+        self.deviceID = Self.stableDeviceID()
+        let sessionConfig = URLSessionConfiguration.ephemeral
+        sessionConfig.timeoutIntervalForRequest = 20
+        sessionConfig.timeoutIntervalForResource = 30
+        self.urlSession = URLSession(configuration: sessionConfig)
     }
 
+    // MARK: SMS
+
     func requestCode(phone: String) async throws -> String? {
-        throw AuthError.notConfigured
+        guard MockAuthBackend.isValidPhone(phone) else { throw AuthError.invalidPhone }
+
+        let body: [String: Any] = [
+            "phone_number": "+86 \(phone)",
+            "target": "ANY"
+        ]
+        let response: VerificationResponse = try await post("/auth/v1/verification", body: body)
+
+        pendingVerificationID = response.verification_id
+        pendingVerificationPhone = phone
+        pendingUserExists = response.is_user ?? false
+        return nil
     }
 
     func verifyCode(phone: String, code: String) async throws -> AuthSession {
-        throw AuthError.notConfigured
+        guard MockAuthBackend.isValidPhone(phone) else { throw AuthError.invalidPhone }
+        guard code.count == 6 else { throw AuthError.invalidCode }
+        guard let verificationID = pendingVerificationID,
+              pendingVerificationPhone == phone else {
+            throw AuthError.server("验证码已过期，请重新获取")
+        }
+
+        let verify: VerifyResponse = try await post(
+            "/auth/v1/verification/verify",
+            body: [
+                "verification_id": verificationID,
+                "verification_code": code
+            ]
+        )
+
+        let tokens: TokenResponse = try await post(
+            "/auth/v1/signin",
+            body: ["verification_token": verify.verification_token]
+        )
+
+        AuthTokenStore.save(accessToken: tokens.access_token, refreshToken: tokens.refresh_token)
+
+        let profile: UserProfile? = try? await get("/auth/v1/user/me", bearer: tokens.access_token)
+        let phoneNumber = Self.normalizedPhone(profile?.phone_number ?? "+86 \(phone)")
+
+        pendingVerificationID = nil
+        pendingVerificationPhone = nil
+
+        return AuthSession(
+            userID: tokens.sub ?? profile?.sub ?? phoneNumber,
+            phone: phoneNumber,
+            provider: .phone,
+            displayName: profile?.name,
+            createdAt: .now,
+            isNewUser: !pendingUserExists
+        )
     }
 
-    func signInWithApple() async throws -> AppleIdentity {
-        throw AuthError.notConfigured
+    // MARK: Apple
+
+    func signInWithApple(identityToken: String, displayName: String?) async throws -> AuthSession {
+        guard !identityToken.isEmpty else { throw AuthError.appleFailed("没有拿到 Apple 身份令牌") }
+
+        var providerBody: [String: Any] = [
+            "provider_id": "apple",
+            "provider_id_token": identityToken
+        ]
+        if !config.appleClientID.isEmpty {
+            providerBody["client_id"] = config.appleClientID
+        }
+
+        let provider: ProviderTokenResponse = try await post("/auth/v1/provider/token", body: providerBody)
+
+        let tokens: TokenResponse = try await post(
+            "/auth/v1/signin/with/provider",
+            body: [
+                "provider_token": provider.provider_token,
+                "sync_profile": true
+            ]
+        )
+
+        AuthTokenStore.save(accessToken: tokens.access_token, refreshToken: tokens.refresh_token)
+
+        let profile: UserProfile? = try? await get("/auth/v1/user/me", bearer: tokens.access_token)
+        let name = profile?.name ?? provider.provider_profile?.name ?? displayName
+        let phone = Self.normalizedPhone(profile?.phone_number ?? "")
+
+        return AuthSession(
+            userID: tokens.sub ?? profile?.sub ?? provider.provider_profile?.sub ?? "apple-user",
+            phone: phone,
+            provider: .apple,
+            displayName: name,
+            createdAt: .now,
+            isNewUser: false
+        )
     }
 
-    func bindPhone(appleUserID: String, phone: String, code: String) async throws -> AuthSession {
-        throw AuthError.notConfigured
+    // MARK: HTTP
+
+    private func post<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
+        try await request(path: path, method: "POST", body: body, bearer: nil)
+    }
+
+    private func get<T: Decodable>(_ path: String, bearer: String?) async throws -> T {
+        try await request(path: path, method: "GET", body: nil, bearer: bearer)
+    }
+
+    private func request<T: Decodable>(
+        path: String,
+        method: String,
+        body: [String: Any]?,
+        bearer: String?
+    ) async throws -> T {
+        var request = URLRequest(url: URL(string: path, relativeTo: config.baseURL)!)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(deviceID, forHTTPHeaderField: "x-device-id")
+        if let bearer {
+            request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
+        }
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request)
+        } catch {
+            throw AuthError.network
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw AuthError.network
+        }
+
+        guard (200..<300).contains(http.statusCode) else {
+            let message = Self.errorMessage(from: data)
+            throw AuthError.server(message)
+        }
+
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw AuthError.server("账号服务返回了无法识别的数据")
+        }
+    }
+
+    private static func errorMessage(from data: Data) -> String {
+        if let body = try? JSONDecoder().decode(ServerErrorBody.self, from: data) {
+            if let description = body.error_description, !description.isEmpty {
+                return description
+            }
+            if let message = body.message, !message.isEmpty {
+                return message
+            }
+            if let error = body.error, !error.isEmpty {
+                return error
+            }
+        }
+        return "账号服务请求失败，请稍后重试"
+    }
+
+    private static func normalizedPhone(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "+86 ", with: "")
+            .replacingOccurrences(of: "+86", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func stableDeviceID() -> String {
+        let key = "lumen.auth.deviceId"
+        if let value = UserDefaults.standard.string(forKey: key), !value.isEmpty {
+            return value
+        }
+        let value = UUID().uuidString
+        UserDefaults.standard.set(value, forKey: key)
+        return value
     }
 }
 
+// MARK: - Factory
+
 enum AuthBackendFactory {
-    /// CloudBase wins when configured; otherwise the deterministic mock keeps
-    /// the simulator and CI green.
+    /// UI tests always use the deterministic mock; production builds use
+    /// CloudBase. Set `-UITestResetAuth` to force the mock.
     static func make() -> AuthBackend {
-        if let config = CloudbaseConfig.fromBundle {
-            return CloudbaseAuthBackend(config: config)
+        if ProcessInfo.processInfo.arguments.contains("-UITestResetAuth") {
+            return MockAuthBackend()
         }
-        return MockAuthBackend()
+        return CloudbaseAuthBackend(config: .live)
     }
 }

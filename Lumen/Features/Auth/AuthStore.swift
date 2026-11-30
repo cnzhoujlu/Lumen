@@ -11,7 +11,6 @@ import Observation
 @Observable
 final class AuthStore {
     private(set) var session: AuthSession?
-    private(set) var pendingApple: AppleIdentity?
     private(set) var isBusy = false
     private(set) var debugCode: String?
     private(set) var hasSkippedLogin: Bool
@@ -42,10 +41,6 @@ final class AuthStore {
 
     var isSignedIn: Bool { session != nil }
 
-    /// Apple sign-in only produces an identity; an account exists once a phone
-    /// number is bound.
-    var needsAppleBinding: Bool { pendingApple != nil }
-
     // MARK: Phone flow
 
     func requestCode(phone: String) async {
@@ -73,7 +68,7 @@ final class AuthStore {
             errorMessage = AuthError.invalidPhone.errorDescription
             return false
         }
-        guard code.count >= 4 else {
+        guard code.count >= 6 else {
             errorMessage = AuthError.invalidCode.errorDescription
             return false
         }
@@ -92,47 +87,23 @@ final class AuthStore {
 
     // MARK: Apple flow
 
-    func continueWithApple() async {
-        guard !isBusy else { return }
-        errorMessage = nil
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            pendingApple = try await backend.signInWithApple()
-        } catch {
-            errorMessage = message(for: error)
-        }
-    }
-
     @discardableResult
-    func completeAppleBinding(phone: String, code: String) async -> Bool {
-        guard let pendingApple, !isBusy else { return false }
+    func signInWithApple(identityToken: String, displayName: String?) async -> Bool {
+        guard !isBusy else { return false }
         errorMessage = nil
-        guard MockAuthBackend.isValidPhone(phone) else {
-            errorMessage = AuthError.invalidPhone.errorDescription
-            return false
-        }
-
         isBusy = true
         defer { isBusy = false }
         do {
-            let session = try await backend.bindPhone(
-                appleUserID: pendingApple.userID,
-                phone: phone,
-                code: code
+            let session = try await backend.signInWithApple(
+                identityToken: identityToken,
+                displayName: displayName
             )
-            self.pendingApple = nil
             persist(session)
             return true
         } catch {
             errorMessage = message(for: error)
             return false
         }
-    }
-
-    func cancelAppleBinding() {
-        pendingApple = nil
-        errorMessage = nil
     }
 
     // MARK: Guest / sign out
@@ -144,9 +115,9 @@ final class AuthStore {
 
     func signOut() {
         session = nil
-        pendingApple = nil
         hasSkippedLogin = false
         debugCode = nil
+        AuthTokenStore.clear()
         defaults.removeObject(forKey: sessionKey)
         defaults.set(false, forKey: skippedKey)
     }

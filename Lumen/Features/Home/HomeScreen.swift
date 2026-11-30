@@ -224,7 +224,7 @@ struct HomeScreen: View {
     private var profileIcon: some View {
         Group {
             if let session = auth.session {
-                Text(String((session.displayName ?? session.phone).prefix(1)))
+                Text(String((session.displayName ?? (session.phone.isEmpty ? "Lumen" : session.phone)).prefix(1)))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
             } else {

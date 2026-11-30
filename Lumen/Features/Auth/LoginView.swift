@@ -21,8 +21,6 @@ struct LoginView: View {
 
     @State private var phone = ""
     @State private var code = ""
-    @State private var bindPhone = ""
-    @State private var bindCode = ""
 
     var body: some View {
         ZStack {
@@ -33,11 +31,7 @@ struct LoginView: View {
                     topBar
                     brand
 
-                    if auth.needsAppleBinding {
-                        appleBinding
-                    } else {
-                        signInOptions
-                    }
+                    signInOptions
 
                     legalFooter
                 }
@@ -54,9 +48,6 @@ struct LoginView: View {
             }
         }
         .onChange(of: code) { _, value in
-            if value.count >= 6 { hideKeyboard() }
-        }
-        .onChange(of: bindCode) { _, value in
             if value.count >= 6 { hideKeyboard() }
         }
     }
@@ -96,15 +87,11 @@ struct LoginView: View {
                     .offset(y: -3)
             }
 
-            Text(auth.needsAppleBinding ? "最后一步，绑定手机号" : "把大学生活收进一个屏幕")
+            Text("把大学生活收进一个屏幕")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.lumenInk)
 
-            Text(
-                auth.needsAppleBinding
-                    ? "Apple 登录成功。绑定手机号后，新账号会自动完成注册。"
-                    : "课表、作业、考试与错题，登录后跨设备同步。"
-            )
+            Text("课表、作业、考试与错题，登录后跨设备同步。")
             .font(.subheadline)
             .foregroundStyle(Color.lumenInkSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -116,7 +103,7 @@ struct LoginView: View {
     private var signInOptions: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.lg) {
             Button {
-                Task { await auth.continueWithApple() }
+                Task { await performAppleSignIn() }
             } label: {
                 HStack(spacing: LumenSpacing.sm) {
                     Image(systemName: "apple.logo")
@@ -237,101 +224,27 @@ struct LoginView: View {
         MockAuthBackend.isValidPhone(phone) && code.count >= 4
     }
 
-    // MARK: Apple → bind phone
+    /// Real Apple authorization in production; UI tests use the mock backend
+    /// directly because the system sheet cannot be scripted.
+    private func performAppleSignIn() async {
+        if ProcessInfo.processInfo.arguments.contains("-UITestResetAuth") {
+            _ = await auth.signInWithApple(identityToken: "ui-test-token", displayName: "Apple 用户")
+            return
+        }
 
-    private var appleBinding: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-            Button {
-                auth.cancelAppleBinding()
-            } label: {
-                Label("返回", systemImage: "chevron.left")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.lumenAccent)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("login.back")
-
-            VStack(spacing: LumenSpacing.md) {
-                LoginField(
-                    text: $bindPhone,
-                    placeholder: "手机号",
-                    keyboard: .numberPad,
-                    identifier: "login.bind.phone"
-                )
-
-                HStack(spacing: LumenSpacing.sm) {
-                    LoginField(
-                        text: $bindCode,
-                        placeholder: "6 位验证码",
-                        keyboard: .numberPad,
-                        identifier: "login.bind.code"
-                    )
-
-                    Button {
-                        Task { await auth.requestCode(phone: bindPhone) }
-                    } label: {
-                        Text("获取验证码")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.lumenAccent)
-                            .frame(width: 96, height: 48)
-                            .background(Capsule().fill(Color.lumenAccentSoft))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(auth.isBusy || bindPhone.count != 11)
-                    .accessibilityIdentifier("login.bind.send")
-                }
-
-                if let message = auth.errorMessage {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenCoral)
-                }
-
-                if let debugCode = auth.debugCode {
-                    Text("演示验证码：\(debugCode)")
-                        .font(.caption2)
-                        .foregroundStyle(Color.lumenInkTertiary)
-                }
-
-                Button {
-                    Task {
-                        _ = await auth.completeAppleBinding(phone: bindPhone, code: bindCode)
-                    }
-                } label: {
-                    Group {
-                        if auth.isBusy {
-                            ProgressView().tint(.white)
-                        } else {
-                            Text("完成绑定")
-                                .font(.headline)
-                        }
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(canSubmitBinding ? Color.lumenAccent : Color.lumenInkTertiary))
-                }
-                .buttonStyle(.plain)
-                .disabled(!canSubmitBinding || auth.isBusy)
-                .accessibilityIdentifier("login.bind.submit")
-            }
-            .padding(LumenSpacing.lg)
-            .background(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .fill(Color.lumenSurface)
+        do {
+            let credential = try await AppleSignInService.shared.requestCredential()
+            _ = await auth.signInWithApple(
+                identityToken: credential.identityToken,
+                displayName: credential.displayName
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-            )
+        } catch {
+            auth.errorMessage = (error as? LocalizedError)?.errorDescription ?? "Apple 登录失败"
         }
     }
 
-    private var canSubmitBinding: Bool {
-        MockAuthBackend.isValidPhone(bindPhone) && bindCode.count >= 4
-    }
-
     private var legalFooter: some View {
-        Text("继续即表示同意《用户协议》与《隐私政策》。演示环境仅保存本地模拟账号。")
+        Text("继续即表示同意《用户协议》与《隐私政策》。")
             .font(.caption2)
             .foregroundStyle(Color.lumenInkTertiary)
             .fixedSize(horizontal: false, vertical: true)

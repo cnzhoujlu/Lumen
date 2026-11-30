@@ -55,6 +55,10 @@
 			isa = PBXBuildFile;
 			fileRef = 49E7FD807B9BC47514BF04F8 /* AccountView.swift */;
 		};
+		38F3D35ABDFD75A4D4258C00 /* AppleSignInService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 23176EB91BD8C632F9346F5F /* AppleSignInService.swift */;
+		};
 		23329834FC623CD4F3947654 /* AuthBackends.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = F875F075818CC37714494DB6 /* AuthBackends.swift */;
@@ -62,6 +66,10 @@
 		C88316A66D68EE526D487542 /* AuthStore.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = E333C88FEDBA5CF0B1BE4C03 /* AuthStore.swift */;
+		};
+		682677EA8DCA83F2414A9F0B /* AuthTokenStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 186D25FBC2A92812B6BC65C5 /* AuthTokenStore.swift */;
 		};
 		6D52BD154E708730321A50B5 /* LoginView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -319,6 +327,12 @@
 			path = "AccountView.swift";
 			sourceTree = "<group>";
 		};
+		23176EB91BD8C632F9346F5F /* AppleSignInService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AppleSignInService.swift";
+			sourceTree = "<group>";
+		};
 		F875F075818CC37714494DB6 /* AuthBackends.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -329,6 +343,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "AuthStore.swift";
+			sourceTree = "<group>";
+		};
+		186D25FBC2A92812B6BC65C5 /* AuthTokenStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AuthTokenStore.swift";
 			sourceTree = "<group>";
 		};
 		22163086B8AA891A211F3C42 /* LoginView.swift */ = {
@@ -644,8 +664,10 @@
 			isa = PBXGroup;
 			children = (
 				49E7FD807B9BC47514BF04F8,
+				23176EB91BD8C632F9346F5F,
 				F875F075818CC37714494DB6,
 				E333C88FEDBA5CF0B1BE4C03,
+				186D25FBC2A92812B6BC65C5,
 				22163086B8AA891A211F3C42,
 			);
 			name = Auth;
@@ -1037,8 +1059,10 @@
 				4B92536B8C2FF16A31815C1D,
 				F043792E0AB226FD03DB5B34,
 				088A15949661EA8864FC46CD,
+				38F3D35ABDFD75A4D4258C00,
 				23329834FC623CD4F3947654,
 				C88316A66D68EE526D487542,
+				682677EA8DCA83F2414A9F0B,
 				6D52BD154E708730321A50B5,
 				FD8B744C9B12375AF397C651,
 				9B0C129DEEE4A8009EA4716D,

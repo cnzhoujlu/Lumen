@@ -55,7 +55,7 @@ struct AccountView: View {
                         )
                     )
                     .frame(width: 76, height: 76)
-                Text(String((session.displayName ?? session.phone).prefix(1)))
+                Text(String((session.displayName ?? (session.phone.isEmpty ? "Lumen" : session.phone)).prefix(1)))
                     .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -82,7 +82,7 @@ struct AccountView: View {
 
     private func detailsCard(_ session: AuthSession) -> some View {
         VStack(spacing: 0) {
-            DetailRow(label: "手机号", value: session.maskedPhone, systemImage: "iphone")
+            DetailRow(label: "手机号", value: session.phone.isEmpty ? "未绑定" : session.maskedPhone, systemImage: "iphone")
                 .padding(.vertical, LumenSpacing.md)
             LumenHairline()
             DetailRow(label: "登录方式", value: session.provider.label, systemImage: "key")
