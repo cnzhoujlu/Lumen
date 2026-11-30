@@ -11,7 +11,7 @@ final class Semester {
     var startDate: Date
     var totalWeeks: Int
     var createdAt: Date
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(startDate: Date = Date(), totalWeeks: Int = 18, createdAt: Date = .now, updatedAt: Date = .now) {
         self.startDate = startDate
@@ -58,7 +58,7 @@ final class PeriodSlot {
     var index: Int
     var startMinute: Int
     var endMinute: Int
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(index: Int, startMinute: Int, endMinute: Int, updatedAt: Date = .now) {
         self.index = index
@@ -159,7 +159,7 @@ final class CourseSlot {
     var room: String
     var teacher: String          // blank falls back to the course's teacher
     var course: Course?
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(
         id: String = UUID().uuidString,
@@ -233,7 +233,7 @@ final class ScheduleItem {
     var imageFileNames: [String] = []
     var linkURL: String = ""
     var createdAt: Date
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(
         id: String = UUID().uuidString,
@@ -470,7 +470,7 @@ final class Notice {
     var reminderOffsets: [Int]?
     var sourceRaw: String
     var showOnHome: Bool = true
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(
         id: String = UUID().uuidString,
@@ -704,7 +704,7 @@ final class AppPreferences {
     var timelineBackgroundOpacity: Double = 0.28
     var entrySortKeyRaw: String = "deadline"
     var entrySortAscending: Bool = true
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init() {
         clock24h = true
