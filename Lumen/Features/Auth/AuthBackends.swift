@@ -128,9 +128,6 @@ actor MockAuthBackend: AuthBackend {
 
 struct CloudbaseConfig: Sendable {
     var envId: String
-    /// Optional: the CloudBase Apple provider's Client ID (usually the Apple
-    /// Service ID). Leave empty to let CloudBase default to the environment ID.
-    var appleClientID: String = ""
 
     static let defaultEnvId = "kronoszhou-mobile-d1dfj9f083db8d"
 
@@ -144,11 +141,6 @@ struct CloudbaseConfig: Sendable {
            !env.isEmpty,
            !env.hasPrefix("$(") {
             config.envId = env
-        }
-        if let client = Bundle.main.object(forInfoDictionaryKey: "CloudbaseAppleClientID") as? String,
-           !client.isEmpty,
-           !client.hasPrefix("$(") {
-            config.appleClientID = client
         }
         return config
     }
@@ -272,13 +264,10 @@ actor CloudbaseAuthBackend: AuthBackend {
     func signInWithApple(identityToken: String, displayName: String?) async throws -> AuthSession {
         guard !identityToken.isEmpty else { throw AuthError.appleFailed("没有拿到 Apple 身份令牌") }
 
-        var providerBody: [String: Any] = [
+        let providerBody: [String: Any] = [
             "provider_id": "apple",
             "provider_id_token": identityToken
         ]
-        if !config.appleClientID.isEmpty {
-            providerBody["client_id"] = config.appleClientID
-        }
 
         let provider: ProviderTokenResponse = try await post("/auth/v1/provider/token", body: providerBody)
 
