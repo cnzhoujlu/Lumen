@@ -1,0 +1,200 @@
+import SwiftUI
+import SwiftData
+
+/// Schedules and courses in one list. Schedules can be grouped by tag, using the
+/// pill switcher from the design reference; courses stay in their own section.
+struct AgendaListView: View {
+    @Query(sort: \Course.name) private var courses: [Course]
+    @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
+
+    @State private var tagFilter: String?
+
+    private var allTags: [String] {
+        Array(Set(schedules.flatMap(\.tags))).sorted()
+    }
+
+    private var filteredSchedules: [ScheduleItem] {
+        let items = tagFilter == nil ? schedules : schedules.filter { $0.tags.contains(tagFilter ?? "") }
+        return items.sorted { lhs, rhs in
+            if lhs.date != rhs.date { return lhs.date < rhs.date }
+            return lhs.startMinute < rhs.startMinute
+        }
+    }
+
+    private struct TagSection: Identifiable {
+        let id: String
+        let items: [ScheduleItem]
+    }
+
+    private var tagSections: [TagSection] {
+        let grouped = Dictionary(grouping: filteredSchedules) { item -> String in
+            item.tags.first ?? "未分类"
+        }
+        return grouped
+            .map { TagSection(id: $0.key, items: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.id == "未分类" { return false }
+                if rhs.id == "未分类" { return true }
+                return lhs.id < rhs.id
+            }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+                if !allTags.isEmpty {
+                    TagPillBar(tags: allTags, selection: $tagFilter)
+                }
+
+                if tagFilter == nil {
+                    coursesSection
+                }
+
+                schedulesSection
+
+                if filteredSchedules.isEmpty && courses.isEmpty {
+                    LumenEmptyState(
+                        title: "还没有课程或日程",
+                        message: "添加课程或日程后，会按标签汇总在这里。",
+                        systemImage: "list.bullet.rectangle"
+                    )
+                    .lumenCard()
+                }
+            }
+            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.top, LumenSpacing.xs)
+            .padding(.bottom, 160)
+        }
+        .background(LumenBackground())
+        .scrollIndicators(.hidden)
+        .navigationTitle("日程与课程")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.scheduleForm) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("添加日程")
+            }
+        }
+    }
+
+    private var coursesSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            SectionHeader(title: "课程 · \(courses.count)")
+            ForEach(courses) { course in
+                HStack(alignment: .top, spacing: LumenSpacing.md) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(course.colorHex.isEmpty ? Color.lumenAccent(course.colorKey) : Color(hex: course.colorHex))
+                        .frame(width: 4, height: 42)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(course.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.lumenInk)
+                        Text(slotSummary(course))
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    NavigationLink {
+                        CourseFormView(courseID: course.id)
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(LumenSpacing.md)
+                .background(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).fill(Color.lumenSurface))
+                .overlay(
+                    RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                        .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+                )
+            }
+        }
+    }
+
+    private var schedulesSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+            if tagFilter == nil {
+                SectionHeader(title: "日程 · \(filteredSchedules.count)", subtitle: "按标签分组")
+            }
+
+            ForEach(tagSections) { section in
+                VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+                    HStack(spacing: 6) {
+                        Image(systemName: TagStyle.symbol(for: section.id))
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenAccent)
+                        Text(section.id)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.lumenInk)
+                        Text("\(section.items.count)")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+
+                    ForEach(section.items) { item in
+                        scheduleRow(item)
+                    }
+                }
+            }
+        }
+    }
+
+    private func scheduleRow(_ item: ScheduleItem) -> some View {
+        NavigationLink {
+            ScheduleFormView(editing: item)
+        } label: {
+            HStack(alignment: .top, spacing: LumenSpacing.md) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(item.colorHex.isEmpty ? Color.lumenAccent(item.category.accentKey) : Color(hex: item.colorHex))
+                    .frame(width: 4, height: 44)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.lumenInk)
+                    HStack(spacing: LumenSpacing.md) {
+                        MetaLabel(systemImage: "calendar", text: LumenText.shortDate(item.date))
+                        MetaLabel(systemImage: "clock", text: LumenText.timeRange(item.startMinute, item.endMinute))
+                    }
+                    if !item.location.isEmpty || !item.notes.isEmpty {
+                        Text([item.location, item.notes].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                            .lineLimit(1)
+                    }
+                    if !item.tags.isEmpty {
+                        Text(item.tags.map { "#\($0)" }.joined(separator: "  "))
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenAccent)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+            .padding(LumenSpacing.md)
+            .background(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).fill(Color.lumenSurface))
+            .overlay(
+                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func slotSummary(_ course: Course) -> String {
+        let slots = course.orderedSlots
+        guard !slots.isEmpty else { return "还没有排课" }
+        return slots.prefix(3).map { slot in
+            let days = slot.weekdays.sorted().map { ScheduleEngine.weekdaySymbol($0) }.joined(separator: "、")
+            return "\(days) · 第 \(slot.startPeriod)-\(slot.endPeriod) 节"
+        }.joined(separator: "；")
+    }
+}

@@ -2,6 +2,8 @@ import Foundation
 import SwiftUI
 import SwiftData
 import UserNotifications
+import PhotosUI
+import UIKit
 
 struct SettingsScreen: View {
     @Query private var preferences: [AppPreferences]
@@ -19,6 +21,7 @@ struct SettingsScreen: View {
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Color.lumenInk)
                 Spacer()
+                GlobalSearchButton()
             }
             .padding(.horizontal, LumenSpacing.lg)
             .padding(.top, LumenSpacing.xs)
@@ -68,6 +71,10 @@ private struct SettingsForm: View {
     let counts: SettingsCounts
 
     @State private var showClearConfirm = false
+    @State private var backgroundPicker: PhotosPickerItem?
+
+    @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
+    @AppStorage("lumen.entrySortAscending") private var sortAscending = true
 
     var body: some View {
         Form {
@@ -97,6 +104,71 @@ private struct SettingsForm: View {
                 Toggle("显示已完成的作业", isOn: $prefs.showCompletedAssignments)
             } header: {
                 Text("显示")
+            }
+
+            Section {
+                Picker("界面语言", selection: $prefs.languageCode) {
+                    Text("跟随系统").tag("system")
+                    Text("简体中文").tag("zh-Hans")
+                    Text("繁體中文").tag("zh-Hant")
+                    Text("English").tag("en")
+                    Text("Français").tag("fr")
+                }
+                .pickerStyle(.menu)
+            } header: {
+                Text("语言与地区")
+            } footer: {
+                Text("切换后立即生效；个别尚未翻译的文案会回退为中文。")
+            }
+
+            Section {
+                let name = prefs.timelineBackgroundImage
+                if !name.isEmpty,
+                   let image = UIImage(contentsOfFile: LumenFiles.backgroundURL(name).path) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 120)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Button(role: .destructive) {
+                        LumenFiles.deleteBackgroundImage(named: name)
+                        prefs.timelineBackgroundImage = ""
+                    } label: {
+                        Label("移除背景图片", systemImage: "trash")
+                    }
+                }
+
+                PhotosPicker(selection: $backgroundPicker, matching: .images) {
+                    Label("选择时间线背景图片", systemImage: "photo")
+                }
+                .onChange(of: backgroundPicker) { _, item in
+                    loadBackground(item)
+                }
+
+                if !prefs.timelineBackgroundImage.isEmpty {
+                    Slider(value: $prefs.timelineBackgroundOpacity, in: 0.05...0.8) {
+                        Text("不透明度")
+                    }
+                    .tint(Color.lumenAccent)
+                    LabeledContent("不透明度", value: "\(Int(prefs.timelineBackgroundOpacity * 100))%")
+                }
+            } header: {
+                Text("时间线背景")
+            } footer: {
+                Text("图片保存在应用内；不透明度越低，课表格子越清晰。")
+            }
+
+            Section {
+                Picker("排序方式", selection: $sortKeyRaw) {
+                    Text("按截止时间").tag("deadline")
+                    Text("按课程").tag("course")
+                }
+                Toggle("正序", isOn: $sortAscending)
+            } header: {
+                Text("列表默认排序")
+            } footer: {
+                Text("作用于作业、考试与通知的全部列表，可随时在列表右上角切换。")
             }
 
             Section {
@@ -176,6 +248,23 @@ private struct SettingsForm: View {
             Text("此操作会删除全部学期、课程与记录，无法撤销。")
         }
         .onDisappear { try? context.save() }
+    }
+
+    private func loadBackground(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        Task {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data),
+                  let name = LumenFiles.saveBackgroundImage(image) else { return }
+            let old = prefs.timelineBackgroundImage
+            prefs.timelineBackgroundImage = name
+            if !old.isEmpty {
+                LumenFiles.deleteBackgroundImage(named: old)
+            }
+            try? context.save()
+            backgroundPicker = nil
+            toast.show("时间线背景已更新")
+        }
     }
 }
 

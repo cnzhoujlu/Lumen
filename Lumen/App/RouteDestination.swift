@@ -13,6 +13,8 @@ struct RouteDestination: View {
             ExamListView()
         case .noticeList:
             NoticeListView()
+        case .agendaList:
+            AgendaListView()
         case .assignmentForm:
             AssignmentFormView()
         case .examForm:

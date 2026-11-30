@@ -22,6 +22,7 @@ struct CourseFormView: View {
     @State private var name = ""
     @State private var teacher = ""
     @State private var colorKey = "blue"
+    @State private var colorHex = ""
     @State private var slots: [SlotDraft] = []
     @State private var multiSlot = false
     @State private var didLoad = false
@@ -176,10 +177,15 @@ struct CourseFormView: View {
                     Spacer()
                 }
                 .padding(.vertical, 4)
+
+                BlockColorPicker(hex: $colorHex)
+                Text(colorHex.isEmpty ? "自定义颜色：未选择" : "自定义颜色：#\(colorHex)")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
             } header: {
                 Text("课程颜色")
             } footer: {
-                Text("用于主页与时间线区分课程。")
+                Text("用于主页与时间线区分课程；自定义颜色优先于预设颜色。")
             }
 
             if editingCourse != nil {
@@ -226,6 +232,7 @@ struct CourseFormView: View {
             name = course.name
             teacher = course.teacher
             colorKey = course.colorKey
+            colorHex = course.colorHex
             multiSlot = course.slots.count > 1
             slots = course.orderedSlots.map { SlotDraft($0) }
         }
@@ -244,13 +251,14 @@ struct CourseFormView: View {
             editingCourse.name = trimmedName
             editingCourse.teacher = trimmedTeacher
             editingCourse.colorKey = colorKey
+            editingCourse.colorHex = colorHex
             editingCourse.updatedAt = .now
             let existingSlots = editingCourse.slots
             editingCourse.slots = []
             for slot in existingSlots { context.delete(slot) }
             course = editingCourse
         } else {
-            let created = Course(name: trimmedName, teacher: trimmedTeacher, colorKey: colorKey)
+            let created = Course(name: trimmedName, teacher: trimmedTeacher, colorKey: colorKey, colorHex: colorHex)
             context.insert(created)
             course = created
         }

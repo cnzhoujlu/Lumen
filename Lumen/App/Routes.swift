@@ -11,6 +11,7 @@ enum Route: Hashable {
     case assignmentList
     case examList
     case noticeList
+    case agendaList
 
     // Forms
     case assignmentForm
@@ -46,7 +47,7 @@ enum AppTab: Int, Hashable, CaseIterable {
     case tools
     case settings
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .home: return "首页"
         case .timeline: return "时间线"

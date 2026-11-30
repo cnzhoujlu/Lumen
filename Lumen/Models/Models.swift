@@ -74,6 +74,7 @@ final class Course {
     var name: String
     var teacher: String
     var colorKey: String
+    var colorHex: String = ""
     var sourceRaw: String
     var createdAt: Date
     var updatedAt: Date
@@ -98,6 +99,7 @@ final class Course {
         name: String,
         teacher: String = "",
         colorKey: String = "blue",
+        colorHex: String = "",
         source: EntrySource = .manual,
         createdAt: Date = .now,
         updatedAt: Date = .now
@@ -106,6 +108,7 @@ final class Course {
         self.name = name
         self.teacher = teacher
         self.colorKey = colorKey
+        self.colorHex = colorHex
         self.sourceRaw = source.rawValue
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -218,6 +221,10 @@ final class ScheduleItem {
     var categoryRaw: String
     var sourceRaw: String
     var reminderOffsets: [Int]?
+    var tags: [String] = []
+    var colorHex: String = ""
+    var imageFileNames: [String] = []
+    var linkURL: String = ""
     var createdAt: Date
 
     init(
@@ -231,6 +238,10 @@ final class ScheduleItem {
         category: ScheduleCategory = .study,
         source: EntrySource = .manual,
         reminderOffsets: [Int]? = nil,
+        tags: [String] = [],
+        colorHex: String = "",
+        imageFileNames: [String] = [],
+        linkURL: String = "",
         createdAt: Date = .now
     ) {
         self.id = id
@@ -243,6 +254,10 @@ final class ScheduleItem {
         self.categoryRaw = category.rawValue
         self.sourceRaw = source.rawValue
         self.reminderOffsets = reminderOffsets
+        self.tags = tags
+        self.colorHex = colorHex
+        self.imageFileNames = imageFileNames
+        self.linkURL = linkURL
         self.createdAt = createdAt
     }
 
@@ -275,6 +290,7 @@ final class Assignment {
     var sourcePlatform: String
     var sourcePackage: String
     var importedFromScreenshot: Bool
+    var showOnHome: Bool = true
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -294,6 +310,7 @@ final class Assignment {
         sourcePlatform: String = "",
         sourcePackage: String = "",
         importedFromScreenshot: Bool = false,
+        showOnHome: Bool = true,
         createdAt: Date = .now,
         updatedAt: Date = .now,
         course: Course? = nil
@@ -312,6 +329,7 @@ final class Assignment {
         self.sourcePlatform = sourcePlatform
         self.sourcePackage = sourcePackage
         self.importedFromScreenshot = importedFromScreenshot
+        self.showOnHome = showOnHome
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -356,6 +374,7 @@ final class Exam {
     var deliveryModeRaw: String
     var scoreTypeRaw: String
     var scoreNote: String
+    var showOnHome: Bool = true
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -377,6 +396,7 @@ final class Exam {
         deliveryMode: ExamDeliveryMode = .offline,
         scoreType: ExamScoreType = .raw,
         scoreNote: String = "",
+        showOnHome: Bool = true,
         createdAt: Date = .now,
         updatedAt: Date = .now,
         course: Course? = nil
@@ -397,6 +417,7 @@ final class Exam {
         self.deliveryModeRaw = deliveryMode.rawValue
         self.scoreTypeRaw = scoreType.rawValue
         self.scoreNote = scoreNote
+        self.showOnHome = showOnHome
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -438,6 +459,7 @@ final class Notice {
     var urgencyLevel: Int
     var reminderOffsets: [Int]?
     var sourceRaw: String
+    var showOnHome: Bool = true
 
     init(
         id: String = UUID().uuidString,
@@ -449,7 +471,8 @@ final class Notice {
         deadlineMinute: Int? = nil,
         urgencyLevel: Int = 1,
         reminderOffsets: [Int]? = nil,
-        source: EntrySource = .manual
+        source: EntrySource = .manual,
+        showOnHome: Bool = true
     ) {
         self.id = id
         self.title = title
@@ -461,6 +484,7 @@ final class Notice {
         self.urgencyLevel = min(max(urgencyLevel, 1), 3)
         self.reminderOffsets = reminderOffsets
         self.sourceRaw = source.rawValue
+        self.showOnHome = showOnHome
     }
 
     var source: EntrySource {
@@ -633,8 +657,7 @@ final class Mistake {
 final class AppPreferences {
     var clock24h: Bool
     var defaultTimelineModeRaw: String
-    var showCompletedAssignments: Bool
-    var assignmentUrgentHours: Int
+    var showCompletedAssignments: Bool    var assignmentUrgentHours: Int
     var examUrgentHours: Int
     var assignmentLayoutRaw: String
     var examLayoutRaw: String
@@ -660,6 +683,13 @@ final class AppPreferences {
     var groupNotifications: Bool
     var defaultSnoozeMinutes: Int
     var setupGuideSeen: Bool
+
+    // MARK: Customisation
+    var languageCode: String = "zh-Hans"
+    var timelineBackgroundImage: String = ""
+    var timelineBackgroundOpacity: Double = 0.28
+    var entrySortKeyRaw: String = "deadline"
+    var entrySortAscending: Bool = true
 
     init() {
         clock24h = true
@@ -690,6 +720,11 @@ final class AppPreferences {
         groupNotifications = true
         defaultSnoozeMinutes = 10
         setupGuideSeen = false
+        languageCode = "zh-Hans"
+        timelineBackgroundImage = ""
+        timelineBackgroundOpacity = 0.28
+        entrySortKeyRaw = "deadline"
+        entrySortAscending = true
     }
 
     var defaultTimelineMode: TimelineMode {

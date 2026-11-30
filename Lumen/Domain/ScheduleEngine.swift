@@ -111,6 +111,7 @@ struct TimelineBlock: Identifiable, Hashable {
     let kind: EntryKind
     let accentKey: String
     let sourceLabel: String
+    var colorHex: String = ""
 }
 
 struct TimelineDeadline: Identifiable, Hashable {
@@ -223,7 +224,8 @@ enum ScheduleEngine {
                             endMinute: end,
                             kind: .course,
                             accentKey: course.colorKey,
-                            sourceLabel: course.source.label
+                            sourceLabel: course.source.label,
+                            colorHex: course.colorHex
                         )
                     )
                 }
@@ -243,7 +245,8 @@ enum ScheduleEngine {
                     endMinute: item.endMinute,
                     kind: .schedule,
                     accentKey: item.category.accentKey,
-                    sourceLabel: item.source.label
+                    sourceLabel: item.source.label,
+                    colorHex: item.colorHex
                 )
             )
         }

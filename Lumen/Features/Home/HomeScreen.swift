@@ -38,11 +38,11 @@ struct HomeScreen: View {
     }
 
     private var pendingAssignments: [Assignment] {
-        ScheduleEngine.pendingAssignments(snapshot, now: now)
+        ScheduleEngine.pendingAssignments(snapshot, now: now).filter(\.showOnHome)
     }
 
     private var pendingExams: [Exam] {
-        ScheduleEngine.pendingExams(snapshot, now: now)
+        ScheduleEngine.pendingExams(snapshot, now: now).filter(\.showOnHome)
     }
 
     private var urgent: UrgentItem? {
@@ -56,8 +56,13 @@ struct HomeScreen: View {
 
     private var visibleAssignments: [Assignment] { Array(pendingAssignments.prefix(2)) }
     private var visibleExams: [Exam] { Array(pendingExams.prefix(2)) }
-    private var visibleNotices: [Notice] { Array(ScheduleEngine.upcomingNotices(snapshot, now: now).prefix(2)) }
-    private var recentNotices: [Notice] { Array(notices.sorted { $0.createdAt > $1.createdAt }.prefix(3)) }
+    private var visibleNotices: [Notice] { Array(noticesToShow.prefix(2)) }
+    private var noticesToShow: [Notice] {
+        ScheduleEngine.upcomingNotices(snapshot, now: now).filter(\.showOnHome)
+    }
+    private var recentNotices: [Notice] {
+        Array(notices.filter(\.showOnHome).sorted { $0.createdAt > $1.createdAt }.prefix(3))
+    }
 
     var body: some View {
         ScrollView {
@@ -160,6 +165,7 @@ struct HomeScreen: View {
                 }
                 Spacer()
                 HStack(spacing: LumenSpacing.sm) {
+                    GlobalSearchButton()
                     NavigationLink(value: Route.courseSettings) {
                         headerIcon("calendar.badge.clock")
                     }

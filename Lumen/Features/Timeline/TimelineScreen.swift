@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import SwiftData
 import Combine
+import UIKit
 
 /// A time-grid timeline in the shape iOS users expect from Calendar: fixed
 /// hour gutter, columns per day, scrolling to the current hour, and a hairline
@@ -18,6 +19,7 @@ struct TimelineScreen: View {
 
     @State private var mode: TimelineMode = .threeDay
     @State private var pageIndex: Int = 0
+    @State private var dragOffset: CGFloat = 0
     @State private var now = Date()
     @State private var selectedBlock: TimelineBlock?
 
@@ -107,16 +109,29 @@ struct TimelineScreen: View {
                     .foregroundStyle(Color.lumenInk)
             }
             Spacer()
-            NavigationLink(value: Route.courseSettings) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.lumenAccent)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.lumenSurface))
-                    .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-                    .contentShape(Circle())
+            HStack(spacing: 8) {
+                GlobalSearchButton()
+                NavigationLink(value: Route.agendaList) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.lumenAccent)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.lumenSurface))
+                        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel("日程与课程列表")
+                NavigationLink(value: Route.courseSettings) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.lumenAccent)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.lumenSurface))
+                        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel("课程设置")
             }
-            .accessibilityLabel("课程设置")
         }
     }
 
@@ -339,15 +354,54 @@ struct TimelineScreen: View {
             }
         }
         .padding(.horizontal, LumenSpacing.lg)
+        .offset(x: dragOffset)
         .simultaneousGesture(
-            DragGesture(minimumDistance: 24)
+            DragGesture(minimumDistance: 16)
+                .onChanged { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard abs(dx) > abs(dy) * 1.2 else { return }
+                    dragOffset = dx * 0.85
+                }
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > 60, abs(dx) > abs(dy) * 1.6 else { return }
-                    goToPage(pageIndex + (dx < 0 ? 1 : -1))
+                    guard abs(dx) > 54, abs(dx) > abs(dy) * 1.5 else {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                            dragOffset = 0
+                        }
+                        return
+                    }
+                    let direction: CGFloat = dx < 0 ? -1 : 1
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        dragOffset = direction * 320
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                        pageIndex = min(max(pageIndex + (dx < 0 ? 1 : -1), -500), 500)
+                        dragOffset = -direction * 240
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            dragOffset = 0
+                        }
+                    }
                 }
         )
+        .background(timelineBackground)
+    }
+
+    /// Optional user photo behind the grid, dimmed by the configured opacity.
+    @ViewBuilder
+    private var timelineBackground: some View {
+        if let name = preferences.first?.timelineBackgroundImage, !name.isEmpty,
+           let image = UIImage(contentsOfFile: LumenFiles.backgroundURL(name).path) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .opacity(preferences.first?.timelineBackgroundOpacity ?? 0.28)
+                .clipped()
+                .allowsHitTesting(false)
+        } else {
+            Color.clear
+        }
     }
 
     private var currentHourAnchor: String {
@@ -487,9 +541,10 @@ private struct TimelineBlockCard: View {
     let clock24h: Bool
     let laneCount: Int
 
-    private var accent: Color { Color.lumenAccent(block.accentKey) }
-    private var deep: Color { Color.lumenAccentDeep(block.accentKey) }
-    private var soft: Color { Color.lumenAccentSoft(block.accentKey) }
+    private var custom: Color? { block.colorHex.isEmpty ? nil : Color(hex: block.colorHex) }
+    private var accent: Color { custom ?? Color.lumenAccent(block.accentKey) }
+    private var deep: Color { custom ?? Color.lumenAccentDeep(block.accentKey) }
+    private var soft: Color { custom?.opacity(0.18) ?? Color.lumenAccentSoft(block.accentKey) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -627,7 +682,7 @@ struct TimelineBlockDetailSheet: View {
         VStack(alignment: .leading, spacing: LumenSpacing.lg) {
             HStack(spacing: LumenSpacing.md) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color.lumenAccent(block.accentKey))
+                    .fill(block.colorHex.isEmpty ? Color.lumenAccent(block.accentKey) : Color(hex: block.colorHex))
                     .frame(width: 4, height: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(block.kind.label)

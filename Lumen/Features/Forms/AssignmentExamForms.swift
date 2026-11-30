@@ -18,7 +18,21 @@ struct AssignmentFormView: View {
     @State private var dueMinute = 23 * 60
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
+    @State private var showOnHome = true
     @State private var didLoadDefaults = false
+
+    var editing: Assignment?
+
+    init(editing: Assignment? = nil) {
+        self.editing = editing
+        _title = State(initialValue: editing?.title ?? "")
+        _courseID = State(initialValue: editing?.course?.id)
+        _dueDate = State(initialValue: editing?.dueDate ?? Date())
+        _dueMinute = State(initialValue: editing?.dueMinute ?? 23 * 60)
+        _notes = State(initialValue: editing?.notes ?? "")
+        _reminderOffsets = State(initialValue: editing?.reminderOffsets)
+        _showOnHome = State(initialValue: editing?.showOnHome ?? true)
+    }
 
     private var prefs: AppPreferences? { preferences.first }
     private var templates: [Int] { prefs?.assignmentTemplateMinutes ?? ReminderPreset.assignmentDefaults }
@@ -73,10 +87,18 @@ struct AssignmentFormView: View {
                 TextField("提交方式、实验要求摘要等", text: $notes, axis: .vertical)
                     .lineLimit(3...6)
             }
+
+            Section {
+                Toggle("在主页显示倒计时", isOn: $showOnHome)
+            } header: {
+                Text("主页")
+            } footer: {
+                Text("关闭后仍会出现在全部作业中，只是不占用主页版面。")
+            }
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
-        .navigationTitle("新建作业")
+        .navigationTitle(editing == nil ? "新建作业" : "编辑作业")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -88,7 +110,7 @@ struct AssignmentFormView: View {
             }
         }
         .onAppear {
-            guard !didLoadDefaults else { return }
+            guard editing == nil, !didLoadDefaults else { return }
             didLoadDefaults = true
             if dueDate < Calendar.current.startOfDay(for: .now) { dueDate = .now }
         }
@@ -98,18 +120,32 @@ struct AssignmentFormView: View {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let course = courses.first { $0.id == courseID }
-        let item = Assignment(
-            title: trimmed,
-            courseName: course?.name ?? "",
-            dueDate: dueDate,
-            dueMinute: dueMinute,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-            reminderOffsets: reminderOffsets,
-            course: course
-        )
-        context.insert(item)
+
+        if let editing {
+            editing.title = trimmed
+            editing.courseName = course?.name ?? ""
+            editing.course = course
+            editing.dueDate = Calendar.current.startOfDay(for: dueDate)
+            editing.dueMinute = dueMinute
+            editing.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            editing.reminderOffsets = reminderOffsets
+            editing.showOnHome = showOnHome
+            editing.updatedAt = .now
+        } else {
+            let item = Assignment(
+                title: trimmed,
+                courseName: course?.name ?? "",
+                dueDate: dueDate,
+                dueMinute: dueMinute,
+                notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                reminderOffsets: reminderOffsets,
+                showOnHome: showOnHome,
+                course: course
+            )
+            context.insert(item)
+        }
         try? context.save()
-        toast.show("作业已添加")
+        toast.show(editing == nil ? "作业已添加" : "作业已更新")
         dismiss()
     }
 }
@@ -136,6 +172,26 @@ struct ExamFormView: View {
     @State private var scoreNote = ""
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
+    @State private var showOnHome = true
+
+    var editing: Exam?
+
+    init(editing: Exam? = nil) {
+        self.editing = editing
+        _title = State(initialValue: editing?.title ?? "")
+        _courseID = State(initialValue: editing?.course?.id)
+        _location = State(initialValue: editing?.location ?? "")
+        _date = State(initialValue: editing?.date ?? Date())
+        _startMinute = State(initialValue: editing?.startMinute ?? 9 * 60)
+        _endMinute = State(initialValue: editing?.endMinute ?? 11 * 60)
+        _openBook = State(initialValue: editing?.openBook)
+        _deliveryMode = State(initialValue: editing?.deliveryMode ?? .offline)
+        _scoreType = State(initialValue: editing?.scoreType ?? .raw)
+        _scoreNote = State(initialValue: editing?.scoreNote ?? "")
+        _notes = State(initialValue: editing?.notes ?? "")
+        _reminderOffsets = State(initialValue: editing?.reminderOffsets)
+        _showOnHome = State(initialValue: editing?.showOnHome ?? true)
+    }
 
     private var prefs: AppPreferences? { preferences.first }
     private var templates: [Int] { prefs?.examTemplateMinutes ?? ReminderPreset.examDefaults }
@@ -224,10 +280,18 @@ struct ExamFormView: View {
                 TextField("座位号、允许携带的物品等", text: $notes, axis: .vertical)
                     .lineLimit(3...6)
             }
+
+            Section {
+                Toggle("在主页显示倒计时", isOn: $showOnHome)
+            } header: {
+                Text("主页")
+            } footer: {
+                Text("关闭后仍保留在全部考试里。")
+            }
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
-        .navigationTitle("新建考试")
+        .navigationTitle(editing == nil ? "新建考试" : "编辑考试")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -243,24 +307,48 @@ struct ExamFormView: View {
     private func save() {
         guard canSave else { return }
         let course = courses.first { $0.id == courseID }
-        let item = Exam(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            courseName: course?.name ?? "",
-            date: date,
-            startMinute: startMinute,
-            endMinute: endMinute,
-            location: location.trimmingCharacters(in: .whitespacesAndNewlines),
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-            reminderOffsets: reminderOffsets,
-            openBook: openBook,
-            deliveryMode: deliveryMode,
-            scoreType: scoreType,
-            scoreNote: scoreNote.trimmingCharacters(in: .whitespacesAndNewlines),
-            course: course
-        )
-        context.insert(item)
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanScoreNote = scoreNote.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let editing {
+            editing.title = cleanTitle
+            editing.courseName = course?.name ?? ""
+            editing.course = course
+            editing.date = Calendar.current.startOfDay(for: date)
+            editing.startMinute = startMinute
+            editing.endMinute = endMinute
+            editing.location = cleanLocation
+            editing.notes = cleanNotes
+            editing.reminderOffsets = reminderOffsets
+            editing.openBook = openBook
+            editing.deliveryMode = deliveryMode
+            editing.scoreType = scoreType
+            editing.scoreNote = cleanScoreNote
+            editing.showOnHome = showOnHome
+            editing.updatedAt = .now
+        } else {
+            let item = Exam(
+                title: cleanTitle,
+                courseName: course?.name ?? "",
+                date: date,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                location: cleanLocation,
+                notes: cleanNotes,
+                reminderOffsets: reminderOffsets,
+                openBook: openBook,
+                deliveryMode: deliveryMode,
+                scoreType: scoreType,
+                scoreNote: cleanScoreNote,
+                showOnHome: showOnHome,
+                course: course
+            )
+            context.insert(item)
+        }
         try? context.save()
-        toast.show("考试已添加")
+        toast.show(editing == nil ? "考试已添加" : "考试已更新")
         dismiss()
     }
 }

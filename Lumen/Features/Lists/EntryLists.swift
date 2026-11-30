@@ -2,6 +2,58 @@ import Foundation
 import SwiftUI
 import SwiftData
 
+// MARK: - Shared toolbar
+//
+// The search field sits in the navigation bar, directly left of "+", because
+// `.searchable` on a grouped List hides the field until the user pulls down.
+
+private struct EntryListToolbar: View {
+    @Binding var query: String
+    @Binding var sortKey: EntrySortKey
+    @Binding var ascending: Bool
+    let addRoute: Route
+    let addLabel: String
+    let searchPrompt: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            InlineSearchField(text: $query, placeholder: searchPrompt)
+            EntrySortMenu(key: $sortKey, ascending: $ascending)
+            NavigationLink(value: addRoute) {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 32, height: 32)
+            }
+            .accessibilityLabel(addLabel)
+        }
+    }
+}
+
+private func sorted<T>(
+    _ items: [T],
+    key: EntrySortKey,
+    ascending: Bool,
+    deadline: (T) -> Date,
+    course: (T) -> String
+) -> [T] {
+    let result = items.sorted { lhs, rhs in
+        let isBefore: Bool
+        switch key {
+        case .deadline:
+            isBefore = deadline(lhs) < deadline(rhs)
+        case .course:
+            let comparison = course(lhs).localizedCompare(course(rhs))
+            if comparison == .orderedSame {
+                isBefore = deadline(lhs) < deadline(rhs)
+            } else {
+                isBefore = comparison == .orderedAscending
+            }
+        }
+        return ascending ? isBefore : !isBefore
+    }
+    return result
+}
+
 // MARK: - Assignments
 
 struct AssignmentListView: View {
@@ -10,17 +62,28 @@ struct AssignmentListView: View {
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
 
     @State private var query = ""
+    @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
+    @AppStorage("lumen.entrySortAscending") private var ascending = true
+
+    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    @State private var editing: Assignment?
 
     private var filtered: [Assignment] {
         guard !query.isEmpty else { return assignments }
         return assignments.filter {
             $0.title.localizedCaseInsensitiveContains(query)
                 || $0.effectiveCourseName.localizedCaseInsensitiveContains(query)
+                || $0.notes.localizedCaseInsensitiveContains(query)
         }
     }
 
-    private var open: [Assignment] { filtered.filter { !$0.done }.sorted { $0.dueDateTime < $1.dueDateTime } }
-    private var done: [Assignment] { filtered.filter(\.done).sorted { $0.updatedAt > $1.updatedAt } }
+    private var open: [Assignment] {
+        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: ascending,
+               deadline: \.dueDateTime, course: \.effectiveCourseName)
+    }
+    private var done: [Assignment] {
+        filtered.filter(\.done).sorted { $0.updatedAt > $1.updatedAt }
+    }
 
     var body: some View {
         List {
@@ -39,18 +102,31 @@ struct AssignmentListView: View {
                 Section {
                     ForEach(open) { assignment in
                         AssignmentListRow(assignment: assignment)
+                            .contentShape(Rectangle())
+                            .onTapGesture { editing = assignment }
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                Button {
-                                    toggle(assignment)
-                                } label: {
+                                Button { toggle(assignment) } label: {
                                     Label("完成", systemImage: "checkmark")
                                 }
                                 .tint(.green)
                             }
                             .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    delete(assignment)
-                                } label: {
+                                Button(role: .destructive) { delete(assignment) } label: {
+                                    Label("删除", systemImage: "trash")
+                                }
+                                Button { toggleHome(assignment) } label: {
+                                    Label(assignment.showOnHome ? "隐藏" : "显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
+                                }
+                                .tint(.indigo)
+                            }
+                            .contextMenu {
+                                Button { editing = assignment } label: {
+                                    Label("编辑", systemImage: "square.and.pencil")
+                                }
+                                Button { toggleHome(assignment) } label: {
+                                    Label(assignment.showOnHome ? "不在主页显示" : "在主页显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
+                                }
+                                Button(role: .destructive) { delete(assignment) } label: {
                                     Label("删除", systemImage: "trash")
                                 }
                             }
@@ -63,18 +139,16 @@ struct AssignmentListView: View {
                     Section("已完成 · \(done.count)") {
                         ForEach(done) { assignment in
                             AssignmentListRow(assignment: assignment)
+                                .contentShape(Rectangle())
+                                .onTapGesture { editing = assignment }
                                 .swipeActions(edge: .leading) {
-                                    Button {
-                                        toggle(assignment)
-                                    } label: {
+                                    Button { toggle(assignment) } label: {
                                         Label("恢复", systemImage: "arrow.uturn.backward")
                                     }
                                     .tint(.blue)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        delete(assignment)
-                                    } label: {
+                                    Button(role: .destructive) { delete(assignment) } label: {
                                         Label("删除", systemImage: "trash")
                                     }
                                 }
@@ -89,15 +163,24 @@ struct AssignmentListView: View {
         .background(LumenBackground())
         .navigationTitle("全部作业")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "搜索作业或课程")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    AssignmentFormView()
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("添加作业")
+                EntryListToolbar(
+                    query: $query,
+                    sortKey: Binding(
+                        get: { sortKey },
+                        set: { sortKeyRaw = $0.rawValue }
+                    ),
+                    ascending: $ascending,
+                    addRoute: .assignmentForm,
+                    addLabel: "添加作业",
+                    searchPrompt: "搜索作业"
+                )
+            }
+        }
+        .sheet(item: $editing) { assignment in
+            NavigationStack {
+                AssignmentFormView(editing: assignment)
             }
         }
         .overlay(alignment: .bottom) {
@@ -121,10 +204,14 @@ struct AssignmentListView: View {
         try? context.save()
     }
 
+    private func toggleHome(_ assignment: Assignment) {
+        assignment.showOnHome.toggle()
+        try? context.save()
+        toast.show(assignment.showOnHome ? "已显示在主页" : "已从主页隐藏")
+    }
+
     private func delete(_ assignment: Assignment) {
-        withAnimation {
-            context.delete(assignment)
-        }
+        withAnimation { context.delete(assignment) }
         try? context.save()
         toast.show("作业已删除")
     }
@@ -134,32 +221,41 @@ private struct AssignmentListRow: View {
     let assignment: Assignment
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(assignment.title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(assignment.done ? Color.lumenInkTertiary : Color.lumenInk)
-                    .strikethrough(assignment.done)
-                Spacer(minLength: 0)
-                if assignment.source == .xuexitong {
-                    SourcePill(source: .xuexitong)
+        HStack(alignment: .top, spacing: LumenSpacing.md) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(assignment.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(assignment.done ? Color.lumenInkTertiary : Color.lumenInk)
+                        .strikethrough(assignment.done)
+                    if !assignment.showOnHome {
+                        Image(systemName: "eye.slash")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: LumenSpacing.md) {
+                    if !assignment.effectiveCourseName.isEmpty {
+                        MetaLabel(systemImage: "book.closed", text: assignment.effectiveCourseName)
+                    }
+                    MetaLabel(
+                        systemImage: "clock",
+                        text: "\(LumenText.shortDate(assignment.dueDate)) \(LumenText.timeLabel(assignment.dueMinute))",
+                        tint: assignment.dueDateTime < .now && !assignment.done ? Color.lumenCoral : Color.lumenInkSecondary
+                    )
+                }
+                if !assignment.notes.isEmpty {
+                    Text(assignment.notes)
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .lineLimit(2)
                 }
             }
-            HStack(spacing: LumenSpacing.md) {
-                if !assignment.effectiveCourseName.isEmpty {
-                    MetaLabel(systemImage: "book.closed", text: assignment.effectiveCourseName)
-                }
-                MetaLabel(
-                    systemImage: "clock",
-                    text: "\(LumenText.shortDate(assignment.dueDate)) \(LumenText.timeLabel(assignment.dueMinute))",
-                    tint: assignment.dueDateTime < .now && !assignment.done ? Color.lumenCoral : Color.lumenInkSecondary
-                )
-            }
-            if !assignment.notes.isEmpty {
-                Text(assignment.notes)
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-                    .lineLimit(2)
+
+            if !assignment.done {
+                RelativeDeadlineText(target: assignment.dueDateTime)
+                    .multilineTextAlignment(.trailing)
             }
         }
         .padding(.vertical, 2)
@@ -174,6 +270,11 @@ struct ExamListView: View {
     @Query(sort: \Exam.date) private var exams: [Exam]
 
     @State private var query = ""
+    @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
+    @AppStorage("lumen.entrySortAscending") private var ascending = true
+
+    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    @State private var editing: Exam?
 
     private var filtered: [Exam] {
         guard !query.isEmpty else { return exams }
@@ -184,7 +285,10 @@ struct ExamListView: View {
         }
     }
 
-    private var open: [Exam] { filtered.filter { !$0.done }.sorted { $0.startDateTime < $1.startDateTime } }
+    private var open: [Exam] {
+        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: ascending,
+               deadline: \.startDateTime, course: \.effectiveCourseName)
+    }
     private var finished: [Exam] { filtered.filter(\.done).sorted { $0.date > $1.date } }
 
     var body: some View {
@@ -204,18 +308,31 @@ struct ExamListView: View {
                 Section("未完成 · \(open.count)") {
                     ForEach(open) { exam in
                         ExamListRow(exam: exam)
+                            .contentShape(Rectangle())
+                            .onTapGesture { editing = exam }
                             .swipeActions(edge: .leading) {
-                                Button {
-                                    toggle(exam)
-                                } label: {
+                                Button { toggle(exam) } label: {
                                     Label("完成", systemImage: "checkmark")
                                 }
                                 .tint(.green)
                             }
                             .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    delete(exam)
-                                } label: {
+                                Button(role: .destructive) { delete(exam) } label: {
+                                    Label("删除", systemImage: "trash")
+                                }
+                                Button { toggleHome(exam) } label: {
+                                    Label(exam.showOnHome ? "隐藏" : "显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
+                                }
+                                .tint(.indigo)
+                            }
+                            .contextMenu {
+                                Button { editing = exam } label: {
+                                    Label("编辑", systemImage: "square.and.pencil")
+                                }
+                                Button { toggleHome(exam) } label: {
+                                    Label(exam.showOnHome ? "不在主页显示" : "在主页显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
+                                }
+                                Button(role: .destructive) { delete(exam) } label: {
                                     Label("删除", systemImage: "trash")
                                 }
                             }
@@ -225,10 +342,10 @@ struct ExamListView: View {
                     Section("已完成 · \(finished.count)") {
                         ForEach(finished) { exam in
                             ExamListRow(exam: exam)
+                                .contentShape(Rectangle())
+                                .onTapGesture { editing = exam }
                                 .swipeActions(edge: .leading) {
-                                    Button {
-                                        toggle(exam)
-                                    } label: {
+                                    Button { toggle(exam) } label: {
                                         Label("恢复", systemImage: "arrow.uturn.backward")
                                     }
                                     .tint(.blue)
@@ -244,15 +361,24 @@ struct ExamListView: View {
         .background(LumenBackground())
         .navigationTitle("全部考试")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "搜索考试、课程或考场")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    ExamFormView()
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("添加考试")
+                EntryListToolbar(
+                    query: $query,
+                    sortKey: Binding(
+                        get: { sortKey },
+                        set: { sortKeyRaw = $0.rawValue }
+                    ),
+                    ascending: $ascending,
+                    addRoute: .examForm,
+                    addLabel: "添加考试",
+                    searchPrompt: "搜索考试"
+                )
+            }
+        }
+        .sheet(item: $editing) { exam in
+            NavigationStack {
+                ExamFormView(editing: exam)
             }
         }
     }
@@ -263,6 +389,12 @@ struct ExamListView: View {
             exam.updatedAt = .now
         }
         try? context.save()
+    }
+
+    private func toggleHome(_ exam: Exam) {
+        exam.showOnHome.toggle()
+        try? context.save()
+        toast.show(exam.showOnHome ? "已显示在主页" : "已从主页隐藏")
     }
 
     private func delete(_ exam: Exam) {
@@ -276,32 +408,41 @@ private struct ExamListRow: View {
     let exam: Exam
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(exam.title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(exam.done ? Color.lumenInkTertiary : Color.lumenInk)
-                    .strikethrough(exam.done)
-                Spacer(minLength: 0)
-                if exam.source == .xuexitong {
-                    SourcePill(source: .xuexitong)
+        HStack(alignment: .top, spacing: LumenSpacing.md) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(exam.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(exam.done ? Color.lumenInkTertiary : Color.lumenInk)
+                        .strikethrough(exam.done)
+                    if !exam.showOnHome {
+                        Image(systemName: "eye.slash")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: LumenSpacing.md) {
+                    MetaLabel(systemImage: "calendar", text: LumenText.dateLabel(exam.date))
+                    MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute))
+                }
+                if !exam.location.isEmpty || !exam.effectiveCourseName.isEmpty {
+                    MetaLabel(
+                        systemImage: "mappin.and.ellipse",
+                        text: [exam.effectiveCourseName, exam.location].filter { !$0.isEmpty }.joined(separator: " · ")
+                    )
+                }
+                let format = ScheduleEngine.examFormatLabel(exam)
+                if !format.isEmpty {
+                    Text(format)
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkTertiary)
                 }
             }
-            HStack(spacing: LumenSpacing.md) {
-                MetaLabel(systemImage: "calendar", text: LumenText.dateLabel(exam.date))
-                MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute))
-            }
-            if !exam.location.isEmpty || !exam.effectiveCourseName.isEmpty {
-                MetaLabel(
-                    systemImage: "mappin.and.ellipse",
-                    text: [exam.effectiveCourseName, exam.location].filter { !$0.isEmpty }.joined(separator: " · ")
-                )
-            }
-            let format = ScheduleEngine.examFormatLabel(exam)
-            if !format.isEmpty {
-                Text(format)
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkTertiary)
+
+            if !exam.done {
+                RelativeDeadlineText(target: exam.startDateTime)
+                    .multilineTextAlignment(.trailing)
             }
         }
         .padding(.vertical, 2)
@@ -316,6 +457,11 @@ struct NoticeListView: View {
     @Query(sort: \Notice.createdAt, order: .reverse) private var notices: [Notice]
 
     @State private var query = ""
+    @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
+    @AppStorage("lumen.entrySortAscending") private var ascending = true
+
+    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    @State private var editing: Notice?
 
     private var filtered: [Notice] {
         guard !query.isEmpty else { return notices }
@@ -325,7 +471,10 @@ struct NoticeListView: View {
         }
     }
 
-    private var unread: [Notice] { filtered.filter { !$0.read } }
+    private var unread: [Notice] {
+        sorted(filtered.filter { !$0.read }, key: sortKey, ascending: ascending,
+               deadline: { $0.deadlineDateTime ?? .distantFuture }, course: { _ in "" })
+    }
     private var read: [Notice] { filtered.filter(\.read) }
 
     var body: some View {
@@ -346,18 +495,31 @@ struct NoticeListView: View {
                     Section("未读 · \(unread.count)") {
                         ForEach(unread) { notice in
                             NoticeListRow(notice: notice)
+                                .contentShape(Rectangle())
+                                .onTapGesture { editing = notice }
                                 .swipeActions(edge: .leading) {
-                                    Button {
-                                        markRead(notice)
-                                    } label: {
+                                    Button { markRead(notice) } label: {
                                         Label("已读", systemImage: "envelope.open")
                                     }
                                     .tint(.blue)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        delete(notice)
-                                    } label: {
+                                    Button(role: .destructive) { delete(notice) } label: {
+                                        Label("删除", systemImage: "trash")
+                                    }
+                                    Button { toggleHome(notice) } label: {
+                                        Label(notice.showOnHome ? "隐藏" : "显示", systemImage: notice.showOnHome ? "eye.slash" : "eye")
+                                    }
+                                    .tint(.indigo)
+                                }
+                                .contextMenu {
+                                    Button { editing = notice } label: {
+                                        Label("编辑", systemImage: "square.and.pencil")
+                                    }
+                                    Button { toggleHome(notice) } label: {
+                                        Label(notice.showOnHome ? "不在主页显示" : "在主页显示", systemImage: notice.showOnHome ? "eye.slash" : "eye")
+                                    }
+                                    Button(role: .destructive) { delete(notice) } label: {
                                         Label("删除", systemImage: "trash")
                                     }
                                 }
@@ -368,10 +530,10 @@ struct NoticeListView: View {
                     Section("已读 · \(read.count)") {
                         ForEach(read) { notice in
                             NoticeListRow(notice: notice)
+                                .contentShape(Rectangle())
+                                .onTapGesture { editing = notice }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        delete(notice)
-                                    } label: {
+                                    Button(role: .destructive) { delete(notice) } label: {
                                         Label("删除", systemImage: "trash")
                                     }
                                 }
@@ -386,15 +548,24 @@ struct NoticeListView: View {
         .background(LumenBackground())
         .navigationTitle("全部通知")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "搜索通知")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    NoticeFormView()
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("新建提醒")
+                EntryListToolbar(
+                    query: $query,
+                    sortKey: Binding(
+                        get: { sortKey },
+                        set: { sortKeyRaw = $0.rawValue }
+                    ),
+                    ascending: $ascending,
+                    addRoute: .noticeForm,
+                    addLabel: "新建提醒",
+                    searchPrompt: "搜索通知"
+                )
+            }
+        }
+        .sheet(item: $editing) { notice in
+            NavigationStack {
+                NoticeFormView(editing: notice)
             }
         }
     }
@@ -402,6 +573,12 @@ struct NoticeListView: View {
     private func markRead(_ notice: Notice) {
         withAnimation { notice.read = true }
         try? context.save()
+    }
+
+    private func toggleHome(_ notice: Notice) {
+        notice.showOnHome.toggle()
+        try? context.save()
+        toast.show(notice.showOnHome ? "已显示在主页" : "已从主页隐藏")
     }
 
     private func delete(_ notice: Notice) {
@@ -414,30 +591,42 @@ private struct NoticeListRow: View {
     let notice: Notice
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(notice.title)
-                    .font(.body.weight(notice.read ? .regular : .semibold))
-                    .foregroundStyle(Color.lumenInk)
-                UrgencyPill(level: notice.urgencyLevel)
-                Spacer(minLength: 0)
-                if !notice.read {
-                    Circle().fill(Color.lumenAccent).frame(width: 7, height: 7)
+        HStack(alignment: .top, spacing: LumenSpacing.md) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(notice.title)
+                        .font(.body.weight(notice.read ? .regular : .semibold))
+                        .foregroundStyle(Color.lumenInk)
+                    UrgencyPill(level: notice.urgencyLevel)
+                    if !notice.showOnHome {
+                        Image(systemName: "eye.slash")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    Spacer(minLength: 0)
+                    if !notice.read {
+                        Circle().fill(Color.lumenAccent).frame(width: 7, height: 7)
+                    }
+                }
+                if !notice.summary.isEmpty {
+                    Text(notice.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .lineLimit(2)
+                }
+                HStack(spacing: LumenSpacing.md) {
+                    if let deadline = notice.deadlineDateTime {
+                        MetaLabel(systemImage: "hourglass", text: "截止 \(LumenText.shortDate(deadline)) \(timeLabel(deadline))")
+                    }
+                    Text(LumenText.relativeTime(since: notice.createdAt))
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkTertiary)
                 }
             }
-            if !notice.summary.isEmpty {
-                Text(notice.summary)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.lumenInkSecondary)
-                    .lineLimit(2)
-            }
-            HStack(spacing: LumenSpacing.md) {
-                if let deadline = notice.deadlineDateTime {
-                    MetaLabel(systemImage: "hourglass", text: "截止 \(LumenText.shortDate(deadline)) \(timeLabel(deadline))")
-                }
-                Text(LumenText.relativeTime(since: notice.createdAt))
-                    .font(.caption2)
-                    .foregroundStyle(Color.lumenInkTertiary)
+
+            if let deadline = notice.deadlineDateTime, !notice.read {
+                RelativeDeadlineText(target: deadline)
+                    .multilineTextAlignment(.trailing)
             }
         }
         .padding(.vertical, 2)

@@ -13,9 +13,11 @@ enum LumenFiles {
 
     static var resources: URL { root.appendingPathComponent("Resources", isDirectory: true) }
     static var mistakes: URL { root.appendingPathComponent("Mistakes", isDirectory: true) }
+    static var attachments: URL { root.appendingPathComponent("Attachments", isDirectory: true) }
+    static var backgrounds: URL { root.appendingPathComponent("Backgrounds", isDirectory: true) }
 
     static func ensureDirectories() {
-        for directory in [root, resources, mistakes] {
+        for directory in [root, resources, mistakes, attachments, backgrounds] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -74,6 +76,45 @@ enum LumenFiles {
 
     static func deleteMistakeImage(named fileName: String) {
         try? FileManager.default.removeItem(at: mistakeImageURL(fileName))
+    }
+
+    static func attachmentImageURL(_ fileName: String) -> URL {
+        attachments.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveAttachmentImage(_ image: UIImage, name: String? = nil) -> String? {
+        ensureDirectories()
+        let fileName = name ?? "attachment-\(UUID().uuidString).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.84) else { return nil }
+        do {
+            try data.write(to: attachmentImageURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func backgroundURL(_ fileName: String) -> URL {
+        backgrounds.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveBackgroundImage(_ image: UIImage) -> String? {
+        ensureDirectories()
+        let fileName = "timeline-background-\(UUID().uuidString.prefix(8)).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.9) else { return nil }
+        do {
+            try data.write(to: backgroundURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteBackgroundImage(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: backgroundURL(fileName))
     }
 
     static func text(for fileName: String) -> String? {

@@ -245,6 +245,68 @@ def main() -> int:
         assets_build.append(bid)
         resource_children.append((path, fid))
 
+    # Localizations: one variant group keeps en/fr/zh-Hant inside their .lproj
+    # folders instead of flattening them into the bundle root.
+    localization_children = []
+    lproj_root = os.path.join(ROOT, SOURCE_DIR, "Resources")
+    lproj_files = []
+    if os.path.isdir(lproj_root):
+        for name in sorted(os.listdir(lproj_root)):
+            if name.endswith(".lproj"):
+                strings_path = os.path.join(lproj_root, name, "Localizable.strings")
+                if os.path.exists(strings_path):
+                    language = name[: -len(".lproj")]
+                    lproj_files.append(
+                        (language, f"{SOURCE_DIR}/Resources/{name}/Localizable.strings")
+                    )
+
+    if lproj_files:
+        variant_id = oid("variant:Localizable.strings")
+        for language, path in lproj_files:
+            fid = oid("file:" + path)
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{fid} /* {language} */ = {{",
+                        "\t\t\tisa = PBXFileReference;",
+                        "\t\t\tlastKnownFileType = text.plist.strings;",
+                        f"\t\t\tname = {language};",
+                        f'\t\t\tpath = "{language}.lproj/Localizable.strings";',
+                        '\t\t\tsourceTree = "<group>";',
+                        "\t\t};",
+                    ]
+                )
+            )
+            localization_children.append(fid)
+
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{variant_id} /* Localizable.strings */ = {{",
+                    "\t\t\tisa = PBXVariantGroup;",
+                    "\t\t\tchildren = (",
+                    *[f"\t\t\t\t{child}," for child in localization_children],
+                    "\t\t\t);",
+                    "\t\t\tname = Localizable.strings;",
+                    '\t\t\tsourceTree = "<group>";',
+                    "\t\t};",
+                ]
+            )
+        )
+        localization_build = oid("build:Localizable.strings")
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{localization_build} /* Localizable.strings in Resources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {variant_id} /* Localizable.strings */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        assets_build.append(localization_build)
+        resource_children.append((f"{SOURCE_DIR}/Resources/Localizable.strings", variant_id))
+
     # Groups: one group per directory, nested.
     group_ids: dict[str, str] = {}
 
@@ -1105,6 +1167,10 @@ def main() -> int:
         "/* Begin PBXSourcesBuildPhase section */",
         *[o for o in objects if "isa = PBXSourcesBuildPhase;" in o],
         "/* End PBXSourcesBuildPhase section */",
+        "",
+        "/* Begin PBXVariantGroup section */",
+        *[o for o in objects if "isa = PBXVariantGroup;" in o],
+        "/* End PBXVariantGroup section */",
         "",
         "/* Begin PBXTargetDependency section */",
         *[o for o in objects if "isa = PBXTargetDependency;" in o],

@@ -19,13 +19,37 @@ struct LumenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootGate()
-                .environment(toast)
-                .environment(navigation)
-                .environment(auth)
-                .modelContainer(container)
-                .tint(.lumenAccent)
+            LocalizedRoot {
+                RootGate()
+            }
+            .environment(toast)
+            .environment(navigation)
+            .environment(auth)
+            .modelContainer(container)
+            .tint(.lumenAccent)
         }
+    }
+}
+
+/// Applies the in-app language selection to every `LocalizedStringKey` (all
+/// `Text`, `Button`, `Label`, `Section` literals) without a restart.
+struct LocalizedRoot<Content: View>: View {
+    @Query private var preferences: [AppPreferences]
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content.environment(\.locale, locale)
+    }
+
+    private var locale: Locale {
+        guard let code = preferences.first?.languageCode, code != "system" else {
+            return .autoupdatingCurrent
+        }
+        return Locale(identifier: code)
     }
 }
 
