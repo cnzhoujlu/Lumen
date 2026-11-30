@@ -24,7 +24,8 @@ struct QuickAddSheet: View {
             Option(key: "assignment", title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal", accent: "blue", route: .assignmentForm),
             Option(key: "exam", title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
             Option(key: "schedule", title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
-            Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm)
+            Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm),
+            Option(key: "ocr", title: "识图导入", subtitle: "从截图识别作业、考试与通知", symbol: "text.viewfinder", accent: "coral", route: .ocrImport)
         ]
     }
 
@@ -78,7 +79,7 @@ struct QuickAddSheet: View {
         }
         .padding(.horizontal, LumenSpacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents([.height(420), .large])
+        .presentationDetents([.height(500), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(.thinMaterial)
     }

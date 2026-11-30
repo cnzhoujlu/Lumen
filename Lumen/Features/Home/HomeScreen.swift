@@ -101,6 +101,46 @@ struct HomeScreen: View {
         }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
             now = value
+            updateWidgetSnapshot()
+        }
+        .onAppear {
+            updateWidgetSnapshot()
+        }
+    }
+
+    /// Keeps the widget / Live Activity data in sync with the most imminent
+    /// deadline. Cheap: one JSON encode into the shared defaults.
+    private func updateWidgetSnapshot() {
+        if let assignment = pendingAssignments.first {
+            WidgetSnapshotStore.write(
+                CountdownSnapshot(
+                    title: assignment.title,
+                    subtitle: "作业 · \(assignment.effectiveCourseName)",
+                    target: assignment.dueDateTime,
+                    accent: "blue"
+                )
+            )
+        } else if let exam = pendingExams.first {
+            WidgetSnapshotStore.write(
+                CountdownSnapshot(
+                    title: exam.title,
+                    subtitle: "考试 · \(exam.effectiveCourseName)",
+                    target: exam.startDateTime,
+                    accent: "violet"
+                )
+            )
+        } else if let notice = ScheduleEngine.upcomingNotices(snapshot, now: now).first,
+                  let deadline = notice.deadlineDateTime {
+            WidgetSnapshotStore.write(
+                CountdownSnapshot(
+                    title: notice.title,
+                    subtitle: "通知 · \(notice.urgencyLabel)",
+                    target: deadline,
+                    accent: "amber"
+                )
+            )
+        } else {
+            WidgetSnapshotStore.write(nil)
         }
     }
 

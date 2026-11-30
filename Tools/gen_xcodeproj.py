@@ -26,6 +26,11 @@ SOURCE_DIR = "Lumen"
 TEST_DIR = "LumenUITests"
 TEST_TARGET_NAME = "LumenAppUITests"
 TEST_BUNDLE_ID = BUNDLE_ID + ".uitests"
+WIDGET_DIR = "LumenWidgets"
+WIDGET_TARGET_NAME = "LumenWidgetsExtension"
+WIDGET_BUNDLE_ID = BUNDLE_ID + ".widget"
+# Compiled into both the app and the widget extension.
+SHARED_FILES = ["Lumen/Shared/CountdownActivity.swift"]
 
 # Stable 24-hex identifiers derived from a seed string (Xcode only needs them
 # to be unique and uppercase; stability keeps diffs small).
@@ -88,6 +93,8 @@ def build_group(name: str, path: str, children: list[str], objects: list[str], d
 def main() -> int:
     sources = swift_files(SOURCE_DIR)
     test_sources = swift_files(TEST_DIR)
+    widget_only = swift_files(WIDGET_DIR)
+    widget_sources = sorted(widget_only + [p for p in SHARED_FILES if os.path.exists(os.path.join(ROOT, p))])
     assets = asset_catalogs()
     if not sources:
         print("no Swift files found under", SOURCE_DIR)
@@ -160,6 +167,42 @@ def main() -> int:
         )
         test_children.append(fid)
         test_build_files.append(bid)
+
+    # Widget extension sources. Shared files reuse the app target's file
+    # reference but get their own build file for the extension target.
+    widget_children: list[str] = []
+    widget_build_files: list[str] = []
+    widget_only_set = set(widget_only)
+    for path in widget_sources:
+        name = os.path.basename(path)
+        fid = oid("file:" + path)
+        if path in widget_only_set:
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{fid} /* {name} */ = {{",
+                        "\t\t\tisa = PBXFileReference;",
+                        "\t\t\tlastKnownFileType = sourcecode.swift;",
+                        f'\t\t\tpath = "{name}";',
+                        '\t\t\tsourceTree = "<group>";',
+                        "\t\t};",
+                    ]
+                )
+            )
+            widget_children.append(fid)
+
+        bid = oid("widgetbuild:" + path)
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{bid} /* {name} in Sources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {fid} /* {name} */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        widget_build_files.append(bid)
 
     # Asset catalog references.
     resource_children = []
@@ -250,6 +293,10 @@ def main() -> int:
     if test_children:
         test_group_id = build_group("LumenUITests", TEST_DIR, test_children, objects, 0)
 
+    widget_group_id = None
+    if widget_children:
+        widget_group_id = build_group("LumenWidgets", WIDGET_DIR, widget_children, objects, 0)
+
     products_group_id = oid("group:Products")
     main_group_id = oid("group:main")
     product_ref = oid("product:app")
@@ -280,6 +327,13 @@ def main() -> int:
                     if test_children
                     else []
                 ),
+                *(
+                    [
+                        f"\t\t\t\t{oid('product:widget')} /* {WIDGET_TARGET_NAME}.appex */,"
+                    ]
+                    if widget_children
+                    else []
+                ),
                 "\t\t\t);",
                 "\t\t\tname = Products;",
                 '\t\t\tsourceTree = "<group>";',
@@ -301,9 +355,25 @@ def main() -> int:
                 ]
             )
         )
+    if widget_children:
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{oid('product:widget')} /* {WIDGET_TARGET_NAME}.appex */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\texplicitFileType = wrapper.app-extension;",
+                    "\t\t\tincludeInIndex = 0;",
+                    f"\t\t\tpath = {WIDGET_TARGET_NAME}.appex;",
+                    '\t\t\tsourceTree = BUILT_PRODUCTS_DIR;',
+                    "\t\t};",
+                ]
+            )
+        )
     main_children = [source_group]
     if test_group_id:
         main_children.append(test_group_id)
+    if widget_group_id:
+        main_children.append(widget_group_id)
     main_children.extend(asset_groups)
     main_children.append(products_group_id)
     objects.append(
@@ -369,6 +439,146 @@ def main() -> int:
     target_id = oid("target:app")
     project_id = oid("project:root")
 
+    widget_target_id = None
+    embed_phase_id = None
+    widget_dependency_id = None
+
+    if widget_children:
+        widget_target_id = oid("target:widget")
+        widget_sources_phase = oid("widgetphase:sources")
+        widget_frameworks_phase = oid("widgetphase:frameworks")
+        widget_resources_phase = oid("widgetphase:resources")
+        embed_phase_id = oid("phase:embed")
+        widget_proxy_id = oid("proxy:widget")
+        widget_dependency_id = oid("dependency:widget")
+        embed_build_file = oid("build:embedWidget")
+
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_sources_phase} /* Sources */ = {{",
+                    "\t\t\tisa = PBXSourcesBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    *[f"\t\t\t\t{b}," for b in widget_build_files],
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_frameworks_phase} /* Frameworks */ = {{",
+                    "\t\t\tisa = PBXFrameworksBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_resources_phase} /* Resources */ = {{",
+                    "\t\t\tisa = PBXResourcesBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tfiles = (",
+                    "\t\t\t);",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{embed_build_file} /* {WIDGET_TARGET_NAME}.appex in Embed Foundation Extensions */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {oid('product:widget')} /* {WIDGET_TARGET_NAME}.appex */;",
+                    "\t\t\tsettings = {",
+                    "\t\t\t\tATTRIBUTES = (",
+                    "\t\t\t\t\tCodeSignOnCopy,",
+                    "\t\t\t\t\tRemoveHeadersOnCopy,",
+                    "\t\t\t\t);",
+                    "\t\t\t};",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{embed_phase_id} /* Embed Foundation Extensions */ = {{",
+                    "\t\t\tisa = PBXCopyFilesBuildPhase;",
+                    "\t\t\tbuildActionMask = 2147483647;",
+                    "\t\t\tdstPath = \"\";",
+                    "\t\t\tdstSubfolderSpec = 13;",
+                    "\t\t\tfiles = (",
+                    f"\t\t\t\t{embed_build_file} /* {WIDGET_TARGET_NAME}.appex in Embed Foundation Extensions */,",
+                    "\t\t\t);",
+                    "\t\t\tname = \"Embed Foundation Extensions\";",
+                    "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
+                    "\t\t};",
+                ]
+            )
+        )
+
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_proxy_id} /* PBXContainerItemProxy */ = {{",
+                    "\t\t\tisa = PBXContainerItemProxy;",
+                    f"\t\t\tcontainerPortal = {project_id} /* Project object */;",
+                    "\t\t\tproxyType = 1;",
+                    f"\t\t\tremoteGlobalIDString = {widget_target_id};",
+                    f"\t\t\tremoteInfo = {WIDGET_TARGET_NAME};",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_dependency_id} /* PBXTargetDependency */ = {{",
+                    "\t\t\tisa = PBXTargetDependency;",
+                    f"\t\t\ttarget = {widget_target_id} /* {WIDGET_TARGET_NAME} */;",
+                    f"\t\t\ttargetProxy = {widget_proxy_id} /* PBXContainerItemProxy */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{widget_target_id} /* {WIDGET_TARGET_NAME} */ = {{",
+                    "\t\t\tisa = PBXNativeTarget;",
+                    f"\t\t\tbuildConfigurationList = {oid('cfglist:widget')} /* Build configuration list for PBXNativeTarget \"{WIDGET_TARGET_NAME}\" */;",
+                    "\t\t\tbuildPhases = (",
+                    f"\t\t\t\t{widget_sources_phase} /* Sources */,",
+                    f"\t\t\t\t{widget_frameworks_phase} /* Frameworks */,",
+                    f"\t\t\t\t{widget_resources_phase} /* Resources */,",
+                    "\t\t\t);",
+                    "\t\t\tbuildRules = (",
+                    "\t\t\t);",
+                    "\t\t\tdependencies = (",
+                    "\t\t\t);",
+                    f"\t\t\tname = {WIDGET_TARGET_NAME};",
+                    f"\t\t\tproductName = {WIDGET_TARGET_NAME};",
+                    f"\t\t\tproductReference = {oid('product:widget')} /* {WIDGET_TARGET_NAME}.appex */;",
+                    "\t\t\tproductType = \"com.apple.product-type.app-extension\";",
+                    "\t\t};",
+                ]
+            )
+        )
+
+    app_build_phases = [sources_phase, frameworks_phase, resources_phase]
+    if embed_phase_id:
+        app_build_phases.append(embed_phase_id)
+
     objects.append(
         "\n".join(
             [
@@ -376,18 +586,21 @@ def main() -> int:
                 "\t\t\tisa = PBXNativeTarget;",
                 f"\t\t\tbuildConfigurationList = {oid('cfglist:target')} /* Build configuration list for PBXNativeTarget \"{TARGET_NAME}\" */;",
                 "\t\t\tbuildPhases = (",
-                f"\t\t\t\t{sources_phase} /* Sources */,",
-                f"\t\t\t\t{frameworks_phase} /* Frameworks */,",
-                f"\t\t\t\t{resources_phase} /* Resources */,",
+                *[f"\t\t\t\t{phase}," for phase in app_build_phases],
                 "\t\t\t);",
                 "\t\t\tbuildRules = (",
                 "\t\t\t);",
                 "\t\t\tdependencies = (",
+                *(
+                    [f"\t\t\t\t{widget_dependency_id} /* PBXTargetDependency */,"]
+                    if widget_dependency_id
+                    else []
+                ),
                 "\t\t\t);",
                 f"\t\t\tname = {TARGET_NAME};",
                 f"\t\t\tproductName = {TARGET_NAME};",
                 f"\t\t\tproductReference = {product_ref} /* {TARGET_NAME}.app */;",
-                f"\t\t\tproductType = \"com.apple.product-type.application\";",
+                "\t\t\tproductType = \"com.apple.product-type.application\";",
                 "\t\t};",
             ]
         )
@@ -568,6 +781,7 @@ def main() -> int:
     target_settings = [
         "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;",
+        "CODE_SIGN_ENTITLEMENTS = Lumen/Lumen.entitlements;",
         "CODE_SIGN_STYLE = Automatic;",
         # Resolved from the APPLE_TEAM_ID environment variable at build time so
         # the team id never has to be committed. CI passes it explicitly too.
@@ -575,6 +789,7 @@ def main() -> int:
         "CURRENT_PROJECT_VERSION = 1;",
         "ENABLE_PREVIEWS = YES;",
         "GENERATE_INFOPLIST_FILE = YES;",
+        "INFOPLIST_KEY_NSSupportsLiveActivities = YES;",
         'INFOPLIST_KEY_CFBundleDisplayName = "Lumen";',
         'INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";',
         'INFOPLIST_KEY_NSCameraUsageDescription = "拍摄或扫描错题、作业截图，用于本地文字识别。";',
@@ -682,6 +897,61 @@ def main() -> int:
             )
         )
 
+    if widget_target_id:
+        widget_debug_id = oid("config:widget:debug")
+        widget_release_id = oid("config:widget:release")
+        widget_settings = [
+            "APPLICATION_EXTENSION_API_ONLY = YES;",
+            "CODE_SIGN_ENTITLEMENTS = LumenWidgets/LumenWidgets.entitlements;",
+            "CODE_SIGN_STYLE = Automatic;",
+            "CURRENT_PROJECT_VERSION = 1;",
+            'DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";',
+            "GENERATE_INFOPLIST_FILE = NO;",
+            "INFOPLIST_FILE = LumenWidgets/Info.plist;",
+            "IPHONEOS_DEPLOYMENT_TARGET = %s;" % DEPLOYMENT_TARGET,
+            "LD_RUNPATH_SEARCH_PATHS = (",
+            '\t\t\t\t\t"$(inherited)",',
+            '\t\t\t\t\t"@executable_path/Frameworks",',
+            '\t\t\t\t\t"@loader_path/Frameworks",',
+            "\t\t\t\t);",
+            "MARKETING_VERSION = 1.0;",
+            "PRODUCT_BUNDLE_IDENTIFIER = %s;" % WIDGET_BUNDLE_ID,
+            "PRODUCT_NAME = \"$(TARGET_NAME)\";",
+            "SKIP_INSTALL = YES;",
+            "SWIFT_EMIT_LOC_STRINGS = NO;",
+            "SWIFT_VERSION = 5.0;",
+            "TARGETED_DEVICE_FAMILY = \"1,2\";",
+        ]
+        for config_id, config_name in ((widget_debug_id, "Debug"), (widget_release_id, "Release")):
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{config_id} /* {config_name} */ = {{",
+                        "\t\t\tisa = XCBuildConfiguration;",
+                        "\t\t\tbuildSettings = {",
+                        *["\t\t\t\t" + line for line in widget_settings],
+                        "\t\t\t};",
+                        f"\t\t\tname = {config_name};",
+                        "\t\t};",
+                    ]
+                )
+            )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{oid('cfglist:widget')} /* Build configuration list for PBXNativeTarget \"{WIDGET_TARGET_NAME}\" */ = {{",
+                    "\t\t\tisa = XCConfigurationList;",
+                    "\t\t\tbuildConfigurations = (",
+                    f"\t\t\t\t{widget_debug_id} /* Debug */,",
+                    f"\t\t\t\t{widget_release_id} /* Release */,",
+                    "\t\t\t);",
+                    "\t\t\tdefaultConfigurationIsVisible = 0;",
+                    "\t\t\tdefaultConfigurationName = Release;",
+                    "\t\t};",
+                ]
+            )
+        )
+
     objects.append(
         "\n".join(
             [
@@ -736,6 +1006,15 @@ def main() -> int:
                     if test_target_id
                     else []
                 ),
+                *(
+                    [
+                        f"\t\t\t\t\t{widget_target_id} = {{",
+                        "\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;",
+                        "\t\t\t\t\t};",
+                    ]
+                    if widget_target_id
+                    else []
+                ),
                 "\t\t\t\t};",
                 "\t\t\t};",
                 f"\t\t\tbuildConfigurationList = {oid('cfglist:project')} /* Build configuration list for PBXProject \"{PROJECT_NAME}\" */;",
@@ -756,6 +1035,11 @@ def main() -> int:
                 *(
                     [f"\t\t\t\t{test_target_id} /* {TEST_TARGET_NAME} */,"]
                     if test_target_id
+                    else []
+                ),
+                *(
+                    [f"\t\t\t\t{widget_target_id} /* {WIDGET_TARGET_NAME} */,"]
+                    if widget_target_id
                     else []
                 ),
                 "\t\t\t);",
@@ -780,6 +1064,10 @@ def main() -> int:
         "/* Begin PBXContainerItemProxy section */",
         *[o for o in objects if "isa = PBXContainerItemProxy;" in o],
         "/* End PBXContainerItemProxy section */",
+        "",
+        "/* Begin PBXCopyFilesBuildPhase section */",
+        *[o for o in objects if "isa = PBXCopyFilesBuildPhase;" in o],
+        "/* End PBXCopyFilesBuildPhase section */",
         "",
         "/* Begin PBXFileReference section */",
         *[o for o in objects if "isa = PBXFileReference;" in o],
@@ -847,6 +1135,7 @@ def main() -> int:
 
     extra_build_entry = ""
     extra_testables = ""
+    widget_build_entry = ""
     if test_target_id:
         extra_build_entry = f"""         <BuildActionEntry buildForTesting = "YES" buildForRunning = "NO" buildForProfiling = "NO" buildForArchiving = "NO" buildForAnalyzing = "NO">
             <BuildableReference
@@ -869,6 +1158,18 @@ def main() -> int:
          </TestableReference>
 """
 
+    if widget_target_id:
+        widget_build_entry = f"""         <BuildActionEntry buildForTesting = "YES" buildForRunning = "YES" buildForProfiling = "YES" buildForArchiving = "YES" buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{widget_target_id}"
+               BuildableName = "{WIDGET_TARGET_NAME}.appex"
+               BlueprintName = "{WIDGET_TARGET_NAME}"
+               ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+"""
+
     scheme = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion = "1600" version = "1.7">
    <BuildAction parallelizeBuildables = "YES" buildImplicitDependencies = "YES">
@@ -882,7 +1183,7 @@ def main() -> int:
                ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-{extra_build_entry}      </BuildActionEntries>
+{extra_build_entry}{widget_build_entry}      </BuildActionEntries>
    </BuildAction>
    <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>

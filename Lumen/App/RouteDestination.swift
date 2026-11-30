@@ -39,8 +39,8 @@ struct RouteDestination: View {
             ResourceLibraryView()
         case .resourceDetail(let id):
             ResourceDetailView(resourceID: id)
-        case .xuexitong:
-            XuexitongView()
+        case .ocrImport:
+            ScreenshotImportView()
         case .notificationSettings:
             NotificationSettingsView()
         case .developerPreview:

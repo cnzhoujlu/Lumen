@@ -104,10 +104,6 @@ enum MockDataManager {
         if ((try? context.fetchCount(FetchDescriptor<AppPreferences>())) ?? 0) == 0 {
             context.insert(AppPreferences())
         }
-
-        if ((try? context.fetchCount(FetchDescriptor<XuexitongAccount>())) ?? 0) == 0 {
-            context.insert(XuexitongAccount())
-        }
     }
 
     // MARK: Courses
@@ -448,12 +444,46 @@ enum MockDataManager {
             ResourceSeed(title: "四级听力真题 2024", course: "大学英语", type: "audio/mpeg", size: 18_300_000, progress: 60, position: "12:40")
         ]
 
-        for seed in seeds {
+        for (index, seed) in seeds.enumerated() {
+            var fileName = ""
+            var mime = seed.type
+            var size = seed.size
+            var tags: [String] = []
+
+            if index == 0 {
+                LumenFiles.ensureDirectories()
+                let markdown = """
+                # 高等数学 第八章
+
+                ## 8.3 偏导数
+
+                设 z = f(x, y)，对 x 求偏导时把 y 视为常数。
+
+                ## 8.4 全微分
+
+                dz = ∂z/∂x · dx + ∂z/∂y · dy
+
+                ## 复习要点
+
+                - 混合偏导连续时与求导次序无关
+                - 全微分存在 ⇔ 可微
+                """
+                fileName = "高等数学-第八章.md"
+                try? LumenFiles.writeText(markdown, to: fileName)
+                mime = "text/markdown"
+                size = Int64(markdown.utf8.count)
+                tags = ["重点", "期末"]
+            } else if index == 3 {
+                tags = ["听力"]
+            }
+
             let resource = StudyResource(
                 title: seed.title,
+                fileName: fileName,
+                tags: tags,
                 displayName: seed.title,
-                mimeType: seed.type,
-                sizeBytes: seed.size,
+                mimeType: mime,
+                sizeBytes: size,
                 courseName: seed.course,
                 progressPercent: seed.progress,
                 lastPosition: seed.position,

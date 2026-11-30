@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Foundation
+import UIKit
 
 // MARK: - Mistake book
 //
@@ -356,27 +357,31 @@ struct MistakeDetailView: View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
             HStack(spacing: LumenSpacing.md) {
                 ForEach(mistake.imageFileNames.prefix(3), id: \.self) { name in
-                    VStack(spacing: 6) {
-                        Image(systemName: "photo")
-                            .font(.system(size: 20, weight: .regular))
-                            .foregroundStyle(Color.lumenInkTertiary)
-                        Text("题图占位")
-                            .font(.caption2)
-                            .foregroundStyle(Color.lumenInkTertiary)
+                    Group {
+                        if let image = UIImage(contentsOfFile: LumenFiles.mistakeImageURL(name).path) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            VStack(spacing: 6) {
+                                Image(systemName: "photo")
+                                    .font(.system(size: 20, weight: .regular))
+                                    .foregroundStyle(Color.lumenInkTertiary)
+                                Text("题图占位")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.lumenInkTertiary)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.lumenSurfaceAlt)
+                        }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 96)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.lumenSurfaceAlt)
-                    )
+                    .frame(maxWidth: .infinity, minHeight: 110, maxHeight: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(
-                                Color.lumenHairline,
-                                style: StrokeStyle(lineWidth: 1, dash: [4, 4])
-                            )
+                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
                     )
-                    .accessibilityLabel("题图占位：\(name)")
+                    .accessibilityLabel("题图：\(name)")
                 }
             }
         }

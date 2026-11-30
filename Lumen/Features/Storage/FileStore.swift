@@ -1,0 +1,163 @@
+import Foundation
+import UIKit
+import UniformTypeIdentifiers
+
+/// All imported files are copied into the app container. Nothing points back to
+/// the user's original location, so a picker revocation cannot break the library.
+enum LumenFiles {
+    static var root: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("Lumen", isDirectory: true)
+    }
+
+    static var resources: URL { root.appendingPathComponent("Resources", isDirectory: true) }
+    static var mistakes: URL { root.appendingPathComponent("Mistakes", isDirectory: true) }
+
+    static func ensureDirectories() {
+        for directory in [root, resources, mistakes] {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+    }
+
+    static func resourceURL(_ fileName: String) -> URL {
+        resources.appendingPathComponent(fileName)
+    }
+
+    static func mistakeImageURL(_ fileName: String) -> URL {
+        mistakes.appendingPathComponent(fileName)
+    }
+
+    /// Copies a security-scoped file into the library and returns its stored name
+    /// and size. The caller owns the returned name.
+    @discardableResult
+    static func importFile(from url: URL, preferredName: String? = nil) throws -> (fileName: String, size: Int64) {
+        ensureDirectories()
+
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        var name = preferredName ?? url.lastPathComponent
+        if name.isEmpty { name = "未命名文件" }
+
+        var destination = resources.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            let base = (name as NSString).deletingPathExtension
+            let ext = (name as NSString).pathExtension
+            name = "\(base)-\(UUID().uuidString.prefix(6))" + (ext.isEmpty ? "" : ".\(ext)")
+            destination = resources.appendingPathComponent(name)
+        }
+
+        try FileManager.default.copyItem(at: url, to: destination)
+        let attributes = try? FileManager.default.attributesOfItem(atPath: destination.path)
+        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        return (name, size)
+    }
+
+    static func deleteResource(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: resourceURL(fileName))
+    }
+
+    @discardableResult
+    static func saveImage(_ image: UIImage, name: String? = nil) -> String? {
+        ensureDirectories()
+        let fileName = name ?? "mistake-\(UUID().uuidString).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.86) else { return nil }
+        do {
+            try data.write(to: mistakeImageURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteMistakeImage(named fileName: String) {
+        try? FileManager.default.removeItem(at: mistakeImageURL(fileName))
+    }
+
+    static func text(for fileName: String) -> String? {
+        guard !fileName.isEmpty else { return nil }
+        return try? String(contentsOf: resourceURL(fileName), encoding: .utf8)
+    }
+
+    static func writeText(_ text: String, to fileName: String) throws {
+        try text.write(to: resourceURL(fileName), atomically: true, encoding: .utf8)
+    }
+}
+
+// MARK: - File kinds
+
+enum ResourceKind: String, CaseIterable {
+    case pdf, office, image, audio, video, markdown, code, text, archive, other
+
+    var label: String {
+        switch self {
+        case .pdf: return "PDF"
+        case .office: return "Office"
+        case .image: return "图片"
+        case .audio: return "音频"
+        case .video: return "视频"
+        case .markdown: return "Markdown"
+        case .code: return "代码"
+        case .text: return "文本"
+        case .archive: return "压缩包"
+        case .other: return "文件"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .pdf: return "doc.richtext"
+        case .office: return "doc.text"
+        case .image: return "photo"
+        case .audio: return "waveform"
+        case .video: return "play.rectangle"
+        case .markdown: return "text.badge.checkmark"
+        case .code: return "chevron.left.forwardslash.chevron.right"
+        case .text: return "text.alignleft"
+        case .archive: return "archivebox"
+        case .other: return "doc"
+        }
+    }
+
+    var isTextEditable: Bool {
+        switch self {
+        case .markdown, .code, .text: return true
+        default: return false
+        }
+    }
+
+    static func kind(forMime mime: String, fileName: String) -> ResourceKind {
+        let ext = (fileName as NSString).pathExtension.lowercased()
+        let m = mime.lowercased()
+
+        if m.contains("pdf") || ext == "pdf" { return .pdf }
+        if m.contains("word") || m.contains("excel") || m.contains("powerpoint")
+            || m.contains("officedocument") || ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key"].contains(ext) {
+            return .office
+        }
+        if m.hasPrefix("image/") || ["png", "jpg", "jpeg", "heic", "gif", "webp", "tiff"].contains(ext) { return .image }
+        if m.hasPrefix("audio/") || ["mp3", "wav", "m4a", "aac", "flac", "ogg"].contains(ext) { return .audio }
+        if m.hasPrefix("video/") || ["mp4", "mov", "m4v", "avi", "mkv"].contains(ext) { return .video }
+        if ["md", "markdown", "mdown"].contains(ext) { return .markdown }
+        if ["swift", "kt", "java", "py", "js", "ts", "c", "cpp", "h", "hpp", "go", "rs", "rb", "php", "sh", "sql", "json", "yml", "yaml", "html", "css"].contains(ext) {
+            return .code
+        }
+        if ["txt", "log", "csv", "rtf"].contains(ext) || m.hasPrefix("text/") { return .text }
+        if ["zip", "rar", "7z", "tar", "gz"].contains(ext) { return .archive }
+        return .other
+    }
+}
+
+extension StudyResource {
+    var kind: ResourceKind {
+        ResourceKind.kind(forMime: mimeType, fileName: fileName.isEmpty ? displayName : fileName)
+    }
+
+    var fileURL: URL? {
+        guard !fileName.isEmpty else { return nil }
+        let url = LumenFiles.resourceURL(fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+}

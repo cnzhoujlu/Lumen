@@ -78,12 +78,11 @@ private struct SettingsForm: View {
                 NavigationLink(value: Route.notificationSettings) {
                     LabeledContent("提醒设置", value: prefs.notificationsEnabled ? "已开启" : "已关闭")
                 }
-                NavigationLink(value: Route.xuexitong) {
-                    Text("学习通同步")
-                }
             } header: {
                 Text("学习")
             }
+
+            LiveActivitySettingsSection()
 
             Section {
                 Toggle("24 小时制", isOn: $prefs.clock24h)

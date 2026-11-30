@@ -91,13 +91,45 @@
 			isa = PBXBuildFile;
 			fileRef = D9DF435741E561D71741F87F /* EntryLists.swift */;
 		};
+		A4050A64F28B42EA973512FD /* LiveActivityManager.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C16BD16126A8016026A8C49A /* LiveActivityManager.swift */;
+		};
 		90FEDEE06F902A65F8AF744C /* MistakeBookView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5F10065B6CAE06E3C782E1EC /* MistakeBookView.swift */;
 		};
+		2ED50D4BBE7AB99A80EB09A9 /* MistakeEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A02DD70885B5485FA2BAB964 /* MistakeEditorView.swift */;
+		};
+		251C575B53DF256854683F60 /* MistakePaperView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B52DBDD6C961A0D5950C68C4 /* MistakePaperView.swift */;
+		};
+		B4EE49608B64EC89EF59A294 /* OCRService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 60147A0D70D71ED0E7D27094 /* OCRService.swift */;
+		};
+		75D6857256195CF347F5D0FB /* ScreenshotImportView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DA0F321C6D9A40235AA8E951 /* ScreenshotImportView.swift */;
+		};
 		E6A61EFC895D2991B0B2F2D5 /* Placeholders.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C2FF6149F3CCD9457D7222EA /* Placeholders.swift */;
+		};
+		B5536690F0E281189F1B36A8 /* MarkdownEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 00664CEB1D51B3E4097D6A08 /* MarkdownEditorView.swift */;
+		};
+		206160B201FDAB84FC4A4781 /* ResourceDetailView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F1F661319B880D2F0061294C /* ResourceDetailView.swift */;
+		};
+		C3D6633960A957DB57A248B9 /* ResourceLibraryView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F4772E46FDA62A2E7DFAF246 /* ResourceLibraryView.swift */;
 		};
 		EE00D9F03DE5C03E37B24643 /* SettingsScreen.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -106,6 +138,10 @@
 		5AA6F2DB0BBB91F7C08342A4 /* FormComponents.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 1CCDA5B6F1F56AF1B1907B1C /* FormComponents.swift */;
+		};
+		0BADCDF00020EB6E9337BA15 /* FileStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7C2B555672C6E64C12C2B231 /* FileStore.swift */;
 		};
 		0094B21A6DC981A4A4C1FB69 /* TimelineScreen.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -123,17 +159,54 @@
 			isa = PBXBuildFile;
 			fileRef = ABDC7609BDC912DEC42E14E3 /* Models.swift */;
 		};
+		872EFE954DBAF71DD27AF8A4 /* CountdownActivity.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = FE70567A17AAC54BE59F4965 /* CountdownActivity.swift */;
+		};
 		EC8FB8E330B8669C8EB17AAE /* LumenAppUITests.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 1FBAD1B6C5605C91C9E2F251 /* LumenAppUITests.swift */;
+		};
+		74550A3FCCD332646AF465CC /* CountdownActivity.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = FE70567A17AAC54BE59F4965 /* CountdownActivity.swift */;
+		};
+		5E39A5FF987D99943B4D1173 /* CountdownLiveActivity.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5DDB5532D1FD08EF2DDE8D0F /* CountdownLiveActivity.swift */;
+		};
+		87411DC47EC85EC12D92601E /* CountdownWidget.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 724654BFA81DE4E03D8D3C93 /* CountdownWidget.swift */;
+		};
+		6821E5A846F6ABAC38EA3698 /* LumenWidgetsBundle.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BD86A76B802ACDE911B4FCDF /* LumenWidgetsBundle.swift */;
 		};
 		483F585DD13B652F6946530B /* Assets.xcassets in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = E58015A910AD839638CFF5D4 /* Assets.xcassets */;
 		};
+		5E225FE2129530F4A85CFD3E /* LumenWidgetsExtension.appex in Embed Foundation Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = 1B442E42980596EBCD246D51 /* LumenWidgetsExtension.appex */;
+			settings = {
+				ATTRIBUTES = (
+					CodeSignOnCopy,
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		99E6A51DA0B86FE48AEB34ED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AFC74C69B8FAF538E614821C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0661F517A86C8F5C87C0EDBA;
+			remoteInfo = LumenWidgetsExtension;
+		};
 		323C3B257A357C9ED069C500 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AFC74C69B8FAF538E614821C /* Project object */;
@@ -142,6 +215,20 @@
 			remoteInfo = LumenApp;
 		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BAE1492BDE49D13FF7E211EB /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E225FE2129530F4A85CFD3E /* LumenWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		192C2DAF9994164EC7D42862 /* LumenApp.swift */ = {
@@ -270,16 +357,64 @@
 			path = "EntryLists.swift";
 			sourceTree = "<group>";
 		};
+		C16BD16126A8016026A8C49A /* LiveActivityManager.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LiveActivityManager.swift";
+			sourceTree = "<group>";
+		};
 		5F10065B6CAE06E3C782E1EC /* MistakeBookView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "MistakeBookView.swift";
 			sourceTree = "<group>";
 		};
+		A02DD70885B5485FA2BAB964 /* MistakeEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MistakeEditorView.swift";
+			sourceTree = "<group>";
+		};
+		B52DBDD6C961A0D5950C68C4 /* MistakePaperView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MistakePaperView.swift";
+			sourceTree = "<group>";
+		};
+		60147A0D70D71ED0E7D27094 /* OCRService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "OCRService.swift";
+			sourceTree = "<group>";
+		};
+		DA0F321C6D9A40235AA8E951 /* ScreenshotImportView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ScreenshotImportView.swift";
+			sourceTree = "<group>";
+		};
 		C2FF6149F3CCD9457D7222EA /* Placeholders.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "Placeholders.swift";
+			sourceTree = "<group>";
+		};
+		00664CEB1D51B3E4097D6A08 /* MarkdownEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MarkdownEditorView.swift";
+			sourceTree = "<group>";
+		};
+		F1F661319B880D2F0061294C /* ResourceDetailView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ResourceDetailView.swift";
+			sourceTree = "<group>";
+		};
+		F4772E46FDA62A2E7DFAF246 /* ResourceLibraryView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ResourceLibraryView.swift";
 			sourceTree = "<group>";
 		};
 		7D5B859E4A740617F4D2AFD6 /* SettingsScreen.swift */ = {
@@ -292,6 +427,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "FormComponents.swift";
+			sourceTree = "<group>";
+		};
+		7C2B555672C6E64C12C2B231 /* FileStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "FileStore.swift";
 			sourceTree = "<group>";
 		};
 		9E5DD56B02C258B40E1D1068 /* TimelineScreen.swift */ = {
@@ -318,10 +459,34 @@
 			path = "Models.swift";
 			sourceTree = "<group>";
 		};
+		FE70567A17AAC54BE59F4965 /* CountdownActivity.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CountdownActivity.swift";
+			sourceTree = "<group>";
+		};
 		1FBAD1B6C5605C91C9E2F251 /* LumenAppUITests.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "LumenAppUITests.swift";
+			sourceTree = "<group>";
+		};
+		5DDB5532D1FD08EF2DDE8D0F /* CountdownLiveActivity.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CountdownLiveActivity.swift";
+			sourceTree = "<group>";
+		};
+		724654BFA81DE4E03D8D3C93 /* CountdownWidget.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CountdownWidget.swift";
+			sourceTree = "<group>";
+		};
+		BD86A76B802ACDE911B4FCDF /* LumenWidgetsBundle.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LumenWidgetsBundle.swift";
 			sourceTree = "<group>";
 		};
 		E58015A910AD839638CFF5D4 /* Assets.xcassets */ = {
@@ -344,10 +509,24 @@
 			path = LumenAppUITests.xctest;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		1B442E42980596EBCD246D51 /* LumenWidgetsExtension.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.app-extension;
+			includeInIndex = 0;
+			path = LumenWidgetsExtension.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		424153ED3CD079DB4DB459AF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8C9AE0D926AD179A7A8157C1 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -449,13 +628,45 @@
 			path = "Lists";
 			sourceTree = "<group>";
 		};
+		DFFBFB57E1F36B1EA649EC2F /* LiveActivity */ = {
+			isa = PBXGroup;
+			children = (
+				C16BD16126A8016026A8C49A,
+			);
+			name = LiveActivity;
+			path = "LiveActivity";
+			sourceTree = "<group>";
+		};
 		B01841F77328E23301C37565 /* Mistakes */ = {
 			isa = PBXGroup;
 			children = (
 				5F10065B6CAE06E3C782E1EC,
+				A02DD70885B5485FA2BAB964,
+				B52DBDD6C961A0D5950C68C4,
 			);
 			name = Mistakes;
 			path = "Mistakes";
+			sourceTree = "<group>";
+		};
+		11D3DB8C4D3A0781BD4E7BFB /* OCR */ = {
+			isa = PBXGroup;
+			children = (
+				60147A0D70D71ED0E7D27094,
+				DA0F321C6D9A40235AA8E951,
+			);
+			name = OCR;
+			path = "OCR";
+			sourceTree = "<group>";
+		};
+		887A6F90336FF23D95C3914B /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				00664CEB1D51B3E4097D6A08,
+				F1F661319B880D2F0061294C,
+				F4772E46FDA62A2E7DFAF246,
+			);
+			name = Resources;
+			path = "Resources";
 			sourceTree = "<group>";
 		};
 		D0CA17BBA4161446FC3D6EE6 /* Settings */ = {
@@ -474,6 +685,15 @@
 			);
 			name = Shared;
 			path = "Shared";
+			sourceTree = "<group>";
+		};
+		28A008544C936628384F2DAC /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				7C2B555672C6E64C12C2B231,
+			);
+			name = Storage;
+			path = "Storage";
 			sourceTree = "<group>";
 		};
 		1BE74F20607AFB9CA24255B0 /* Timeline */ = {
@@ -503,9 +723,13 @@
 				D309856645652AFC99BAF1FE,
 				FBB3A11ACA2CF4520567DD1F,
 				A60D4A4447D0B27DC28BA747,
+				DFFBFB57E1F36B1EA649EC2F,
 				B01841F77328E23301C37565,
+				11D3DB8C4D3A0781BD4E7BFB,
+				887A6F90336FF23D95C3914B,
 				D0CA17BBA4161446FC3D6EE6,
 				B46A6AFB1DC88CE23F6E63F1,
+				28A008544C936628384F2DAC,
 				1BE74F20607AFB9CA24255B0,
 				1A11ADDBEC008589403A8A07,
 			);
@@ -521,6 +745,15 @@
 			);
 			name = Models;
 			path = "Models";
+			sourceTree = "<group>";
+		};
+		B46A6AFB1DC88CE23F6E63F1 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				FE70567A17AAC54BE59F4965,
+			);
+			name = Shared;
+			path = "Shared";
 			sourceTree = "<group>";
 		};
 		AA0C2465F41DC4654BB38A20 /* Resources */ = {
@@ -539,6 +772,7 @@
 				77774BDDEBE30160BE11502D,
 				984D844B917CCD4C29DE2A97,
 				A1C86A29E589D48EC70B6A32,
+				B46A6AFB1DC88CE23F6E63F1,
 			);
 			name = Lumen;
 			path = "Lumen";
@@ -553,11 +787,23 @@
 			path = "LumenUITests";
 			sourceTree = "<group>";
 		};
+		BA83496C38A535EC6DEC022B /* LumenWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				5DDB5532D1FD08EF2DDE8D0F,
+				724654BFA81DE4E03D8D3C93,
+				BD86A76B802ACDE911B4FCDF,
+			);
+			name = LumenWidgets;
+			path = "LumenWidgets";
+			sourceTree = "<group>";
+		};
 		2F3A6B1E78F896718625FF06 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				84337AD8D27FCD69AF2C4FC2 /* LumenApp.app */,
 				DFDED23FA58339F9273F6C84 /* LumenAppUITests.xctest */,
+				1B442E42980596EBCD246D51 /* LumenWidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -567,6 +813,7 @@
 			children = (
 				098CEEDD0B1ABE694727DC4B,
 				3C40B3128A8E5CBA1D76A5EC,
+				BA83496C38A535EC6DEC022B,
 				AA0C2465F41DC4654BB38A20,
 				2F3A6B1E78F896718625FF06,
 			);
@@ -575,17 +822,36 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		E3435DDA2687639586BF0B70 /* LumenApp */ = {
+		0661F517A86C8F5C87C0EDBA /* LumenWidgetsExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = F2F62AAE534BA46EC59716F3 /* Build configuration list for PBXNativeTarget "LumenApp" */;
+			buildConfigurationList = 8EB251B5FEF9F9B925BE1907 /* Build configuration list for PBXNativeTarget "LumenWidgetsExtension" */;
 			buildPhases = (
-				7A70D71C385290AF96BF1031 /* Sources */,
-				424153ED3CD079DB4DB459AF /* Frameworks */,
-				285BB1C1430063331E9F5DD0 /* Resources */,
+				A39B647D1BF11E1406047337 /* Sources */,
+				8C9AE0D926AD179A7A8157C1 /* Frameworks */,
+				7C4DC3824A67018110057C68 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+			);
+			name = LumenWidgetsExtension;
+			productName = LumenWidgetsExtension;
+			productReference = 1B442E42980596EBCD246D51 /* LumenWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E3435DDA2687639586BF0B70 /* LumenApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F2F62AAE534BA46EC59716F3 /* Build configuration list for PBXNativeTarget "LumenApp" */;
+			buildPhases = (
+				7A70D71C385290AF96BF1031,
+				424153ED3CD079DB4DB459AF,
+				285BB1C1430063331E9F5DD0,
+				BAE1492BDE49D13FF7E211EB,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F78D8F997A3DF3A317629BBA /* PBXTargetDependency */,
 			);
 			name = LumenApp;
 			productName = LumenApp;
@@ -627,6 +893,9 @@
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = E3435DDA2687639586BF0B70;
 					};
+					0661F517A86C8F5C87C0EDBA = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = 7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "Lumen" */;
@@ -645,6 +914,7 @@
 			targets = (
 				E3435DDA2687639586BF0B70 /* LumenApp */,
 				678B4DE61235C519CC844609 /* LumenAppUITests */,
+				0661F517A86C8F5C87C0EDBA /* LumenWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -655,6 +925,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				483F585DD13B652F6946530B,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7C4DC3824A67018110057C68 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -693,14 +970,35 @@
 				D833FEA365561C834C93508C,
 				0F4F24BFD2A1E81260B0276D,
 				2DEE329B8BAAEA3EECA56468,
+				A4050A64F28B42EA973512FD,
 				90FEDEE06F902A65F8AF744C,
+				2ED50D4BBE7AB99A80EB09A9,
+				251C575B53DF256854683F60,
+				B4EE49608B64EC89EF59A294,
+				75D6857256195CF347F5D0FB,
 				E6A61EFC895D2991B0B2F2D5,
+				B5536690F0E281189F1B36A8,
+				206160B201FDAB84FC4A4781,
+				C3D6633960A957DB57A248B9,
 				EE00D9F03DE5C03E37B24643,
 				5AA6F2DB0BBB91F7C08342A4,
+				0BADCDF00020EB6E9337BA15,
 				0094B21A6DC981A4A4C1FB69,
 				E03E668A425980F97B8B1E40,
 				AACE65AF09BB36E0790D9F32,
 				7FCDE5E9AB0251E68F562822,
+				872EFE954DBAF71DD27AF8A4,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A39B647D1BF11E1406047337 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				74550A3FCCD332646AF465CC,
+				5E39A5FF987D99943B4D1173,
+				87411DC47EC85EC12D92601E,
+				6821E5A846F6ABAC38EA3698,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -715,6 +1013,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		F78D8F997A3DF3A317629BBA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0661F517A86C8F5C87C0EDBA /* LumenWidgetsExtension */;
+			targetProxy = 99E6A51DA0B86FE48AEB34ED /* PBXContainerItemProxy */;
+		};
 		E731164FFEC5C49039CD987F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E3435DDA2687639586BF0B70 /* LumenApp */;
@@ -789,11 +1092,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Lumen/Lumen.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Lumen";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "拍摄或扫描错题、作业截图，用于本地文字识别。";
@@ -828,11 +1133,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Lumen/Lumen.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Lumen";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "拍摄或扫描错题、作业截图，用于本地文字识别。";
@@ -908,6 +1215,58 @@
 			};
 			name = Release;
 		};
+		FD2DD70200319FF7456A87FC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = LumenWidgets/LumenWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumenWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+									"$(inherited)",
+									"@executable_path/Frameworks",
+									"@loader_path/Frameworks",
+								);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cnzhou.lumen.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CC75E1056C3F0D7E633EEBD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = LumenWidgets/LumenWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumenWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+									"$(inherited)",
+									"@executable_path/Frameworks",
+									"@loader_path/Frameworks",
+								);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cnzhou.lumen.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -916,6 +1275,15 @@
 			buildConfigurations = (
 				64EA319630F3192A7A7F5279 /* Debug */,
 				C8299E2A31A638AD693DD69E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8EB251B5FEF9F9B925BE1907 /* Build configuration list for PBXNativeTarget "LumenWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FD2DD70200319FF7456A87FC /* Debug */,
+				CC75E1056C3F0D7E633EEBD6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

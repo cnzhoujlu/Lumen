@@ -38,11 +38,11 @@ struct ToolsScreen: View {
                         route: .resourceLibrary
                     )
                     ToolTile(
-                        title: "学习通",
-                        detail: "同步作业与考试",
-                        symbol: "arrow.triangle.2.circlepath",
+                        title: "识图导入",
+                        detail: "从截图识别作业与考试",
+                        symbol: "text.viewfinder",
                         accentKey: "violet",
-                        route: .xuexitong
+                        route: .ocrImport
                     )
                     ToolTile(
                         title: "课程表",

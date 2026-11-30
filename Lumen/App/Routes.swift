@@ -30,7 +30,7 @@ enum Route: Hashable {
     case mistakePaper
     case resourceLibrary
     case resourceDetail(String)
-    case xuexitong
+    case ocrImport
 
     // Settings
     case notificationSettings

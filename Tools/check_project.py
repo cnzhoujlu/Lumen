@@ -49,12 +49,15 @@ def main() -> int:
 
     app_sources = swift_files("Lumen")
     test_sources = swift_files("LumenUITests")
+    widget_sources = swift_files("LumenWidgets")
+    shared_sources = swift_files("Lumen/Shared")
 
     sources_section = re.search(r"Begin PBXSourcesBuildPhase section(.*?)End PBXSourcesBuildPhase", text, re.S)
     if not sources_section:
         return fail("missing PBXSourcesBuildPhase")
     listed = len(re.findall(r"^\t\t\t\t[0-9A-F]{24},", sources_section.group(1), re.MULTILINE))
-    expected = len(app_sources) + len(test_sources)
+    # Shared files compile into both the app and the widget extension.
+    expected = len(app_sources) + len(test_sources) + len(widget_sources) + len(shared_sources)
     if listed != expected:
         return fail(f"project lists {listed} sources, disk has {expected}")
 
@@ -64,6 +67,14 @@ def main() -> int:
         return fail("UI test target is not wired to LumenApp")
     if "PBXTargetDependency" not in text:
         return fail("UI test target has no dependency on the app")
+
+    if widget_sources:
+        if "com.apple.product-type.app-extension" not in text:
+            return fail("widget extension target missing")
+        if "PRODUCT_BUNDLE_IDENTIFIER = com.cnzhou.lumen.widget;" not in text:
+            return fail("widget bundle id is wrong")
+        if "PBXCopyFilesBuildPhase" not in text or "Embed Foundation Extensions" not in text:
+            return fail("widget extension is not embedded in the app")
 
     resources_section = re.search(r"Begin PBXResourcesBuildPhase section(.*?)End PBXResourcesBuildPhase", text, re.S)
     if not resources_section or not re.search(

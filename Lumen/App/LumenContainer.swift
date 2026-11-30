@@ -14,8 +14,7 @@ enum LumenSchema {
         StudyResource.self,
         ResourceNote.self,
         Mistake.self,
-        AppPreferences.self,
-        XuexitongAccount.self
+        AppPreferences.self
     ]
 
     static var container: ModelContainer {
@@ -63,11 +62,6 @@ enum LumenSeeder {
         let prefsCount = (try? context.fetchCount(FetchDescriptor<AppPreferences>())) ?? 0
         if prefsCount == 0 {
             context.insert(AppPreferences())
-        }
-
-        let accountCount = (try? context.fetchCount(FetchDescriptor<XuexitongAccount>())) ?? 0
-        if accountCount == 0 {
-            context.insert(XuexitongAccount())
         }
 
         let periodCount = (try? context.fetchCount(FetchDescriptor<PeriodSlot>())) ?? 0

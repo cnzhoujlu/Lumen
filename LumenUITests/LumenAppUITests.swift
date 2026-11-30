@@ -40,6 +40,7 @@ final class LumenAppUITests: XCTestCase {
         captureQuickAddAndForms(app)
         captureCourseFlow(app)
         captureMistakes(app)
+        captureResources(app)
         captureTimelineDetail(app)
         captureAccount(app)
 
@@ -47,7 +48,7 @@ final class LumenAppUITests: XCTestCase {
         wait(seconds: 1)
         app.swipeUp()
         wait(seconds: 2)
-        attach(app, name: "14-首页-上滑")
+        attach(app, name: "16-首页-上滑")
     }
 
     // MARK: - Sign in
@@ -152,6 +153,20 @@ final class LumenAppUITests: XCTestCase {
                 wait(seconds: 1)
             }
         }
+
+        // Screenshot / OCR import.
+        if fab.waitForExistence(timeout: 5), fab.isHittable {
+            fab.tap()
+            wait(seconds: 1)
+            let ocrOption = app.buttons["quickadd.ocr"]
+            if ocrOption.waitForExistence(timeout: 5) {
+                ocrOption.tap()
+                wait(seconds: 2)
+                attach(app, name: "07-识图导入")
+                goBack(in: app)
+                wait(seconds: 1)
+            }
+        }
     }
 
     // MARK: - Courses
@@ -193,11 +208,58 @@ final class LumenAppUITests: XCTestCase {
         wait(seconds: 2)
         attach(app, name: "09-错题本-列表")
 
+        // Editor.
+        let editor = app.buttons["录入错题"]
+        if editor.waitForExistence(timeout: 5), editor.isHittable {
+            editor.tap()
+            wait(seconds: 2)
+            attach(app, name: "10-表单-错题")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
+
+        // Paper builder.
+        let paper = app.buttons["组卷"]
+        if paper.waitForExistence(timeout: 5), paper.isHittable {
+            paper.tap()
+            wait(seconds: 3)
+            attach(app, name: "11-组卷")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
+
         let card = app.buttons.matching(identifier: "mistake.card").firstMatch
         if card.waitForExistence(timeout: 5), card.isHittable {
             card.tap()
             wait(seconds: 2)
-            attach(app, name: "10-错题本-详情")
+            attach(app, name: "12-错题本-详情")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
+        goBack(in: app)
+    }
+
+    // MARK: - Resources
+
+    private func captureResources(_ app: XCUIApplication) {
+        openTab(containing: "资料库", in: app)
+        wait(seconds: 1)
+
+        let resourceTile = app.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", "份资料"))
+            .firstMatch
+        guard resourceTile.waitForExistence(timeout: 5), resourceTile.isHittable else { return }
+        resourceTile.tap()
+        wait(seconds: 2)
+        attach(app, name: "13-资料库-列表")
+
+        let card = app.descendants(matching: .any)
+            .matching(identifier: "resource.card")
+            .firstMatch
+        if card.waitForExistence(timeout: 5), card.isHittable {
+            card.tap()
+            wait(seconds: 2)
+            attach(app, name: "14-资料-详情")
             goBack(in: app)
             wait(seconds: 1)
         }

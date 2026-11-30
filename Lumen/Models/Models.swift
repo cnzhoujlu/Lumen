@@ -494,6 +494,10 @@ final class StudyResource {
     var id: String
     var title: String
     var bookmarkData: Data?
+    /// File name inside the app's managed Resources folder. The original path
+    /// is never used after import.
+    var fileName: String = ""
+    var tags: [String] = []
     var displayName: String
     var mimeType: String
     var sizeBytes: Int64
@@ -511,6 +515,8 @@ final class StudyResource {
         id: String = UUID().uuidString,
         title: String,
         bookmarkData: Data? = nil,
+        fileName: String = "",
+        tags: [String] = [],
         displayName: String = "",
         mimeType: String = "",
         sizeBytes: Int64 = 0,
@@ -524,6 +530,8 @@ final class StudyResource {
         self.id = id
         self.title = title
         self.bookmarkData = bookmarkData
+        self.fileName = fileName
+        self.tags = tags
         self.displayName = displayName
         self.mimeType = mimeType
         self.sizeBytes = sizeBytes
@@ -625,7 +633,6 @@ final class Mistake {
 final class AppPreferences {
     var clock24h: Bool
     var defaultTimelineModeRaw: String
-    var xuexitongRiskAcceptedAt: Date?
     var showCompletedAssignments: Bool
     var assignmentUrgentHours: Int
     var examUrgentHours: Int
@@ -657,7 +664,6 @@ final class AppPreferences {
     init() {
         clock24h = true
         defaultTimelineModeRaw = TimelineMode.threeDay.rawValue
-        xuexitongRiskAcceptedAt = nil
         showCompletedAssignments = false
         assignmentUrgentHours = 12
         examUrgentHours = 36
@@ -724,30 +730,7 @@ final class AppPreferences {
     }
 }
 
-// MARK: - Xuexitong account
-
-@Model
-final class XuexitongAccount {
-    var loggedIn: Bool
-    var nickname: String
-    var uid: String
-    var savedAt: Date?
-    var lastSyncAt: Date?
-    var importedAssignments: Int
-    var importedExams: Int
-    var lastWarning: String
-
-    init() {
-        loggedIn = false
-        nickname = ""
-        uid = ""
-        savedAt = nil
-        lastSyncAt = nil
-        importedAssignments = 0
-        importedExams = 0
-        lastWarning = ""
-    }
-}
+// MARK: - Reminder kinds
 
 enum ReminderKind: String, CaseIterable, Identifiable, Sendable {
     case assignment

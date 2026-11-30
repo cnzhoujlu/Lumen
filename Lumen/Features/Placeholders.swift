@@ -47,66 +47,6 @@ struct NextBatchView: View {
     }
 }
 
-struct MistakeEditorView: View {
-    var body: some View {
-        NextBatchView(
-            title: "录入错题",
-            subtitle: "编辑器随错题本模块一起交付。",
-            bullets: ["题干、选项、答案、解析", "题图与自动识别", "课程与题型"]
-        )
-    }
-}
-
-struct MistakePaperView: View {
-    var body: some View {
-        NextBatchView(
-            title: "组卷",
-            subtitle: "试卷生成随错题本模块一起交付。",
-            bullets: ["选择题目与顺序", "A4 排版", "导出与分享 PDF"]
-        )
-    }
-}
-
-struct ResourceLibraryView: View {
-    var body: some View {
-        NextBatchView(
-            title: "资料库",
-            subtitle: "文件导入、阅读进度与笔记会在下一批接入。",
-            bullets: [
-                "从“文件”导入 PDF、课件与图片，使用安全作用域书签长期保留访问权限",
-                "按课程筛选，记录进度与上次阅读位置",
-                "每份资料可以追加笔记"
-            ]
-        )
-    }
-}
-
-struct ResourceDetailView: View {
-    let resourceID: String
-
-    var body: some View {
-        NextBatchView(
-            title: "资料详情",
-            subtitle: "详情页随资料库模块一起交付。",
-            bullets: ["预览与进度", "课程绑定", "笔记"]
-        )
-    }
-}
-
-struct XuexitongView: View {
-    var body: some View {
-        NextBatchView(
-            title: "学习通同步",
-            subtitle: "登录与同步会在下一批接入。",
-            bullets: [
-                "WKWebView 登录并保存 Cookie",
-                "URLSession 拉取作业与考试，按 externalKey 去重",
-                "同步结果写入通知模块"
-            ]
-        )
-    }
-}
-
 struct DeveloperPreviewView: View {
     var body: some View {
         NextBatchView(
