@@ -9,11 +9,13 @@ import Foundation
 enum AuthProvider: String, Codable, Sendable {
     case phone
     case apple
+    case username
 
     var label: String {
         switch self {
         case .phone: return "手机号"
         case .apple: return "Apple"
+        case .username: return "账号密码"
         }
     }
 }
@@ -37,6 +39,7 @@ struct AuthSession: Codable, Equatable, Sendable {
 enum AuthError: LocalizedError {
     case invalidPhone
     case invalidCode
+    case invalidCredentials
     case notConfigured
     case network
     case server(String)
@@ -47,6 +50,7 @@ enum AuthError: LocalizedError {
         switch self {
         case .invalidPhone: return "请输入 11 位手机号"
         case .invalidCode: return "验证码不正确"
+        case .invalidCredentials: return "账号或密码不正确"
         case .notConfigured: return "账号服务尚未配置"
         case .network: return "网络不可用，请稍后重试"
         case .server(let message): return message
@@ -63,6 +67,7 @@ protocol AuthBackend: Sendable {
     func requestCode(phone: String) async throws -> String?
     func verifyCode(phone: String, code: String) async throws -> AuthSession
     func signInWithApple(identityToken: String, displayName: String?) async throws -> AuthSession
+    func signIn(username: String, password: String) async throws -> AuthSession
 }
 
 // MARK: - Mock backend
@@ -95,6 +100,19 @@ actor MockAuthBackend: AuthBackend {
             displayName: displayName ?? "Apple 用户",
             createdAt: .now,
             isNewUser: true
+        )
+    }
+
+    func signIn(username: String, password: String) async throws -> AuthSession {
+        try? await Task.sleep(nanoseconds: latency)
+        guard !username.isEmpty, !password.isEmpty else { throw AuthError.invalidCredentials }
+        return AuthSession(
+            userID: "review-\(username)",
+            phone: "",
+            provider: .username,
+            displayName: "TestFlight Reviewer",
+            createdAt: .now,
+            isNewUser: false
         )
     }
 
@@ -290,6 +308,37 @@ actor CloudbaseAuthBackend: AuthBackend {
             phone: phone,
             provider: .apple,
             displayName: name,
+            createdAt: .now,
+            isNewUser: false
+        )
+    }
+
+    // MARK: Username / password (review account)
+
+    func signIn(username: String, password: String) async throws -> AuthSession {
+        let cleanUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanUsername.isEmpty, !password.isEmpty else {
+            throw AuthError.invalidCredentials
+        }
+
+        let tokens: TokenResponse = try await post(
+            "/auth/v1/signin",
+            body: [
+                "username": cleanUsername,
+                "password": password
+            ]
+        )
+
+        AuthTokenStore.save(accessToken: tokens.access_token, refreshToken: tokens.refresh_token)
+
+        let profile: UserProfile? = try? await get("/auth/v1/user/me", bearer: tokens.access_token)
+        let phone = Self.normalizedPhone(profile?.phone_number ?? "")
+
+        return AuthSession(
+            userID: tokens.sub ?? profile?.sub ?? cleanUsername,
+            phone: phone,
+            provider: .username,
+            displayName: profile?.name ?? cleanUsername,
             createdAt: .now,
             isNewUser: false
         )

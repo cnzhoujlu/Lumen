@@ -21,6 +21,9 @@ struct LoginView: View {
 
     @State private var phone = ""
     @State private var code = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var showCredentialLogin = false
 
     var body: some View {
         ZStack {
@@ -210,6 +213,63 @@ struct LoginView: View {
                 .font(.caption)
                 .foregroundStyle(Color.lumenInkTertiary)
 
+            DisclosureGroup(isExpanded: $showCredentialLogin) {
+                VStack(spacing: LumenSpacing.md) {
+                    LoginField(
+                        text: $username,
+                        placeholder: "账号",
+                        keyboard: .default,
+                        identifier: "login.username"
+                    )
+
+                    SecureField("密码", text: $password)
+                        .font(.body)
+                        .padding(.horizontal, LumenSpacing.md)
+                        .frame(height: 48)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.lumenSurfaceAlt)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+                        )
+                        .accessibilityIdentifier("login.password")
+
+                    if let message = auth.errorMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenCoral)
+                    }
+
+                    Button {
+                        Task {
+                            _ = await auth.signIn(username: username, password: password)
+                        }
+                    } label: {
+                        Group {
+                            if auth.isBusy {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("账号密码登录")
+                                    .font(.headline)
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Capsule().fill(canSubmitCredential ? Color.lumenAccent : Color.lumenInkTertiary))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSubmitCredential || auth.isBusy)
+                    .accessibilityIdentifier("login.credential.submit")
+                }
+                .padding(.top, LumenSpacing.sm)
+            } label: {
+                Label("账号密码登录（测试员）", systemImage: "person.badge.key")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+            }
+
             if context == .onboarding {
                 Button("先随便看看") { auth.skipLogin() }
                     .font(.subheadline.weight(.medium))
@@ -222,6 +282,10 @@ struct LoginView: View {
 
     private var canSubmitPhone: Bool {
         MockAuthBackend.isValidPhone(phone) && code.count >= 4
+    }
+
+    private var canSubmitCredential: Bool {
+        !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && password.count >= 6
     }
 
     /// Real Apple authorization in production; UI tests use the mock backend

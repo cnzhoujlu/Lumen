@@ -69,8 +69,17 @@ final class CloudSyncService {
         defer { running = false }
         lastError = nil
 
+        // A fresh install has local default semester/periods/preferences created
+        // just now; on the first sync the account's remote values must win even
+        // though their timestamps are older.
+        let adoptRemoteDefaults = UserDefaults.standard.string(forKey: ownerKey) == nil
+
         do {
-            try await pullAll(context: context, token: token)
+            try await pullAll(
+                context: context,
+                token: token,
+                adoptRemoteDefaults: adoptRemoteDefaults
+            )
             try await pushAll(context: context, token: token, userID: userID)
             try? context.save()
             UserDefaults.standard.set(userID, forKey: ownerKey)
@@ -81,12 +90,16 @@ final class CloudSyncService {
 
     // MARK: Pull
 
-    private func pullAll(context: ModelContext, token: String) async throws {
+    private func pullAll(
+        context: ModelContext,
+        token: String,
+        adoptRemoteDefaults: Bool
+    ) async throws {
         let semesterRows = try await get(Table.semester, token: token)
-        applySemester(semesterRows, context: context)
+        applySemester(semesterRows, context: context, force: adoptRemoteDefaults)
 
         let periodRows = try await get(Table.periods, token: token)
-        applyPeriods(periodRows, context: context)
+        applyPeriods(periodRows, context: context, force: adoptRemoteDefaults)
 
         let courseRows = try await get(Table.courses, token: token)
         applyCourses(courseRows, context: context)
@@ -107,7 +120,7 @@ final class CloudSyncService {
         applySchedules(scheduleRows, context: context)
 
         let preferenceRows = try await get(Table.preferences, token: token)
-        applyPreferences(preferenceRows, context: context)
+        applyPreferences(preferenceRows, context: context, force: adoptRemoteDefaults)
 
         let tombstoneRows = try await get(Table.tombstones, token: token)
         applyTombstones(tombstoneRows, context: context)
@@ -121,12 +134,12 @@ final class CloudSyncService {
         try? context.save()
     }
 
-    private func applySemester(_ rows: [[String: Any]], context: ModelContext) {
+    private func applySemester(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         guard let row = rows.first else { return }
         let remoteDate = date(row["updated_at"]) ?? .distantPast
         let locals = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
         if let local = locals.first {
-            guard remoteDate > local.updatedAt else { return }
+            guard force || remoteDate > local.updatedAt else { return }
             local.startDate = date(row["start_date"]) ?? local.startDate
             local.totalWeeks = integer(row["total_weeks"], fallback: local.totalWeeks)
             local.updatedAt = remoteDate
@@ -141,7 +154,7 @@ final class CloudSyncService {
         }
     }
 
-    private func applyPeriods(_ rows: [[String: Any]], context: ModelContext) {
+    private func applyPeriods(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         let locals = (try? context.fetch(FetchDescriptor<PeriodSlot>())) ?? []
         var byIndex: [Int: PeriodSlot] = [:]
         for item in locals { byIndex[item.index] = item }
@@ -151,7 +164,7 @@ final class CloudSyncService {
             guard index > 0 else { continue }
             let remoteDate = date(row["updated_at"]) ?? .distantPast
             if let local = byIndex[index] {
-                guard remoteDate > local.updatedAt else { continue }
+                guard force || remoteDate > local.updatedAt else { continue }
                 local.startMinute = integer(row["start_minute"], fallback: local.startMinute)
                 local.endMinute = integer(row["end_minute"], fallback: local.endMinute)
                 local.updatedAt = remoteDate
@@ -450,13 +463,13 @@ final class CloudSyncService {
         }
     }
 
-    private func applyPreferences(_ rows: [[String: Any]], context: ModelContext) {
+    private func applyPreferences(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         guard let row = rows.first,
               let payload = row["payload"] as? [String: Any] else { return }
         let remoteDate = date(row["updated_at"]) ?? .distantPast
         let locals = (try? context.fetch(FetchDescriptor<AppPreferences>())) ?? []
         guard let prefs = locals.first else { return }
-        guard remoteDate > prefs.updatedAt else { return }
+        guard force || remoteDate > prefs.updatedAt else { return }
 
         prefs.clock24h = boolean(payload["clock24h"], fallback: prefs.clock24h)
         prefs.defaultTimelineModeRaw = string(payload["defaultTimelineModeRaw"], fallback: prefs.defaultTimelineModeRaw)

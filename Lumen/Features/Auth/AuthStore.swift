@@ -85,6 +85,24 @@ final class AuthStore {
         }
     }
 
+    // MARK: Username / password
+
+    @discardableResult
+    func signIn(username: String, password: String) async -> Bool {
+        guard !isBusy else { return false }
+        errorMessage = nil
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let session = try await backend.signIn(username: username, password: password)
+            persist(session)
+            return true
+        } catch {
+            errorMessage = message(for: error)
+            return false
+        }
+    }
+
     // MARK: Apple flow
 
     @discardableResult
