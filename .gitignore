@@ -89,3 +89,6 @@ Thumbs.db
 
 # === Project-local scratch ==================================================
 _skills/
+
+# CloudBase CLI credentials (local only)
+.tcbhome/
