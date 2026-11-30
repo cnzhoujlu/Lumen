@@ -41,6 +41,7 @@ final class LumenAppUITests: XCTestCase {
         captureCourseFlow(app)
         captureMistakes(app)
         captureResources(app)
+        captureGlobalSearch(app)
         captureTimelineDetail(app)
         captureAccount(app)
 
@@ -266,11 +267,46 @@ final class LumenAppUITests: XCTestCase {
         goBack(in: app)
     }
 
+    // MARK: - Global search
+
+    private func captureGlobalSearch(_ app: XCUIApplication) {
+        openTab(containing: "首页", in: app)
+        wait(seconds: 1)
+
+        let search = app.buttons["global.search"].firstMatch
+        guard search.waitForExistence(timeout: 5), search.isHittable else { return }
+        search.tap()
+        wait(seconds: 1)
+
+        let field = app.textFields["global.search.field"]
+        if field.waitForExistence(timeout: 5) {
+            field.tap()
+            type("数学", into: field, app: app)
+            wait(seconds: 2)
+        }
+        attach(app, name: "15-全局搜索")
+
+        let done = app.navigationBars.buttons["完成"]
+        if done.waitForExistence(timeout: 3) {
+            done.tap()
+        }
+        wait(seconds: 1)
+    }
+
     // MARK: - Timeline
 
     private func captureTimelineDetail(_ app: XCUIApplication) {
         openTab(containing: "时间线", in: app)
         wait(seconds: 2)
+
+        let agenda = app.buttons["日程与课程列表"].firstMatch
+        if agenda.waitForExistence(timeout: 3), agenda.isHittable {
+            agenda.tap()
+            wait(seconds: 2)
+            attach(app, name: "16-日程与课程")
+            goBack(in: app)
+            wait(seconds: 1)
+        }
 
         let block = app.descendants(matching: .any)
             .matching(identifier: "timeline.block")
