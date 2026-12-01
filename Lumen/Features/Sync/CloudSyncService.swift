@@ -498,9 +498,13 @@ final class CloudSyncService {
     }
 
     private func applyCourseSlots(_ rows: [[String: Any]], context: ModelContext) {
+        dedupeLocalCourseSlots(context)
+
         let locals = (try? context.fetch(FetchDescriptor<CourseSlot>())) ?? []
         var byID: [String: CourseSlot] = [:]
         for item in locals { byID[item.id] = item }
+        var bySignature: [String: CourseSlot] = [:]
+        for item in locals { bySignature[slotSignature(item)] = item }
 
         let courses = (try? context.fetch(FetchDescriptor<Course>())) ?? []
         var coursesByID: [String: Course] = [:]
@@ -525,7 +529,7 @@ final class CloudSyncService {
                 local.course = coursesByID[courseID]
                 local.updatedAt = remoteDate
             } else {
-                let slot = CourseSlot(
+                let candidate = CourseSlot(
                     id: id,
                     weekdays: intArray(row["weekdays"]),
                     startPeriod: integer(row["start_period"], fallback: 1),
@@ -538,9 +542,49 @@ final class CloudSyncService {
                     course: coursesByID[courseID],
                     updatedAt: remoteDate
                 )
-                context.insert(slot)
+
+                // An older edit created a new slot id but the old remote row was
+                // not deleted yet. Do not insert a second visual copy; clean the
+                // stale remote row through the tombstone queue instead.
+                if let existing = bySignature[slotSignature(candidate)] {
+                    byID[existing.id] = existing
+                    SyncTombstones.record("course_slots", id: id)
+                    continue
+                }
+
+                context.insert(candidate)
+                byID[id] = candidate
+                bySignature[slotSignature(candidate)] = candidate
             }
         }
+    }
+
+    private func dedupeLocalCourseSlots(_ context: ModelContext) {
+        let slots = (try? context.fetch(FetchDescriptor<CourseSlot>())) ?? []
+        var seen: [String: CourseSlot] = [:]
+        for slot in slots.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+            let key = slotSignature(slot)
+            if seen[key] != nil {
+                SyncTombstones.record("course_slots", id: slot.id)
+                context.delete(slot)
+            } else {
+                seen[key] = slot
+            }
+        }
+    }
+
+    private func slotSignature(_ slot: CourseSlot) -> String {
+        [
+            slot.course?.id ?? "",
+            slot.weekdays.sorted().map(String.init).joined(separator: ","),
+            String(slot.startPeriod),
+            String(slot.endPeriod),
+            String(slot.startWeek),
+            String(slot.endWeek),
+            slot.parityRaw,
+            slot.room.trimmingCharacters(in: .whitespacesAndNewlines),
+            slot.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
+        ].joined(separator: "|")
     }
 
     private func applyAssignments(_ rows: [[String: Any]], context: ModelContext) {
@@ -1355,7 +1399,9 @@ enum SyncDate {
     static let day: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        // Calendar dates are local dates. Formatting a local midnight in UTC
+        // produced the previous day for Asia/Shanghai users.
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter
     }()
@@ -1371,13 +1417,20 @@ enum SyncDate {
         return formats.map { format in
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            // A date-only value ("2026-12-01") means that calendar day in the
+            // user's time zone; ISO timestamps carry their own offset.
+            formatter.timeZone = .autoupdatingCurrent
             formatter.dateFormat = format
             return formatter
         }
     }()
 
     static func parse(_ raw: String) -> Date? {
+        // Date-only columns are calendar dates, not UTC instants. Parse them
+        // in the local zone before trying ISO timestamps.
+        if raw.count == 10, let date = day.date(from: raw) {
+            return date
+        }
         if let date = iso.date(from: raw) ?? isoFractional.date(from: raw) {
             return date
         }
