@@ -385,6 +385,7 @@ final class Exam {
     var scoreTypeRaw: String
     var scoreNote: String
     var showOnHome: Bool = true
+    var colorHex: String = ""
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -407,6 +408,7 @@ final class Exam {
         scoreType: ExamScoreType = .raw,
         scoreNote: String = "",
         showOnHome: Bool = true,
+        colorHex: String = "",
         createdAt: Date = .now,
         updatedAt: Date = .now,
         course: Course? = nil
@@ -428,6 +430,7 @@ final class Exam {
         self.scoreTypeRaw = scoreType.rawValue
         self.scoreNote = scoreNote
         self.showOnHome = showOnHome
+        self.colorHex = colorHex
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -879,6 +882,8 @@ final class LedgerEntry {
     var category: String
     var note: String
     var date: Date
+    var paymentMethod: String = "微信"
+    var tags: String = ""
     var createdAt: Date
     var updatedAt: Date
 
@@ -887,9 +892,11 @@ final class LedgerEntry {
         title: String,
         amount: Double,
         isIncome: Bool = false,
-        category: String = "??",
+        category: String = "餐饮",
         note: String = "",
         date: Date = .now,
+        paymentMethod: String = "微信",
+        tags: String = "",
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -900,6 +907,8 @@ final class LedgerEntry {
         self.category = category
         self.note = note
         self.date = date
+        self.paymentMethod = paymentMethod
+        self.tags = tags
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

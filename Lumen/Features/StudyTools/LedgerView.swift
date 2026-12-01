@@ -135,8 +135,17 @@ struct LedgerView: View {
         .navigationTitle("Lumen 账本")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showEntryEditor) {
-            LedgerEntryEditor(entry: editingEntry) { title, amount, isIncome, category, note, date in
-                saveEntry(title: title, amount: amount, isIncome: isIncome, category: category, note: note, date: date)
+            LedgerEntryEditor(entry: editingEntry) { title, amount, isIncome, category, note, date, paymentMethod, tags in
+                saveEntry(
+                    title: title,
+                    amount: amount,
+                    isIncome: isIncome,
+                    category: category,
+                    note: note,
+                    date: date,
+                    paymentMethod: paymentMethod,
+                    tags: tags
+                )
             }
             .presentationDetents([.medium, .large])
         }
@@ -259,7 +268,9 @@ struct LedgerView: View {
         isIncome: Bool,
         category: String,
         note: String,
-        date: Date
+        date: Date,
+        paymentMethod: String,
+        tags: String
     ) {
         if let entry = editingEntry {
             entry.title = title
@@ -268,6 +279,8 @@ struct LedgerView: View {
             entry.category = category
             entry.note = note
             entry.date = date
+            entry.paymentMethod = paymentMethod
+            entry.tags = tags
             entry.updatedAt = .now
         } else {
             context.insert(
@@ -277,7 +290,9 @@ struct LedgerView: View {
                     isIncome: isIncome,
                     category: category,
                     note: note,
-                    date: date
+                    date: date,
+                    paymentMethod: paymentMethod,
+                    tags: tags
                 )
             )
         }
@@ -314,7 +329,7 @@ private struct LedgerRow: View {
                 Text(entry.title)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.lumenInk)
-                Text("\(entry.category) · \(entry.date.formatted(date: .abbreviated, time: .omitted))\(entry.note.isEmpty ? "" : " · \(entry.note)")")
+                Text("\(entry.category) · \(entry.paymentMethod) · \(entry.date.formatted(date: .abbreviated, time: .omitted))\(entry.tags.isEmpty ? "" : " · \(entry.tags)")\(entry.note.isEmpty ? "" : " · \(entry.note)")")
                     .font(.caption2)
                     .foregroundStyle(Color.lumenInkSecondary)
                     .lineLimit(1)
@@ -331,7 +346,7 @@ private struct LedgerRow: View {
 
 private struct LedgerEntryEditor: View {
     let entry: LedgerEntry?
-    let onSave: (String, Double, Bool, String, String, Date) -> Void
+    let onSave: (String, Double, Bool, String, String, Date, String, String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -340,9 +355,12 @@ private struct LedgerEntryEditor: View {
     @State private var category = "餐饮"
     @State private var note = ""
     @State private var date = Date()
+    @State private var paymentMethod = "微信"
+    @State private var tags = ""
     @State private var error: String?
 
     private var categories: [String] { isIncome ? LedgerCategory.income : LedgerCategory.expense }
+    private let paymentMethods = ["微信", "支付宝", "银行卡", "现金", "其他"]
 
     var body: some View {
         NavigationStack {
@@ -358,7 +376,11 @@ private struct LedgerEntryEditor: View {
                     Picker("分类", selection: $category) {
                         ForEach(categories, id: \.self) { Text($0).tag($0) }
                     }
+                    Picker("支付方式", selection: $paymentMethod) {
+                        ForEach(paymentMethods, id: \.self) { Text($0).tag($0) }
+                    }
                     DatePicker("日期", selection: $date, displayedComponents: .date)
+                    TextField("标签（逗号分隔，可选）", text: $tags)
                     TextField("备注（可选）", text: $note)
                 } footer: {
                     if let error { Text(error).foregroundStyle(Color.lumenCoral) }
@@ -381,6 +403,8 @@ private struct LedgerEntryEditor: View {
                 category = entry.category
                 note = entry.note
                 date = entry.date
+                paymentMethod = entry.paymentMethod
+                tags = entry.tags
             }
             .onChange(of: isIncome) { _, _ in
                 if !categories.contains(category) { category = categories[0] }
@@ -399,7 +423,9 @@ private struct LedgerEntryEditor: View {
             isIncome,
             category,
             note.trimmingCharacters(in: .whitespaces),
-            date
+            date,
+            paymentMethod,
+            tags.trimmingCharacters(in: .whitespaces)
         )
         dismiss()
     }

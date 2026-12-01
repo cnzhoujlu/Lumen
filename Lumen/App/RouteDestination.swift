@@ -72,6 +72,8 @@ struct RouteDestination: View {
             FocusSettingsView()
         case .pomodoro:
             PomodoroView()
+        case .tokenAssistant:
+            TokenAssistantView()
         case .focusSummary(let id):
             FocusSummaryView(sessionID: id)
         case .accountSecurity:

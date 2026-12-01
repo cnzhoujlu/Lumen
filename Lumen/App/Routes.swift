@@ -51,6 +51,7 @@ enum Route: Hashable {
     case focusSettings
     case focusSummary(String)
     case pomodoro
+    case tokenAssistant
 
     // Account
     case account
@@ -67,7 +68,7 @@ enum AppTab: Int, Hashable, CaseIterable {
         switch self {
         case .home: return "首页"
         case .timeline: return "时间线"
-        case .tools: return "资料库"
+        case .tools: return "工具箱"
         case .settings: return "设置"
         }
     }

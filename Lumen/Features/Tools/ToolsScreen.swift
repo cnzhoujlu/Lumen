@@ -21,7 +21,7 @@ struct ToolsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                 HStack {
-                    Text("工具")
+                    Text("工具箱")
                         .font(.system(size: isPad ? 42 : 34, weight: .bold))
                         .foregroundStyle(Color.lumenInk)
                     Spacer()
@@ -89,6 +89,13 @@ struct ToolsScreen: View {
                         symbol: "timer",
                         accentKey: "coral",
                         route: .pomodoro
+                    )
+                    ToolTile(
+                        title: "Token 助手",
+                        detail: "本地 API 余额聚合",
+                        symbol: "gauge.with.dots.needle.50percent",
+                        accentKey: "violet",
+                        route: .tokenAssistant
                     )
                 }
 

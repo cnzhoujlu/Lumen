@@ -317,7 +317,9 @@ final class CloudSyncService {
                         isIncome: boolean(row["isIncome"]),
                         category: string(row["category"], fallback: "其他"),
                         note: string(row["note"]),
-                        date: date(row["date"]) ?? .now
+                        date: date(row["date"]) ?? .now,
+                        paymentMethod: string(row["paymentMethod"], fallback: "微信"),
+                        tags: string(row["tags"])
                     )
                 )
             }
@@ -354,6 +356,8 @@ final class CloudSyncService {
                     "category": entry.category,
                     "note": entry.note,
                     "date": iso(entry.date),
+                    "paymentMethod": entry.paymentMethod,
+                    "tags": entry.tags,
                     "updatedAt": iso(entry.updatedAt)
                 ] as [String: Any]
             }
@@ -629,6 +633,7 @@ final class CloudSyncService {
                 local.scoreTypeRaw = string(row["score_type"], fallback: local.scoreTypeRaw)
                 local.scoreNote = string(row["score_note"], fallback: local.scoreNote)
                 local.showOnHome = boolean(row["show_on_home"], fallback: local.showOnHome)
+                local.colorHex = string(row["color_hex"], fallback: local.colorHex)
                 local.updatedAt = remoteDate
             } else {
                 let item = Exam(
@@ -649,6 +654,7 @@ final class CloudSyncService {
                     scoreType: ExamScoreType(rawValue: string(row["score_type"])) ?? .raw,
                     scoreNote: string(row["score_note"]),
                     showOnHome: boolean(row["show_on_home"], fallback: true),
+                    colorHex: string(row["color_hex"]),
                     createdAt: date(row["created_at"]) ?? .now,
                     updatedAt: remoteDate,
                     course: coursesByID[courseID]
@@ -936,6 +942,7 @@ final class CloudSyncService {
                         "score_type": item.scoreTypeRaw,
                         "score_note": item.scoreNote,
                         "show_on_home": item.showOnHome,
+                        "color_hex": item.colorHex,
                         "created_at": iso(item.createdAt),
                         "updated_at": iso(item.updatedAt),
                         "device_id": deviceID

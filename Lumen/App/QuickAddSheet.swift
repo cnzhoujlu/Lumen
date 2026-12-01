@@ -25,6 +25,7 @@ struct QuickAddSheet: View {
             Option(key: "exam", title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
             Option(key: "schedule", title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
             Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm),
+            Option(key: "ledger", title: "记账", subtitle: "生活费、支出与收入", symbol: "yensign.circle", accent: "amber", route: .ledger),
             Option(key: "ocr", title: "识图导入", subtitle: "从截图识别作业、考试与通知", symbol: "text.viewfinder", accent: "coral", route: .ocrImport)
         ]
     }

@@ -112,6 +112,9 @@ struct TimelineBlock: Identifiable, Hashable {
     let accentKey: String
     let sourceLabel: String
     var colorHex: String = ""
+    var typeLabel: String = ""
+    var location: String = ""
+    var detail: String = ""
 }
 
 struct TimelineDeadline: Identifiable, Hashable {
@@ -230,7 +233,10 @@ enum ScheduleEngine {
                             kind: .course,
                             accentKey: course.colorKey,
                             sourceLabel: course.source.label,
-                            colorHex: course.colorHex
+                            colorHex: course.colorHex,
+                            typeLabel: "课程",
+                            location: slot.room,
+                            detail: slot.teacher.isEmpty ? course.teacher : slot.teacher
                         )
                     )
                 }
@@ -251,7 +257,10 @@ enum ScheduleEngine {
                     kind: .schedule,
                     accentKey: item.category.accentKey,
                     sourceLabel: item.source.label,
-                    colorHex: item.colorHex
+                    colorHex: item.colorHex,
+                    typeLabel: item.category.label,
+                    location: item.location,
+                    detail: item.notes
                 )
             )
         }
@@ -269,7 +278,11 @@ enum ScheduleEngine {
                     endMinute: exam.endMinute,
                     kind: .exam,
                     accentKey: "coral",
-                    sourceLabel: exam.source.label
+                    sourceLabel: exam.source.label,
+                    colorHex: exam.colorHex,
+                    typeLabel: "考试",
+                    location: exam.location,
+                    detail: [exam.courseName, examFormatLabel(exam)].filter { !$0.isEmpty }.joined(separator: " · ")
                 )
             )
         }

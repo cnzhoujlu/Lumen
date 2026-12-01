@@ -173,6 +173,7 @@ struct ExamFormView: View {
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
     @State private var showOnHome = true
+    @State private var colorHex = ""
 
     var editing: Exam?
 
@@ -191,6 +192,7 @@ struct ExamFormView: View {
         _notes = State(initialValue: editing?.notes ?? "")
         _reminderOffsets = State(initialValue: editing?.reminderOffsets)
         _showOnHome = State(initialValue: editing?.showOnHome ?? true)
+        _colorHex = State(initialValue: editing?.colorHex ?? "")
     }
 
     private var prefs: AppPreferences? { preferences.first }
@@ -214,6 +216,15 @@ struct ExamFormView: View {
                 TextField("考场", text: $location, prompt: Text("例如：教三 201"))
             } header: {
                 Text("考试信息")
+            }
+
+            Section {
+                BlockColorPicker(hex: $colorHex)
+                Text(colorHex.isEmpty ? "自定义颜色：未选择" : "自定义颜色：#\(colorHex)")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+            } header: {
+                Text("时间线颜色")
             }
 
             Section {
@@ -327,6 +338,7 @@ struct ExamFormView: View {
             editing.scoreType = scoreType
             editing.scoreNote = cleanScoreNote
             editing.showOnHome = showOnHome
+            editing.colorHex = colorHex
             editing.updatedAt = .now
         } else {
             let item = Exam(
@@ -343,6 +355,7 @@ struct ExamFormView: View {
                 scoreType: scoreType,
                 scoreNote: cleanScoreNote,
                 showOnHome: showOnHome,
+                colorHex: colorHex,
                 course: course
             )
             context.insert(item)

@@ -218,6 +218,13 @@ struct EntrySortMenu: View {
 struct BlockColorPicker: View {
     @Binding var hex: String
 
+    private var customBinding: Binding<Color> {
+        Binding(
+            get: { hex.isEmpty ? Color.lumenAccent : Color(hex: hex) },
+            set: { hex = $0.hexString }
+        )
+    }
+
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 12) {
@@ -241,10 +248,35 @@ struct BlockColorPicker: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("颜色 \(value)")
                 }
+
+                ColorPicker("自定义颜色", selection: customBinding, supportsOpacity: false)
+                    .labelsHidden()
+                    .frame(width: 30, height: 30)
+                    .accessibilityLabel("自定义颜色")
             }
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+extension Color {
+    /// Hex string used by the synced `color_hex` column.
+    var hexString: String {
+        let color = UIColor(self)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return "3B82F6"
+        }
+        return String(
+            format: "%02X%02X%02X",
+            Int(round(red * 255)),
+            Int(round(green * 255)),
+            Int(round(blue * 255))
+        )
     }
 }
 

@@ -474,7 +474,8 @@ private struct TimelineDayColumn: View {
                     block: block,
                     compact: width < 150,
                     clock24h: clock24h,
-                    laneCount: laneCount
+                    laneCount: laneCount,
+                    height: max(CGFloat(block.endMinute - block.startMinute) * hourHeight / 60, 30)
                 )
                 .frame(
                     width: laneWidth,
@@ -541,11 +542,15 @@ private struct TimelineBlockCard: View {
     let compact: Bool
     let clock24h: Bool
     let laneCount: Int
+    let height: CGFloat
 
     private var custom: Color? { block.colorHex.isEmpty ? nil : Color(hex: block.colorHex) }
     private var accent: Color { custom ?? Color.lumenAccent(block.accentKey) }
     private var deep: Color { custom ?? Color.lumenAccentDeep(block.accentKey) }
     private var soft: Color { custom?.opacity(0.18) ?? Color.lumenAccentSoft(block.accentKey) }
+    private var typeText: String {
+        block.typeLabel.isEmpty ? block.kind.label : block.typeLabel
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -553,32 +558,40 @@ private struct TimelineBlockCard: View {
                 .fill(accent)
                 .frame(width: 3)
             VStack(alignment: .leading, spacing: compact ? 2 : 3) {
-                if compact {
-                    Text(LumenText.timeLabel(block.startMinute, clock24h: clock24h))
-                        .font(.system(size: 8, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(deep.opacity(0.72))
-                        .lineLimit(1)
-                }
+                Text(typeText)
+                    .font(.system(size: compact ? 7.5 : 8.5, weight: .bold))
+                    .foregroundStyle(deep.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                 Text(block.title)
                     .font(.system(size: compact ? (laneCount > 1 ? 11 : 11.5) : 12, weight: .bold))
                     .foregroundStyle(deep)
-                    .lineLimit(compact ? 4 : 3)
+                    .lineLimit(height > 72 ? 3 : 2)
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
 
-                if !compact {
-                    Text(block.subtitle)
-                        .font(.caption2)
+                if !block.location.isEmpty, height > 56 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.system(size: 7.5))
+                        Text(block.location)
+                            .font(.system(size: 8.5))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Color.lumenInkSecondary)
+                }
+
+                if !block.detail.isEmpty, height > 92 {
+                    Text(block.detail)
+                        .font(.system(size: 8.5))
                         .foregroundStyle(Color.lumenInkSecondary)
                         .lineLimit(2)
-                        .multilineTextAlignment(.leading)
                 }
 
                 Spacer(minLength: 0)
 
-                if !compact {
+                if !compact, height > 112 {
                     Text(LumenText.timeRange(block.startMinute, block.endMinute, clock24h: clock24h))
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(deep.opacity(0.8))
