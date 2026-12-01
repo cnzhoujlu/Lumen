@@ -419,6 +419,7 @@ final class CloudSyncService {
 
     private func applySemester(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         guard let row = rows.first else { return }
+        dedupeSingletons(context)
         let remoteDate = date(row["updated_at"]) ?? .distantPast
         let locals = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
         if let local = locals.first {
@@ -437,7 +438,19 @@ final class CloudSyncService {
         }
     }
 
+    private func dedupeSingletons(_ context: ModelContext) {
+        let semesters = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
+        for item in semesters.sorted(by: { $0.updatedAt > $1.updatedAt }).dropFirst() {
+            context.delete(item)
+        }
+        let preferences = (try? context.fetch(FetchDescriptor<AppPreferences>())) ?? []
+        for item in preferences.sorted(by: { $0.updatedAt > $1.updatedAt }).dropFirst() {
+            context.delete(item)
+        }
+    }
+
     private func applyPeriods(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
+        dedupePeriods(context)
         let locals = (try? context.fetch(FetchDescriptor<PeriodSlot>())) ?? []
         var byIndex: [Int: PeriodSlot] = [:]
         for item in locals { byIndex[item.index] = item }
@@ -460,6 +473,18 @@ final class CloudSyncService {
                         updatedAt: remoteDate
                     )
                 )
+            }
+        }
+    }
+
+    private func dedupePeriods(_ context: ModelContext) {
+        let periods = (try? context.fetch(FetchDescriptor<PeriodSlot>())) ?? []
+        var byIndex: [Int: PeriodSlot] = [:]
+        for period in periods.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+            if byIndex[period.index] != nil {
+                context.delete(period)
+            } else {
+                byIndex[period.index] = period
             }
         }
     }
@@ -795,6 +820,7 @@ final class CloudSyncService {
     private func applyPreferences(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         guard let row = rows.first,
               let payload = row["payload"] as? [String: Any] else { return }
+        dedupeSingletons(context)
         let remoteDate = date(row["updated_at"]) ?? .distantPast
         let locals = (try? context.fetch(FetchDescriptor<AppPreferences>())) ?? []
         guard let prefs = locals.first else { return }
@@ -863,6 +889,10 @@ final class CloudSyncService {
         case "course_slots":
             let items = (try? context.fetch(FetchDescriptor<CourseSlot>())) ?? []
             if let item = items.first(where: { $0.id == id }) { context.delete(item) }
+        case "period_slots":
+            guard let index = Int(id) else { return }
+            let periods = (try? context.fetch(FetchDescriptor<PeriodSlot>())) ?? []
+            for item in periods where item.index == index { context.delete(item) }
         case "assignments":
             let items = (try? context.fetch(FetchDescriptor<Assignment>())) ?? []
             if let item = items.first(where: { $0.id == id }) { context.delete(item) }
@@ -1082,6 +1112,18 @@ final class CloudSyncService {
                 token: token,
                 onConflict: "owner_id,slot_index"
             )
+
+            // Removing a period locally must also remove the old remote row,
+            // otherwise the next pull resurrects it.
+            let indexes = periods.map(\.index).sorted()
+            if !indexes.isEmpty {
+                let list = indexes.map(String.init).joined(separator: ",")
+                try? await delete(
+                    Table.periods,
+                    query: [URLQueryItem(name: "slot_index", value: "not.in.(\(list))")],
+                    token: token
+                )
+            }
         }
 
         let preferences = (try? context.fetch(FetchDescriptor<AppPreferences>()))?.first
@@ -1117,6 +1159,35 @@ final class CloudSyncService {
             token: token,
             onConflict: "owner_id,table_name,row_id"
         )
+
+        // Tombstones delete local copies on other devices; also remove the
+        // remote row itself so deleted course slots cannot be pulled back.
+        for entry in pending {
+            if entry.table == "period_slots" {
+                try await delete(
+                    Table.periods,
+                    query: [URLQueryItem(name: "slot_index", value: "eq.\(entry.id)")],
+                    token: token
+                )
+                continue
+            }
+            let table: String
+            switch entry.table {
+            case "courses": table = Table.courses
+            case "course_slots": table = Table.courseSlots
+            case "assignments": table = Table.assignments
+            case "exams": table = Table.exams
+            case "notices": table = Table.notices
+            case "schedules": table = Table.schedules
+            default: continue
+            }
+            try await delete(
+                table,
+                query: [URLQueryItem(name: "id", value: "eq.\(entry.id)")],
+                token: token
+            )
+        }
+
         SyncTombstones.remove(pending)
     }
 

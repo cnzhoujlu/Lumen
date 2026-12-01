@@ -323,6 +323,11 @@ struct PeriodEditorView: View {
 
     private func save() {
         guard canSave else { return }
+        let oldIndexes = Set(periods.map(\.index))
+        let newIndexes = Set(drafts.map(\.index))
+        for index in oldIndexes.subtracting(newIndexes) {
+            SyncTombstones.record("period_slots", id: String(index))
+        }
         for period in periods { context.delete(period) }
         for draft in drafts.sorted(by: { $0.index < $1.index }) {
             context.insert(PeriodSlot(index: draft.index, startMinute: draft.startMinute, endMinute: draft.endMinute))
