@@ -704,6 +704,24 @@ final class AppPreferences {
     var timelineBackgroundOpacity: Double = 0.28
     var entrySortKeyRaw: String = "deadline"
     var entrySortAscending: Bool = true
+    var appearanceRaw: String = "system"
+    var openResourcesExternally: Bool = false
+
+    // Study tools (local by default; cloud sync is opt-in)
+    var gpaScaleRaw: String = "4.0"
+    var gpaSyncEnabled: Bool = false
+    var ledgerSyncEnabled: Bool = false
+
+    // Focus
+    var focusPlanMinutes: Int = 45
+    var focusGlobalGraceSeconds: Int = 15
+    var focusBreakSeconds: Int = 60
+    var focusAutoForgive: Bool = true
+    var focusReasons: [String] = ["我在使用 AI", "我有重要消息", "查资料", "接电话"]
+    var focusLeftWidget: String = "assignment"
+    var focusCenterWidget: String = "clock"
+    var focusRightWidget: String = "exam"
+
     var updatedAt: Date = Date.now
 
     init() {
@@ -740,6 +758,21 @@ final class AppPreferences {
         timelineBackgroundOpacity = 0.28
         entrySortKeyRaw = "deadline"
         entrySortAscending = true
+        appearanceRaw = "system"
+        openResourcesExternally = false
+
+        gpaScaleRaw = "4.0"
+        gpaSyncEnabled = false
+        ledgerSyncEnabled = false
+
+        focusPlanMinutes = 45
+        focusGlobalGraceSeconds = 15
+        focusBreakSeconds = 60
+        focusAutoForgive = true
+        focusReasons = ["我在使用 AI", "我有重要消息", "查资料", "接电话"]
+        focusLeftWidget = "assignment"
+        focusCenterWidget = "clock"
+        focusRightWidget = "exam"
         updatedAt = .now
     }
 
@@ -800,3 +833,139 @@ enum ReminderKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 }
+
+// MARK: - GPA
+
+@Model
+final class GPARecord {
+    @Attribute(.unique) var id: String
+    var courseName: String
+    var credits: Double
+    var score: Double
+    var gradePoint: Double
+    var semester: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        courseName: String,
+        credits: Double,
+        score: Double,
+        gradePoint: Double,
+        semester: String = "",
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.courseName = courseName
+        self.credits = credits
+        self.score = score
+        self.gradePoint = gradePoint
+        self.semester = semester
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+// MARK: - Ledger
+
+@Model
+final class LedgerEntry {
+    @Attribute(.unique) var id: String
+    var title: String
+    var amount: Double
+    var isIncome: Bool
+    var category: String
+    var note: String
+    var date: Date
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        amount: Double,
+        isIncome: Bool = false,
+        category: String = "??",
+        note: String = "",
+        date: Date = .now,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.title = title
+        self.amount = amount
+        self.isIncome = isIncome
+        self.category = category
+        self.note = note
+        self.date = date
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+@Model
+final class LedgerBudget {
+    @Attribute(.unique) var id: String
+    var monthKey: String
+    var amount: Double
+    var updatedAt: Date
+
+    init(id: String = UUID().uuidString, monthKey: String, amount: Double, updatedAt: Date = .now) {
+        self.id = id
+        self.monthKey = monthKey
+        self.amount = amount
+        self.updatedAt = updatedAt
+    }
+}
+
+// MARK: - Focus
+
+@Model
+final class FocusSessionRecord {
+    @Attribute(.unique) var id: String
+    var title: String
+    var linkedKind: String
+    var linkedID: String
+    var startedAt: Date
+    var endedAt: Date
+    var plannedSeconds: Int
+    var focusedSeconds: Int
+    var awaySeconds: Int
+    var breaks: Int
+    var reasons: String
+    var completed: Bool
+    var createdAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        linkedKind: String = "free",
+        linkedID: String = "",
+        startedAt: Date = .now,
+        endedAt: Date = .now,
+        plannedSeconds: Int = 0,
+        focusedSeconds: Int = 0,
+        awaySeconds: Int = 0,
+        breaks: Int = 0,
+        reasons: String = "",
+        completed: Bool = false,
+        createdAt: Date = .now
+    ) {
+        self.id = id
+        self.title = title
+        self.linkedKind = linkedKind
+        self.linkedID = linkedID
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.plannedSeconds = plannedSeconds
+        self.focusedSeconds = focusedSeconds
+        self.awaySeconds = awaySeconds
+        self.breaks = breaks
+        self.reasons = reasons
+        self.completed = completed
+        self.createdAt = createdAt
+    }
+}
+

@@ -50,13 +50,30 @@ enum MockDataManager {
 
     // MARK: - Seed
 
-    static func seed(into context: ModelContext) {
+    struct SeedOptions {
+        var assignments = true
+        var timeline = true
+        var mistakes = true
+        var resources = true
+
+        static let all = SeedOptions()
+    }
+
+    static func seed(into context: ModelContext, options: SeedOptions = .all) {
         seedSupportingObjects(into: context)
         let courses = seedCourses(into: context)
-        seedAssignments(into: context, courses: courses)
-        seedTimeline(into: context, courses: courses)
-        seedMistakes(into: context, courses: courses)
-        seedResources(into: context, courses: courses)
+        if options.assignments {
+            seedAssignments(into: context, courses: courses)
+        }
+        if options.timeline {
+            seedTimeline(into: context, courses: courses)
+        }
+        if options.mistakes {
+            seedMistakes(into: context, courses: courses)
+        }
+        if options.resources {
+            seedResources(into: context, courses: courses)
+        }
     }
 
     // MARK: Dates

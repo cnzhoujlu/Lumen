@@ -22,6 +22,8 @@ struct LoginView: View {
     @State private var phone = ""
     @State private var code = ""
     @State private var showCredentialLogin = false
+    @State private var agreedToTerms = false
+    @State private var legalKind: LegalKind?
 
     var body: some View {
         ZStack {
@@ -65,6 +67,11 @@ struct LoginView: View {
         .sheet(isPresented: $showCredentialLogin) {
             ReviewerLoginView()
                 .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $legalKind) { kind in
+            NavigationStack {
+                LegalDocumentView(kind: kind)
+            }
         }
     }
 
@@ -132,7 +139,7 @@ struct LoginView: View {
                 .background(Capsule().fill(Color.black))
             }
             .buttonStyle(.plain)
-            .disabled(auth.isBusy)
+            .disabled(auth.isBusy || !agreedToTerms)
             .accessibilityIdentifier("login.apple")
 
             HStack(spacing: LumenSpacing.md) {
@@ -174,7 +181,7 @@ struct LoginView: View {
                             .background(Capsule().fill(Color.lumenAccentSoft))
                     }
                     .buttonStyle(.plain)
-                    .disabled(auth.isBusy || phone.count != 11)
+                    .disabled(auth.isBusy || phone.count != 11 || !agreedToTerms)
                     .accessibilityIdentifier("login.send")
                 }
 
@@ -209,7 +216,7 @@ struct LoginView: View {
                     .background(Capsule().fill(canSubmitPhone ? Color.lumenAccent : Color.lumenInkTertiary))
                 }
                 .buttonStyle(.plain)
-                .disabled(!canSubmitPhone || auth.isBusy)
+                .disabled(!canSubmitPhone || auth.isBusy || !agreedToTerms)
                 .accessibilityIdentifier("login.submit")
             }
             .padding(LumenSpacing.lg)
@@ -260,10 +267,36 @@ struct LoginView: View {
     }
 
     private var legalFooter: some View {
-        Text("继续即表示同意《用户协议》与《隐私政策》。")
-            .font(.caption2)
-            .foregroundStyle(Color.lumenInkTertiary)
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            Button {
+                agreedToTerms.toggle()
+            } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: agreedToTerms ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(agreedToTerms ? Color.lumenAccent : Color.lumenInkSecondary)
+                    Text("我已阅读并同意以下条款，并确认已年满 14 周岁、在中国大陆地区使用 Lumen。")
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("login.consent")
+
+            HStack(spacing: LumenSpacing.md) {
+                Button("《用户协议》") { legalKind = .agreement }
+                Button("《隐私政策》") { legalKind = .privacy }
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color.lumenAccent)
+
+            Text("Lumen 不调用定位、通讯录、麦克风权限；正式版本不接入广告、第三方统计或 AI 接口。")
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

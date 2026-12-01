@@ -6,6 +6,7 @@ import SwiftData
 /// floating quick-add control — the functional layer only.
 struct MainTabView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ToastCenter.self) private var toast
     @Environment(AppNavigation.self) private var navigation
@@ -28,6 +29,7 @@ struct MainTabView: View {
 
                 NavigationStack(path: $navigation.timelinePath) {
                     TimelineScreen()
+                        .lumenAdaptivePage()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.timeline.title, systemImage: AppTab.timeline.symbol) }
@@ -35,6 +37,7 @@ struct MainTabView: View {
 
                 NavigationStack(path: $navigation.toolsPath) {
                     ToolsScreen()
+                        .lumenAdaptivePage()
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.tools.title, systemImage: AppTab.tools.symbol) }
@@ -42,12 +45,14 @@ struct MainTabView: View {
 
                 NavigationStack(path: $navigation.settingsPath) {
                     SettingsScreen()
+                        .lumenAdaptivePage(maxWidth: 980)
                         .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
                 }
                 .tabItem { Label(AppTab.settings.title, systemImage: AppTab.settings.symbol) }
                 .tag(AppTab.settings)
             }
             .tint(Color.lumenAccent)
+            .dynamicTypeSize(typeRange)
 
             if isAtRoot {
                 HStack {
@@ -77,6 +82,7 @@ struct MainTabView: View {
             didSeed = true
             LumenSeeder.seedIfNeeded(context)
             await syncNow()
+            await autoSeedForReviewer()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -90,9 +96,30 @@ struct MainTabView: View {
         }
     }
 
+    private var typeRange: ClosedRange<DynamicTypeSize> {
+        if horizontalSizeClass == .regular {
+            return DynamicTypeSize.xLarge ... DynamicTypeSize.accessibility5
+        }
+        return DynamicTypeSize.large ... DynamicTypeSize.accessibility5
+    }
+
     private func syncNow() async {
         guard let userID = auth.session?.userID else { return }
-        await CloudSyncService.shared.sync(context: context, userID: userID)
+        await CloudSyncService.shared.sync(
+            context: context,
+            userID: userID,
+            provider: auth.session?.provider.rawValue ?? ""
+        )
+    }
+
+    /// App Review convenience: a server-flagged reviewer account gets demo data
+    /// automatically when the account has no local courses yet.
+    private func autoSeedForReviewer() async {
+        guard await CloudSyncService.shared.isDeveloperAccount() else { return }
+        let count = (try? context.fetchCount(FetchDescriptor<Course>())) ?? 0
+        guard count == 0 else { return }
+        MockDataManager.seed(into: context, options: .all)
+        try? context.save()
     }
 
     private func push(_ route: Route) {

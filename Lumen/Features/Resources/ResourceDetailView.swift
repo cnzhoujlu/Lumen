@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import QuickLook
+import UIKit
 
 // MARK: - Resource detail
 //
@@ -15,8 +16,11 @@ struct ResourceDetailView: View {
     @Environment(ToastCenter.self) private var toast
 
     @Query private var resources: [StudyResource]
+    @Query private var preferences: [AppPreferences]
 
     @State private var previewPresented = false
+    @State private var showShare = false
+    @State private var shareURL: URL?
     @State private var progress: Double = 0
     @State private var loaded = false
     @State private var newTag = ""
@@ -76,9 +80,17 @@ struct ResourceDetailView: View {
                 toast.show("正文已保存")
             }
         }
-        .fullScreenCover(isPresented: $previewPresented) {
+        .navigationDestination(isPresented: $previewPresented) {
             if let url = resource?.fileURL {
                 QuickLookView(url: url)
+                    .ignoresSafeArea(edges: .bottom)
+                    .navigationTitle("阅读")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .sheet(isPresented: $showShare) {
+            if let shareURL {
+                ActivityView(items: [shareURL])
                     .ignoresSafeArea()
             }
         }
@@ -141,7 +153,12 @@ struct ResourceDetailView: View {
 
     private func previewCard(url: URL) -> some View {
         Button {
-            previewPresented = true
+            if preferences.first?.openResourcesExternally == true {
+                shareURL = url
+                showShare = true
+            } else {
+                previewPresented = true
+            }
         } label: {
             HStack(spacing: LumenSpacing.md) {
                 Image(systemName: "eye")
@@ -354,3 +371,16 @@ struct QuickLookView: UIViewControllerRepresentable {
         }
     }
 }
+
+// MARK: - Open in another app
+
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+

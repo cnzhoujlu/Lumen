@@ -8,6 +8,7 @@ import UIKit
 /// hour gutter, columns per day, scrolling to the current hour, and a hairline
 /// for "now". Two densities are offered — one day and three days.
 struct TimelineScreen: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
     @Query(sort: \Course.name) private var courses: [Course]
@@ -69,10 +70,10 @@ struct TimelineScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             headerRow
-                .padding(.horizontal, LumenSpacing.lg)
+                .padding(.horizontal, horizontalSizeClass == .regular ? 28 : LumenSpacing.lg)
                 .padding(.top, LumenSpacing.xs)
             controlsRow
-                .padding(.horizontal, LumenSpacing.lg)
+                .padding(.horizontal, horizontalSizeClass == .regular ? 28 : LumenSpacing.lg)
                 .padding(.top, LumenSpacing.sm)
                 .padding(.bottom, LumenSpacing.sm)
             navigator
@@ -105,7 +106,7 @@ struct TimelineScreen: View {
         HStack(alignment: .center) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text("时间线")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.system(size: horizontalSizeClass == .regular ? 42 : 34, weight: .bold))
                     .foregroundStyle(Color.lumenInk)
             }
             Spacer()

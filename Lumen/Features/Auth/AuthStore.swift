@@ -77,8 +77,7 @@ final class AuthStore {
         defer { isBusy = false }
         do {
             let session = try await backend.verifyCode(phone: phone, code: code)
-            persist(session)
-            return true
+            return await finalize(session)
         } catch {
             errorMessage = message(for: error)
             return false
@@ -95,8 +94,7 @@ final class AuthStore {
         defer { isBusy = false }
         do {
             let session = try await backend.signIn(username: username, password: password)
-            persist(session)
-            return true
+            return await finalize(session)
         } catch {
             errorMessage = message(for: error)
             return false
@@ -116,8 +114,7 @@ final class AuthStore {
                 identityToken: identityToken,
                 displayName: displayName
             )
-            persist(session)
-            return true
+            return await finalize(session)
         } catch {
             errorMessage = message(for: error)
             return false
@@ -129,6 +126,12 @@ final class AuthStore {
     func skipLogin() {
         hasSkippedLogin = true
         defaults.set(true, forKey: skippedKey)
+    }
+
+    func updateDisplayName(_ name: String) {
+        guard var session else { return }
+        session.displayName = name
+        persist(session)
     }
 
     func signOut() {
@@ -145,6 +148,21 @@ final class AuthStore {
     }
 
     // MARK: Private
+
+    private func finalize(_ session: AuthSession) async -> Bool {
+        let allowed = await CloudSyncService.shared.canUseAccount(
+            userID: session.userID,
+            provider: session.provider.rawValue
+        )
+        guard allowed else {
+            AuthTokenStore.clear()
+            errorMessage = CloudSyncService.shared.lastError
+                ?? "该账号最多绑定 3 台设备，请先在已登录设备上移除旧设备"
+            return false
+        }
+        persist(session)
+        return true
+    }
 
     private func persist(_ session: AuthSession) {
         self.session = session

@@ -14,6 +14,10 @@ enum LumenSchema {
         StudyResource.self,
         ResourceNote.self,
         Mistake.self,
+        GPARecord.self,
+        LedgerEntry.self,
+        LedgerBudget.self,
+        FocusSessionRecord.self,
         AppPreferences.self
     ]
 
@@ -85,6 +89,10 @@ enum LumenSeeder {
         try context.delete(model: StudyResource.self)
         try context.delete(model: ResourceNote.self)
         try context.delete(model: Mistake.self)
+        try context.delete(model: GPARecord.self)
+        try context.delete(model: LedgerEntry.self)
+        try context.delete(model: LedgerBudget.self)
+        try context.delete(model: FocusSessionRecord.self)
         try context.delete(model: Semester.self)
         try context.save()
     }

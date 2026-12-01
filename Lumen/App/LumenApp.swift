@@ -42,7 +42,13 @@ struct LocalizedRoot<Content: View>: View {
     }
 
     var body: some View {
-        content.environment(\.locale, locale)
+        content
+            .environment(\.locale, locale)
+            .preferredColorScheme(appearance)
+    }
+
+    private var appearance: ColorScheme? {
+        AppAppearance(rawValue: preferences.first?.appearanceRaw ?? "system")?.colorScheme
     }
 
     private var locale: Locale {

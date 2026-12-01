@@ -27,6 +27,8 @@ struct AuthSession: Codable, Equatable, Sendable {
     var displayName: String?
     var createdAt: Date
     var isNewUser: Bool
+    /// Server-reported primary provider label; never inferred on the client.
+    var loginMethod: String? = nil
 
     var maskedPhone: String {
         guard phone.count >= 7 else { return phone }
@@ -192,9 +194,13 @@ actor CloudbaseAuthBackend: AuthBackend {
     }
 
     private struct UserProfile: Decodable {
+        struct Provider: Decodable {
+            let id: String
+        }
         let sub: String?
         let name: String?
         let phone_number: String?
+        let providers: [Provider]?
     }
 
     private struct ServerErrorBody: Decodable {
@@ -273,7 +279,8 @@ actor CloudbaseAuthBackend: AuthBackend {
             provider: .phone,
             displayName: profile?.name,
             createdAt: .now,
-            isNewUser: !pendingUserExists
+            isNewUser: !pendingUserExists,
+            loginMethod: Self.loginMethodLabel(profile?.providers?.first?.id)
         )
     }
 
@@ -309,7 +316,8 @@ actor CloudbaseAuthBackend: AuthBackend {
             provider: .apple,
             displayName: name,
             createdAt: .now,
-            isNewUser: false
+            isNewUser: false,
+            loginMethod: Self.loginMethodLabel(profile?.providers?.first?.id)
         )
     }
 
@@ -340,7 +348,8 @@ actor CloudbaseAuthBackend: AuthBackend {
             provider: .username,
             displayName: profile?.name ?? cleanUsername,
             createdAt: .now,
-            isNewUser: false
+            isNewUser: false,
+            loginMethod: Self.loginMethodLabel(profile?.providers?.first?.id)
         )
     }
 
@@ -414,6 +423,16 @@ actor CloudbaseAuthBackend: AuthBackend {
         raw.replacingOccurrences(of: "+86 ", with: "")
             .replacingOccurrences(of: "+86", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func loginMethodLabel(_ id: String?) -> String? {
+        guard let id, !id.isEmpty else { return nil }
+        switch id.lowercased() {
+        case "phone": return "手机号"
+        case "apple": return "Apple"
+        case "username": return "账号密码"
+        default: return id
+        }
     }
 
     private static func stableDeviceID() -> String {

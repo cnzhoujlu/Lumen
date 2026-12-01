@@ -5,6 +5,7 @@ import Combine
 
 struct HomeScreen: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AuthStore.self) private var auth
     @Query private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
@@ -19,6 +20,15 @@ struct HomeScreen: View {
     @State private var showLoginSheet = false
 
     private var prefs: AppPreferences? { preferences.first }
+
+    private var isPad: Bool { horizontalSizeClass == .regular }
+
+    private var homeColumns: [GridItem] {
+        [
+            GridItem(.flexible(), spacing: LumenSpacing.lg, alignment: .top),
+            GridItem(.flexible(), spacing: LumenSpacing.lg, alignment: .top)
+        ]
+    }
 
     private var snapshot: LumenSnapshot {
         LumenSnapshot(
@@ -80,14 +90,23 @@ struct HomeScreen: View {
                     }
                 }
 
-                todaySection
-                assignmentSection
-                examSection
-                noticeSection
+                if isPad {
+                    LazyVGrid(columns: homeColumns, alignment: .leading, spacing: LumenSpacing.lg) {
+                        todaySection
+                        assignmentSection
+                        examSection
+                        noticeSection
+                    }
+                } else {
+                    todaySection
+                    assignmentSection
+                    examSection
+                    noticeSection
+                }
 
                 Spacer(minLength: 24)
             }
-            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.horizontal, isPad ? 28 : LumenSpacing.lg)
             .padding(.top, LumenSpacing.xs)
             .padding(.bottom, 168)
         }
@@ -156,7 +175,7 @@ struct HomeScreen: View {
             HStack(alignment: .center) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("Lumen")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.system(size: isPad ? 42 : 34, weight: .bold))
                         .foregroundStyle(Color.lumenInk)
                     Circle()
                         .fill(Color.lumenAccent)
@@ -165,6 +184,10 @@ struct HomeScreen: View {
                 }
                 Spacer()
                 HStack(spacing: LumenSpacing.sm) {
+                    NavigationLink(value: Route.focusSetup) {
+                        headerIcon("moon.stars")
+                    }
+                    .accessibilityLabel("专注模式")
                     GlobalSearchButton()
                     NavigationLink(value: Route.courseSettings) {
                         headerIcon("calendar.badge.clock")
@@ -213,9 +236,9 @@ struct HomeScreen: View {
 
     private func headerIcon(_ systemName: String) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: isPad ? 19 : 17, weight: .semibold))
             .foregroundStyle(Color.lumenAccent)
-            .frame(width: 38, height: 38)
+            .frame(width: isPad ? 44 : 38, height: isPad ? 44 : 38)
             .background(Circle().fill(Color.lumenSurface))
             .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
             .contentShape(Circle())
@@ -225,15 +248,15 @@ struct HomeScreen: View {
         Group {
             if let session = auth.session {
                 Text(String((session.displayName ?? (session.phone.isEmpty ? "Lumen" : session.phone)).prefix(1)))
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: isPad ? 18 : 16, weight: .bold))
                     .foregroundStyle(.white)
             } else {
                 Image(systemName: "person.crop.circle")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: isPad ? 20 : 17, weight: .semibold))
                     .foregroundStyle(Color.lumenAccent)
             }
         }
-        .frame(width: 38, height: 38)
+        .frame(width: isPad ? 44 : 38, height: isPad ? 44 : 38)
         .background(
             Circle().fill(auth.isSignedIn
                 ? AnyShapeStyle(LinearGradient(
@@ -368,6 +391,8 @@ struct HomeScreen: View {
 // MARK: - Module card
 
 private struct ModuleCard<Content: View>: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     let title: String
     let systemImage: String
     let accentKey: String
@@ -416,7 +441,7 @@ private struct ModuleCard<Content: View>: View {
             }
             content
         }
-        .lumenCard()
+        .lumenCard(padding: horizontalSizeClass == .regular ? 20 : LumenSpacing.lg)
     }
 }
 
@@ -450,6 +475,7 @@ private struct EmptyModuleRow: View {
 private struct ScheduleHeroCarousel: View {
     let items: [HomeAgendaItem]
     @Environment(AppNavigation.self) private var navigation
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var index = 0
 
     var body: some View {
@@ -469,7 +495,7 @@ private struct ScheduleHeroCarousel: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 188)
+            .frame(height: horizontalSizeClass == .regular ? 220 : 188)
 
             if items.count > 1 {
                 HStack(spacing: 5) {

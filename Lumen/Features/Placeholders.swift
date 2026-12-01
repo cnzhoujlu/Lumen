@@ -46,13 +46,3 @@ struct NextBatchView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
-
-struct DeveloperPreviewView: View {
-    var body: some View {
-        NextBatchView(
-            title: "开发者预览",
-            subtitle: "用于截图与演示的本地数据预览。",
-            bullets: ["生成示例学期与课表", "生成示例作业、考试与通知", "一键退出并恢复真实数据"]
-        )
-    }
-}

@@ -6,6 +6,7 @@ import PhotosUI
 import UIKit
 
 struct SettingsScreen: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query private var preferences: [AppPreferences]
     @Query private var semesters: [Semester]
     @Query private var courses: [Course]
@@ -18,12 +19,12 @@ struct SettingsScreen: View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 Text("设置")
-                    .font(.system(size: 34, weight: .bold))
+                    .font(.system(size: horizontalSizeClass == .regular ? 42 : 34, weight: .bold))
                     .foregroundStyle(Color.lumenInk)
                 Spacer()
                 GlobalSearchButton()
             }
-            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.horizontal, horizontalSizeClass == .regular ? 28 : LumenSpacing.lg)
             .padding(.top, LumenSpacing.xs)
             .padding(.bottom, LumenSpacing.sm)
 
@@ -40,6 +41,8 @@ struct SettingsScreen: View {
                             resources: resources.count
                         )
                     )
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,6 +50,7 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .background(LumenBackground())
         // Same treatment as Home and Timeline: no large-title dead space.
         .toolbar(.hidden, for: .navigationBar)
         // Keep the last section of the Form clear of the floating quick-add.
@@ -65,6 +69,7 @@ struct SettingsCounts {
 private struct SettingsForm: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
+    @Environment(AuthStore.self) private var auth
 
     @Bindable var prefs: AppPreferences
     let semester: Semester?
@@ -72,6 +77,9 @@ private struct SettingsForm: View {
 
     @State private var showClearConfirm = false
     @State private var backgroundPicker: PhotosPickerItem?
+    @State private var showDeveloperPrompt = false
+    @State private var developerPassword = ""
+    @State private var showDeveloperPreview = false
 
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var sortAscending = true
@@ -102,6 +110,15 @@ private struct SettingsForm: View {
                 }
                 .pickerStyle(.menu)
                 Toggle("显示已完成的作业", isOn: $prefs.showCompletedAssignments)
+                Picker("深色模式", selection: Binding(
+                    get: { AppAppearance(rawValue: prefs.appearanceRaw) ?? .system },
+                    set: { prefs.appearanceRaw = $0.rawValue }
+                )) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.label).tag(appearance)
+                    }
+                }
+                .pickerStyle(.menu)
             } header: {
                 Text("显示")
             }
@@ -214,23 +231,96 @@ private struct SettingsForm: View {
             }
 
             Section {
+                Toggle("允许 GPA 云同步", isOn: $prefs.gpaSyncEnabled)
+                Toggle("允许账本云同步", isOn: $prefs.ledgerSyncEnabled)
+            } header: {
+                Text("学习工具云同步")
+            } footer: {
+                Text("默认关闭，GPA 与账本只保存在本机。开启后会在下一次同步时上传；关闭不会自动删除历史云端副本，可在「云端数据管理」中删除。")
+            }
+
+            Section {
                 Button(role: .destructive) {
                     showClearConfirm = true
                 } label: {
                     Text("清空本地学习数据")
                 }
             } footer: {
-                Text("学期、课程、作业、考试、通知、错题与资料都会被删除，且无法恢复。")
+                Text("学期、课程、作业、考试、通知、错题、资料、GPA、账本与专注记录都会被删除，且无法恢复。")
             }
 
             Section {
-                NavigationLink(value: Route.developerPreview) {
+                NavigationLink(value: Route.privacySettings) {
+                    Label("隐私设置", systemImage: "hand.raised")
+                }
+                NavigationLink(value: Route.readingSettings) {
+                    Label("阅读设置", systemImage: "book")
+                }
+            } header: {
+                Text("隐私与阅读")
+            }
+
+            Section {
+                NavigationLink(value: Route.accountSecurity) {
+                    Label("账号与安全", systemImage: "lock.shield")
+                }
+                NavigationLink(value: Route.cloudData) {
+                    Label("云端数据管理", systemImage: "externaldrive.badge.icloud")
+                }
+            } header: {
+                Text("账号与安全")
+            }
+
+            Section {
+                NavigationLink(value: Route.aboutLumen) {
+                    Label("关于 Lumen", systemImage: "info.circle")
+                }
+                NavigationLink(value: Route.sdkList) {
+                    Label("第三方 SDK 清单", systemImage: "shippingbox")
+                }
+                NavigationLink(value: Route.privacyPolicy) {
+                    Label("隐私政策", systemImage: "hand.raised")
+                }
+                NavigationLink(value: Route.userAgreement) {
+                    Label("用户协议", systemImage: "doc.text")
+                }
+            } header: {
+                Text("法律与关于")
+            }
+
+            Section {
+                Button {
+                    showDeveloperPrompt = true
+                } label: {
                     Text("开发者预览")
+                }
+                .navigationDestination(isPresented: $showDeveloperPreview) {
+                    DeveloperPreviewView()
                 }
                 LabeledContent("版本", value: "1.0 (1)")
             } header: {
                 Text("关于")
             }
+        }
+        .alert("开发者验证", isPresented: $showDeveloperPrompt) {
+            SecureField("口令", text: $developerPassword)
+            Button("进入") {
+                let password = developerPassword
+                developerPassword = ""
+                Task {
+                    let (allowed, message) = await CloudSyncService.shared.developerAuth(password: password)
+                    if allowed {
+                        showDeveloperPreview = true
+                    } else {
+                        toast.show(message.isEmpty ? "当前账号没有开发者预览权限" : message)
+                    }
+                }
+            }
+            Button("取消", role: .cancel) {
+                developerPassword = ""
+            }
+        } message: {
+            Text("仅限开发与审核使用。")
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())

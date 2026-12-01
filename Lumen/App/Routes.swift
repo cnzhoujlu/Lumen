@@ -35,10 +35,26 @@ enum Route: Hashable {
 
     // Settings
     case notificationSettings
+    case privacySettings
+    case readingSettings
     case developerPreview
+    case aboutLumen
+    case sdkList
+    case privacyPolicy
+    case userAgreement
+    case cloudData
+
+    // Study tools
+    case gpaCalculator
+    case ledger
+    case focusSetup
+    case focusSettings
+    case focusSummary(String)
+    case pomodoro
 
     // Account
     case account
+    case accountSecurity
 }
 
 enum AppTab: Int, Hashable, CaseIterable {

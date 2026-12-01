@@ -6,7 +6,8 @@ struct RouteDestination: View {
     let route: Route
 
     var body: some View {
-        switch route {
+        Group {
+            switch route {
         case .assignmentList:
             AssignmentListView()
         case .examList:
@@ -45,10 +46,40 @@ struct RouteDestination: View {
             ScreenshotImportView()
         case .notificationSettings:
             NotificationSettingsView()
+        case .privacySettings:
+            PrivacySettingsView()
+        case .readingSettings:
+            ReadingSettingsView()
         case .developerPreview:
             DeveloperPreviewView()
+        case .aboutLumen:
+            AboutLumenView()
+        case .sdkList:
+            SDKListView()
+        case .privacyPolicy:
+            LegalDocumentView(kind: .privacy)
+        case .userAgreement:
+            LegalDocumentView(kind: .agreement)
+        case .cloudData:
+            CloudDataView()
+        case .gpaCalculator:
+            GPACalculatorView()
+        case .ledger:
+            LedgerView()
+        case .focusSetup:
+            FocusSetupView()
+        case .focusSettings:
+            FocusSettingsView()
+        case .pomodoro:
+            PomodoroView()
+        case .focusSummary(let id):
+            FocusSummaryView(sessionID: id)
+        case .accountSecurity:
+            AccountSecurityView()
         case .account:
             AccountView()
         }
+        }
+        .lumenAdaptivePage(maxWidth: 1100)
     }
 }

@@ -18,6 +18,7 @@ final class CloudSyncService {
         static let semester = "lumen_semester"
         static let periods = "lumen_period_slots"
         static let preferences = "lumen_preferences"
+        static let profiles = "lumen_profiles"
         static let devices = "lumen_devices"
         static let courses = "lumen_courses"
         static let courseSlots = "lumen_course_slots"
@@ -26,6 +27,24 @@ final class CloudSyncService {
         static let notices = "lumen_notices"
         static let schedules = "lumen_schedules"
         static let tombstones = "lumen_tombstones"
+        static let studyData = "lumen_study_data"
+    }
+
+    struct LumenProfile: Equatable, Sendable {
+        var username: String
+        var avatarKey: String
+        var updatedAt: Date
+    }
+
+    struct LumenDevice: Identifiable, Equatable, Sendable {
+        var deviceID: String
+        var platform: String
+        var provider: String
+        var lastSeenAt: Date
+
+        var id: String { deviceID }
+
+        var isCurrent: Bool { deviceID == DeviceIdentity.current }
     }
 
     enum SyncError: LocalizedError {
@@ -54,7 +73,7 @@ final class CloudSyncService {
 
     private let ownerKey = "lumen.sync.owner"
 
-    func sync(context: ModelContext, userID: String) async {
+    func sync(context: ModelContext, userID: String, provider: String = "") async {
         guard !running else { return }
         guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return }
 
@@ -80,12 +99,272 @@ final class CloudSyncService {
                 token: token,
                 adoptRemoteDefaults: adoptRemoteDefaults
             )
-            try await pushAll(context: context, token: token, userID: userID)
+            try await pushAll(context: context, token: token, userID: userID, provider: provider)
+            await syncStudyData(context: context, token: token, userID: userID)
             try? context.save()
             UserDefaults.standard.set(userID, forKey: ownerKey)
         } catch {
             lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    // MARK: Profile & devices
+
+    func loadProfile(userID: String) async -> LumenProfile? {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return nil }
+        guard let rows = try? await get(Table.profiles, token: token),
+              let row = rows.first else { return nil }
+        return LumenProfile(
+            username: string(row["username"], fallback: "Lumen 用户"),
+            avatarKey: string(row["avatar_key"], fallback: "avatar-1"),
+            updatedAt: date(row["updated_at"]) ?? .now
+        )
+    }
+
+    func saveProfile(_ profile: LumenProfile, userID: String) async throws {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            throw SyncError.unauthorized
+        }
+        try await post(
+            Table.profiles,
+            rows: [[
+                "owner_id": userID,
+                "username": profile.username,
+                "avatar_key": profile.avatarKey,
+                "updated_at": iso(.now),
+                "device_id": DeviceIdentity.current
+            ]],
+            token: token,
+            onConflict: "owner_id"
+        )
+    }
+
+    func devices() async -> [LumenDevice] {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return [] }
+        guard let rows = try? await get(Table.devices, token: token) else { return [] }
+
+        return rows.compactMap { row in
+            let id = string(row["device_id"])
+            guard !id.isEmpty else { return nil }
+            return LumenDevice(
+                deviceID: id,
+                platform: string(row["platform"], fallback: "ios"),
+                provider: string(row["provider"]),
+                lastSeenAt: date(row["last_seen_at"]) ?? .distantPast
+            )
+        }
+        .sorted { $0.lastSeenAt > $1.lastSeenAt }
+    }
+
+    func removeDevice(_ deviceID: String) async throws {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            throw SyncError.unauthorized
+        }
+        _ = try await rpc(
+            "lumen_device_remove",
+            body: ["p_device_id": deviceID],
+            token: token
+        )
+    }
+
+    /// Server-side gate: PostgreSQL checks the three-device limit and records an
+    /// audit row. The client only interprets the response.
+    func canUseAccount(userID: String, provider: String) async -> Bool {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return true }
+        guard let result = try? await rpc(
+            "lumen_device_gate",
+            body: [
+                "p_device_id": DeviceIdentity.current,
+                "p_platform": "ios",
+                "p_provider": provider
+            ],
+            token: token
+        ) else {
+            return true
+        }
+
+        let allowed = result["allowed"] as? Bool ?? true
+        if !allowed {
+            lastError = result["message"] as? String
+        }
+        return allowed
+    }
+
+    func developerAuth(password: String) async -> (Bool, String) {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            return (false, "登录已过期，请重新登录")
+        }
+        guard let result = try? await rpc(
+            "lumen_dev_auth",
+            body: ["p_password": password],
+            token: token
+        ) else {
+            return (false, "无法连接服务器，请稍后重试")
+        }
+        return (
+            result["ok"] as? Bool ?? false,
+            result["message"] as? String ?? ""
+        )
+    }
+
+    func isDeveloperAccount() async -> Bool {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return false }
+        guard let result = try? await rpc(
+            "lumen_is_developer",
+            body: [:],
+            token: token
+        ) else {
+            return false
+        }
+        return result["developer"] as? Bool ?? false
+    }
+
+    func requestAccountDeletion() async -> (Bool, String, Date?) {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            return (false, "登录已过期，请重新登录", nil)
+        }
+        guard let result = try? await rpc("lumen_request_account_deletion", body: [:], token: token) else {
+            return (false, "无法连接服务器，请稍后重试", nil)
+        }
+        return (
+            result["ok"] as? Bool ?? false,
+            result["message"] as? String ?? "",
+            date(result["delete_after"])
+        )
+    }
+
+    func cancelAccountDeletion() async -> (Bool, String) {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            return (false, "登录已过期，请重新登录")
+        }
+        guard let result = try? await rpc("lumen_cancel_account_deletion", body: [:], token: token) else {
+            return (false, "无法连接服务器，请稍后重试")
+        }
+        return (result["ok"] as? Bool ?? false, result["message"] as? String ?? "")
+    }
+
+    func accountDeletionStatus() async -> (Bool, Date?) {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return (false, nil) }
+        guard let result = try? await rpc("lumen_account_deletion_status", body: [:], token: token) else {
+            return (false, nil)
+        }
+        return (result["pending"] as? Bool ?? false, date(result["delete_after"]))
+    }
+
+    func clearCloudData(category: String) async -> (Bool, String) {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            return (false, "登录已过期，请重新登录")
+        }
+        guard let result = try? await rpc(
+            "lumen_clear_cloud_data",
+            body: ["p_category": category],
+            token: token
+        ) else {
+            return (false, "无法连接服务器，请稍后重试")
+        }
+        return (result["ok"] as? Bool ?? false, result["message"] as? String ?? "")
+    }
+
+    func validateUsername(_ username: String) async -> String? {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            return "登录已过期，请重新登录"
+        }
+        guard let result = try? await rpc(
+            "lumen_validate_username",
+            body: ["p_username": username],
+            token: token
+        ) else {
+            return "无法连接服务器，请稍后重试"
+        }
+        if result["ok"] as? Bool == true { return nil }
+        return result["message"] as? String ?? "这个用户名不可用"
+    }
+
+    // MARK: Study data (GPA / ledger, opt-in only)
+
+    private func syncStudyData(context: ModelContext, token: String, userID: String) async {
+        guard let prefs = try? context.fetch(FetchDescriptor<AppPreferences>()).first else { return }
+        guard prefs.gpaSyncEnabled || prefs.ledgerSyncEnabled else { return }
+
+        let gpaRecords = (try? context.fetch(FetchDescriptor<GPARecord>())) ?? []
+        let ledgerRecords = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
+        let existing = (try? await get(Table.studyData, token: token))?.first
+
+        if prefs.gpaSyncEnabled, gpaRecords.isEmpty,
+           let rows = existing?["gpa"] as? [[String: Any]] {
+            for row in rows {
+                context.insert(
+                    GPARecord(
+                        id: string(row["id"], fallback: UUID().uuidString),
+                        courseName: string(row["courseName"]),
+                        credits: double(row["credits"]),
+                        score: double(row["score"]),
+                        gradePoint: double(row["gradePoint"]),
+                        semester: string(row["semester"])
+                    )
+                )
+            }
+        }
+
+        if prefs.ledgerSyncEnabled, ledgerRecords.isEmpty,
+           let rows = existing?["ledger"] as? [[String: Any]] {
+            for row in rows {
+                context.insert(
+                    LedgerEntry(
+                        id: string(row["id"], fallback: UUID().uuidString),
+                        title: string(row["title"]),
+                        amount: double(row["amount"]),
+                        isIncome: boolean(row["isIncome"]),
+                        category: string(row["category"], fallback: "其他"),
+                        note: string(row["note"]),
+                        date: date(row["date"]) ?? .now
+                    )
+                )
+            }
+        }
+
+        let gpaForPush = (try? context.fetch(FetchDescriptor<GPARecord>())) ?? []
+        let ledgerForPush = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
+        try? context.save()
+
+        var payload: [String: Any] = [
+            "owner_id": userID,
+            "updated_at": iso(.now)
+        ]
+        if prefs.gpaSyncEnabled {
+            payload["gpa"] = gpaForPush.map { record in
+                [
+                    "id": record.id,
+                    "courseName": record.courseName,
+                    "credits": record.credits,
+                    "score": record.score,
+                    "gradePoint": record.gradePoint,
+                    "semester": record.semester,
+                    "updatedAt": iso(record.updatedAt)
+                ] as [String: Any]
+            }
+        }
+        if prefs.ledgerSyncEnabled {
+            payload["ledger"] = ledgerForPush.map { entry in
+                [
+                    "id": entry.id,
+                    "title": entry.title,
+                    "amount": entry.amount,
+                    "isIncome": entry.isIncome,
+                    "category": entry.category,
+                    "note": entry.note,
+                    "date": iso(entry.date),
+                    "updatedAt": iso(entry.updatedAt)
+                ] as [String: Any]
+            }
+        }
+
+        try? await post(
+            Table.studyData,
+            rows: [payload],
+            token: token,
+            onConflict: "owner_id"
+        )
     }
 
     // MARK: Pull
@@ -503,6 +782,17 @@ final class CloudSyncService {
         prefs.timelineBackgroundOpacity = double(payload["timelineBackgroundOpacity"], fallback: prefs.timelineBackgroundOpacity)
         prefs.entrySortKeyRaw = string(payload["entrySortKeyRaw"], fallback: prefs.entrySortKeyRaw)
         prefs.entrySortAscending = boolean(payload["entrySortAscending"], fallback: prefs.entrySortAscending)
+        prefs.appearanceRaw = string(payload["appearanceRaw"], fallback: prefs.appearanceRaw)
+        prefs.openResourcesExternally = boolean(payload["openResourcesExternally"], fallback: prefs.openResourcesExternally)
+        prefs.gpaSyncEnabled = boolean(payload["gpaSyncEnabled"], fallback: prefs.gpaSyncEnabled)
+        prefs.ledgerSyncEnabled = boolean(payload["ledgerSyncEnabled"], fallback: prefs.ledgerSyncEnabled)
+        prefs.focusPlanMinutes = integer(payload["focusPlanMinutes"], fallback: prefs.focusPlanMinutes)
+        prefs.focusGlobalGraceSeconds = integer(payload["focusGlobalGraceSeconds"], fallback: prefs.focusGlobalGraceSeconds)
+        prefs.focusBreakSeconds = integer(payload["focusBreakSeconds"], fallback: prefs.focusBreakSeconds)
+        prefs.focusAutoForgive = boolean(payload["focusAutoForgive"], fallback: prefs.focusAutoForgive)
+        prefs.focusLeftWidget = string(payload["focusLeftWidget"], fallback: prefs.focusLeftWidget)
+        prefs.focusCenterWidget = string(payload["focusCenterWidget"], fallback: prefs.focusCenterWidget)
+        prefs.focusRightWidget = string(payload["focusRightWidget"], fallback: prefs.focusRightWidget)
         prefs.updatedAt = remoteDate
     }
 
@@ -542,7 +832,7 @@ final class CloudSyncService {
 
     // MARK: Push
 
-    private func pushAll(context: ModelContext, token: String, userID: String) async throws {
+    private func pushAll(context: ModelContext, token: String, userID: String, provider: String) async throws {
         let deviceID = DeviceIdentity.current
         try await pushPendingTombstones(token: token, userID: userID, deviceID: deviceID)
 
@@ -757,17 +1047,6 @@ final class CloudSyncService {
                 onConflict: "owner_id"
             )
         }
-        try await post(
-            Table.devices,
-            rows: [[
-                "owner_id": userID,
-                "device_id": deviceID,
-                "platform": "ios",
-                "last_seen_at": iso(.now)
-            ]],
-            token: token,
-            onConflict: "owner_id,device_id"
-        )
     }
 
     private func pushPendingTombstones(token: String, userID: String, deviceID: String) async throws {
@@ -823,13 +1102,25 @@ final class CloudSyncService {
             "timelineBackgroundImage": prefs.timelineBackgroundImage,
             "timelineBackgroundOpacity": prefs.timelineBackgroundOpacity,
             "entrySortKeyRaw": prefs.entrySortKeyRaw,
-            "entrySortAscending": prefs.entrySortAscending
+            "entrySortAscending": prefs.entrySortAscending,
+            "appearanceRaw": prefs.appearanceRaw,
+            "openResourcesExternally": prefs.openResourcesExternally,
+            "gpaSyncEnabled": prefs.gpaSyncEnabled,
+            "ledgerSyncEnabled": prefs.ledgerSyncEnabled,
+            "focusPlanMinutes": prefs.focusPlanMinutes,
+            "focusGlobalGraceSeconds": prefs.focusGlobalGraceSeconds,
+            "focusBreakSeconds": prefs.focusBreakSeconds,
+            "focusAutoForgive": prefs.focusAutoForgive,
+            "focusLeftWidget": prefs.focusLeftWidget,
+            "focusCenterWidget": prefs.focusCenterWidget,
+            "focusRightWidget": prefs.focusRightWidget
         ]
     }
 
     // MARK: HTTP
 
     private func get(_ table: String, token: String) async throws -> [[String: Any]] {
+        await DeveloperRuntime.delay()
         var components = URLComponents(url: tableURL(table), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "select", value: "*")
@@ -857,6 +1148,7 @@ final class CloudSyncService {
         onConflict: String
     ) async throws {
         guard !rows.isEmpty else { return }
+        await DeveloperRuntime.delay()
 
         var components = URLComponents(url: tableURL(table), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "on_conflict", value: onConflict)]
@@ -868,6 +1160,58 @@ final class CloudSyncService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
         request.httpBody = try JSONSerialization.data(withJSONObject: rows)
+
+        let (data, response) = try await urlSession.data(for: request)
+        try validate(response: response, data: data)
+    }
+
+    private func rpc(
+        _ function: String,
+        body: [String: Any],
+        token: String
+    ) async throws -> [String: Any] {
+        await DeveloperRuntime.delay()
+        var url = config.baseURL
+        url.appendPathComponent("v1")
+        url.appendPathComponent("rdb")
+        url.appendPathComponent("rest")
+        url.appendPathComponent("rpc")
+        url.appendPathComponent(function)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await urlSession.data(for: request)
+        try validate(response: response, data: data)
+
+        if let object = try? JSONSerialization.jsonObject(with: data),
+           let dict = object as? [String: Any] {
+            return dict
+        }
+        if let object = try? JSONSerialization.jsonObject(with: data),
+           let array = object as? [[String: Any]],
+           let first = array.first {
+            return first
+        }
+        return [:]
+    }
+
+    private func delete(
+        _ table: String,
+        query: [URLQueryItem],
+        token: String
+    ) async throws {
+        await DeveloperRuntime.delay()
+        var components = URLComponents(url: tableURL(table), resolvingAgainstBaseURL: false)!
+        components.queryItems = query
+        guard let url = components.url else { throw SyncError.server("无效的同步地址") }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await urlSession.data(for: request)
         try validate(response: response, data: data)
@@ -1090,3 +1434,25 @@ enum SyncTombstones {
         }
     }
 }
+
+// MARK: - Developer runtime
+
+enum DeveloperRuntime {
+    static let latencyKey = "lumen.dev.latency"
+    static let logLevelKey = "lumen.dev.logLevel"
+
+    static var latency: Double {
+        UserDefaults.standard.double(forKey: latencyKey)
+    }
+
+    static var logLevel: String {
+        UserDefaults.standard.string(forKey: logLevelKey) ?? "info"
+    }
+
+    static func delay() async {
+        let value = latency
+        guard value > 0 else { return }
+        try? await Task.sleep(nanoseconds: UInt64(value * 1_000_000_000))
+    }
+}
+

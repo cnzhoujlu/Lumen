@@ -3,19 +3,26 @@ import SwiftUI
 import SwiftData
 
 struct ToolsScreen: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query private var mistakes: [Mistake]
     @Query private var resources: [StudyResource]
     @Query private var courses: [Course]
 
-    private let columns = [GridItem(.flexible(), spacing: LumenSpacing.md),
-                           GridItem(.flexible(), spacing: LumenSpacing.md)]
+    private var isPad: Bool { horizontalSizeClass == .regular }
+
+    private var columns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(), spacing: LumenSpacing.md),
+            count: isPad ? 4 : 2
+        )
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                 HStack {
                     Text("工具")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.system(size: isPad ? 42 : 34, weight: .bold))
                         .foregroundStyle(Color.lumenInk)
                     Spacer()
                     GlobalSearchButton()
@@ -55,6 +62,34 @@ struct ToolsScreen: View {
                         accentKey: "mint",
                         route: .courseSettings
                     )
+                    ToolTile(
+                        title: "GPA 计算器",
+                        detail: "学分加权与成绩管理",
+                        symbol: "graduationcap.fill",
+                        accentKey: "violet",
+                        route: .gpaCalculator
+                    )
+                    ToolTile(
+                        title: "Lumen 账本",
+                        detail: "生活费规划与记账",
+                        symbol: "yensign.circle",
+                        accentKey: "amber",
+                        route: .ledger
+                    )
+                    ToolTile(
+                        title: "专注模式",
+                        detail: "横屏待机 · 失焦统计",
+                        symbol: "moon.stars.fill",
+                        accentKey: "blue",
+                        route: .focusSetup
+                    )
+                    ToolTile(
+                        title: "番茄钟",
+                        detail: "25 分钟专注 · 休息循环",
+                        symbol: "timer",
+                        accentKey: "coral",
+                        route: .pomodoro
+                    )
                 }
 
                 SectionHeader(title: "最近使用的资料")
@@ -80,7 +115,7 @@ struct ToolsScreen: View {
                     .lumenCard(padding: LumenSpacing.md)
                 }
             }
-            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.horizontal, isPad ? 28 : LumenSpacing.lg)
             .padding(.bottom, 168)
         }
         .background(LumenBackground())

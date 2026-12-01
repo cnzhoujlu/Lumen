@@ -178,6 +178,23 @@ extension View {
     func lumenHitTarget() -> some View {
         contentShape(Rectangle()).frame(minWidth: 44, minHeight: 44)
     }
+
+    /// On iPad, keep long reading/forms lines from stretching edge to edge.
+    /// iPhones are unaffected because the max width is larger than the screen.
+    func lumenAdaptivePage(maxWidth: CGFloat = 1180) -> some View {
+        modifier(LumenAdaptivePage(maxWidth: maxWidth))
+    }
+}
+
+private struct LumenAdaptivePage: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    let maxWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: horizontalSizeClass == .regular ? maxWidth : .infinity)
+            .frame(maxWidth: .infinity)
+    }
 }
 
 /// Hairline divider inset to the text column, used between rows of one group.
