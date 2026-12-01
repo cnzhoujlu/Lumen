@@ -3,7 +3,6 @@ import Combine
 
 // MARK: - Pomodoro
 
-@MainActor
 final class PomodoroStore: ObservableObject {
     enum Phase: String, CaseIterable, Identifiable {
         case focus

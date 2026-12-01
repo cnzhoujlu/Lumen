@@ -87,7 +87,7 @@ struct GPACalculatorView: View {
                                 editorRecord = record
                                 showEditor = true
                             } label: {
-                                GPArow(record)
+                                GPArow(record: record)
                             }
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
