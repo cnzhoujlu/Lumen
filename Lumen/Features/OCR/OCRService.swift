@@ -135,6 +135,22 @@ enum EntryExtractor {
     ) -> [EntryDraft] {
         let blocks = cluster(lines)
         var drafts: [EntryDraft] = []
+
+        // A single long notice is often split by Vision into several visual
+        // blocks (title, body, signature, contact). If the page has exactly
+        // one document title, keep it as one notice instead of emitting a card
+        // for every paragraph.
+        let titleBlocks = blocks.filter { hasNoticeTitle(OCRService.orderedText($0)) }
+        if titleBlocks.count <= 1, blocks.count > 1,
+           hasNoticeTitle(OCRService.orderedText(lines)),
+           let merged = draft(
+               from: OCRService.orderedText(lines),
+               reference: reference,
+               knownCourses: knownCourses
+           ) {
+            return [merged]
+        }
+
         for block in blocks {
             let text = OCRService.orderedText(block)
             if let draft = draft(from: text, reference: reference, knownCourses: knownCourses) {
@@ -168,12 +184,13 @@ enum EntryExtractor {
         let kind = detectKind(in: normalized)
 
         var title = ""
-        for line in lines {
-            if isMetadata(line) { continue }
-            let cleaned = cleanTitle(line)
-            if cleaned.count >= 2, cleaned.count <= 60 {
-                title = String(cleaned.prefix(40))
-                break
+        let titleCandidates = lines.filter { !isMetadata($0) && !isJunkTitle($0) }
+        if let noticeTitle = titleCandidates.first(where: { hasNoticeTitle($0) }) {
+            title = String(cleanTitle(noticeTitle).prefix(80))
+        } else if let first = titleCandidates.first {
+            let cleaned = cleanTitle(first)
+            if cleaned.count >= 2, cleaned.count <= 80 {
+                title = String(cleaned.prefix(80))
             }
         }
         if title.isEmpty {
@@ -209,6 +226,13 @@ enum EntryExtractor {
     /// explicit notice keyword. Also used for pasted text.
     static func noticeDrafts(from text: String, reference: Date) -> [EntryDraft] {
         let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        if hasNoticeTitle(normalized),
+           let merged = draft(from: normalized, reference: reference, knownCourses: []) {
+            var notice = merged
+            notice.kind = .notice
+            return [notice]
+        }
+
         let parts = normalized
             .components(separatedBy: "\n\n")
             .flatMap { $0.components(separatedBy: "\n") }
@@ -287,9 +311,49 @@ enum EntryExtractor {
         if trimmed.range(of: #"^(还剩|剩余|截止|截止时间|提交|提交方式|成绩|状态|时间|地点)[:：]?"#, options: .regularExpression) != nil {
             return true
         }
+        if isPublishLine(trimmed) { return true }
+        if isJunkTitle(trimmed) { return true }
         if deadlineHints.contains(where: { trimmed.hasPrefix($0) }) { return true }
         if platformKeywords.contains(where: { trimmed == $0.0 }) { return true }
         return false
+    }
+
+    /// A document heading rather than a salutation/signature/contact line.
+    private static func hasNoticeTitle(_ text: String) -> Bool {
+        let cleaned = cleanTitle(text)
+        guard cleaned.count >= 6 else { return false }
+        if cleaned.contains("关于"), cleaned.contains("通知") || cleaned.contains("公告") || cleaned.contains("通告") {
+            return true
+        }
+        if cleaned.hasSuffix("通知") || cleaned.hasSuffix("公告") || cleaned.hasSuffix("通告") {
+            return cleaned.count >= 8
+        }
+        return false
+    }
+
+    private static func isJunkTitle(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasSuffix("：") || trimmed.hasSuffix(":") { return true }
+        let prefixes = [
+            "全体", "校内各", "各单位", "各位", "亲爱的", "联系人", "联系电话",
+            "党委", "团委", "共青团", "宣传部", "学生会", "研究生会", "班级",
+            "2026年", "2025年", "2027年"
+        ]
+        if prefixes.contains(where: { trimmed.hasPrefix($0) }) { return true }
+        if trimmed.contains("联系电话") || trimmed.contains("联系方式") { return true }
+        if trimmed.range(of: #"^\d{4}[年\-/]\d{1,2}[月\-/]\d{1,2}日?$"#, options: .regularExpression) != nil {
+            return true
+        }
+        return false
+    }
+
+    /// Timestamp lines at the top of a notice (publish time), not the event time.
+    private static func isPublishLine(_ line: String) -> Bool {
+        guard line.range(of: #"\d{4}[年\-/]\d{1,2}[月\-/]\d{1,2}"#, options: .regularExpression) != nil else {
+            return false
+        }
+        return line.contains("团委") || line.contains("发布") || line.contains("来源")
+            || line.contains("公众号") || line.contains("编辑")
     }
 
     private static func cleanTitle(_ line: String) -> String {
@@ -303,31 +367,33 @@ enum EntryExtractor {
 
     private static func parseDeadline(in text: String, reference: Date) -> (date: Date, minute: Int)? {
         let calendar = Calendar.current
+        let lines = text
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
 
-        // 1. Explicit absolute date + time: 2026-12-03 18:00 / 12月3日 18:00
-        if let match = firstMatch(
-            #"(\d{4})[\-/年](\d{1,2})[\-/月](\d{1,2})日?\s*(\d{1,2})[:：](\d{2})"#,
-            in: text
-        ) {
-            var components = DateComponents()
-            components.year = Int(match[0])
-            components.month = Int(match[1])
-            components.day = Int(match[2])
-            if let date = calendar.date(from: components) {
-                return (calendar.startOfDay(for: date), Int(match[3])! * 60 + Int(match[4])!)
+        // Prefer an explicit activity/deadline label. A notice usually has
+        // "一、活动时间" followed by the real date, while the publishing
+        // timestamp at the top is not the event time.
+        let labels = ["活动时间", "演出时间", "举办时间", "开始时间", "考试时间", "截止时间", "提交时间", "报名时间", "时间", "日期"]
+        for (index, line) in lines.enumerated() {
+            guard !isPublishLine(line),
+                  labels.contains(where: { line.contains($0) }) else { continue }
+            let next = index + 1 < lines.count ? " " + lines[index + 1] : ""
+            if let value = absoluteDateTime(in: line + next, reference: reference) {
+                return value
             }
         }
 
-        if let match = firstMatch(#"(\d{1,2})[月/\-](\d{1,2})日?\s*(\d{1,2})[:：](\d{2})"#, in: text) {
-            var components = calendar.dateComponents([.year], from: reference)
-            components.month = Int(match[0])
-            components.day = Int(match[1])
-            if let date = calendar.date(from: components) {
-                return (calendar.startOfDay(for: date), Int(match[2])! * 60 + Int(match[3])!)
+        // Then any non-publishing line that carries a full date.
+        let candidates = lines.filter { !isPublishLine($0) }
+        for line in candidates {
+            if let value = absoluteDateTime(in: line, reference: reference) {
+                return value
             }
         }
 
-        // 2. Relative words: 今天/明天/后天 + time
+        // Relative words: 今天/明天/后天 + time.
         if let match = firstMatch(#"(今天|明天|后天|今晚|明晚)\s*(\d{1,2})[:：](\d{2})"#, in: text) {
             let dayOffset: Int
             switch match[0] {
@@ -339,7 +405,7 @@ enum EntryExtractor {
             return (base, Int(match[1])! * 60 + Int(match[2])!)
         }
 
-        // 3. Countdown: 还剩 2 天 3 小时 10 分
+        // Countdown: 还剩 2 天 3 小时 10 分.
         if let match = firstMatch(#"(?:还剩|剩余|还有)\s*(?:(\d+)\s*天)?\s*(?:(\d+)\s*(?:小时|时))?\s*(?:(\d+)\s*分)?"#, in: text) {
             let days = Int(match[0]) ?? 0
             let hours = Int(match[1]) ?? 0
@@ -352,15 +418,62 @@ enum EntryExtractor {
             }
         }
 
-        // 4. Bare time (assume today, roll over if already past)
-        if let match = firstMatch(#"(?:截止|due)?\s*(\d{1,2})[:：](\d{2})"#, in: text) {
-            let minute = Int(match[0])! * 60 + Int(match[1])!
-            var day = calendar.startOfDay(for: reference)
-            let nowMinute = calendar.component(.hour, from: reference) * 60 + calendar.component(.minute, from: reference)
-            if minute < nowMinute {
-                day = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+        // Bare time only when there is an explicit deadline/time label.
+        if labels.contains(where: { text.contains($0) }) || deadlineHints.contains(where: { text.contains($0) }) {
+            if let match = firstMatch(#"(?:(\d{1,2})[:：](\d{2}))"#, in: text) {
+                let minute = Int(match[0])! * 60 + Int(match[1])!
+                var day = calendar.startOfDay(for: reference)
+                let nowMinute = calendar.component(.hour, from: reference) * 60 + calendar.component(.minute, from: reference)
+                if minute < nowMinute {
+                    day = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+                }
+                return (day, minute)
             }
-            return (day, minute)
+        }
+
+        return nil
+    }
+
+    private static func absoluteDateTime(in text: String, reference: Date) -> (date: Date, minute: Int)? {
+        let calendar = Calendar.current
+
+        if let match = firstMatch(
+            #"(\d{4})\s*[年\-/]\s*(\d{1,2})\s*[月\-/]\s*(\d{1,2})\s*日?[^\d]{0,20}(\d{1,2})\s*[:：]\s*(\d{2})"#,
+            in: text
+        ) {
+            var components = DateComponents()
+            components.year = Int(match[0])
+            components.month = Int(match[1])
+            components.day = Int(match[2])
+            if let date = calendar.date(from: components) {
+                return (calendar.startOfDay(for: date), Int(match[3])! * 60 + Int(match[4])!)
+            }
+        }
+
+        if let match = firstMatch(
+            #"(\d{1,2})\s*[月\-/]\s*(\d{1,2})\s*日?[^\d]{0,20}(\d{1,2})\s*[:：]\s*(\d{2})"#,
+            in: text
+        ) {
+            var components = calendar.dateComponents([.year], from: reference)
+            components.month = Int(match[0])
+            components.day = Int(match[1])
+            if let date = calendar.date(from: components) {
+                return (calendar.startOfDay(for: date), Int(match[2])! * 60 + Int(match[3])!)
+            }
+        }
+
+        // Date-only; use the first clock time in the same candidate if any.
+        if let match = firstMatch(
+            #"(\d{4})\s*[年\-/]\s*(\d{1,2})\s*[月\-/]\s*(\d{1,2})\s*日?"#,
+            in: text
+        ) {
+            var components = DateComponents()
+            components.year = Int(match[0])
+            components.month = Int(match[1])
+            components.day = Int(match[2])
+            if let date = calendar.date(from: components) {
+                return (calendar.startOfDay(for: date), 18 * 60)
+            }
         }
 
         return nil
