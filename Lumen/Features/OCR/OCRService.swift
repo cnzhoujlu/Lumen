@@ -80,6 +80,8 @@ enum EntryDraftKind: String, CaseIterable, Identifiable {
     case assignment
     case exam
     case notice
+    case schedule
+    case course
 
     var id: String { rawValue }
 
@@ -88,6 +90,8 @@ enum EntryDraftKind: String, CaseIterable, Identifiable {
         case .assignment: return "作业"
         case .exam: return "考试"
         case .notice: return "通知"
+        case .schedule: return "日程"
+        case .course: return "课程"
         }
     }
 }
@@ -99,8 +103,19 @@ struct EntryDraft: Identifiable {
     var courseName: String = ""
     var dueDate: Date
     var dueMinute: Int
+    var endMinute: Int?
+    var location: String = ""
     var notes: String = ""
     var sourcePlatform: String = ""
+    var colorKey: String = "blue"
+    var colorHex: String = ""
+    var teacher: String = ""
+    var room: String = ""
+    var weekdays: [Int] = []
+    var startPeriod: Int = 1
+    var endPeriod: Int = 2
+    var startWeek: Int = 1
+    var endWeek: Int = 16
 }
 
 enum EntryExtractor {
@@ -217,6 +232,8 @@ enum EntryExtractor {
             courseName: knownCourses.first(where: { normalized.contains($0) }) ?? "",
             dueDate: dueDate,
             dueMinute: dueMinute,
+            endMinute: nil,
+            location: "",
             notes: notes.joined(separator: "\n"),
             sourcePlatform: platform ?? ""
         )
@@ -301,6 +318,8 @@ enum EntryExtractor {
         case .assignment: return 23 * 60 + 59
         case .exam: return 9 * 60
         case .notice: return 18 * 60
+        case .schedule: return 9 * 60
+        case .course: return 8 * 60
         }
     }
 

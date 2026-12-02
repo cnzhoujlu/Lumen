@@ -143,6 +143,10 @@
 			isa = PBXBuildFile;
 			fileRef = 60147A0D70D71ED0E7D27094 /* OCRService.swift */;
 		};
+		339B1529DFAE3961E79D0DD2 /* PromptImport.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A1B45B413BC54EC7477C8469 /* PromptImport.swift */;
+		};
 		75D6857256195CF347F5D0FB /* ScreenshotImportView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DA0F321C6D9A40235AA8E951 /* ScreenshotImportView.swift */;
@@ -517,6 +521,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "OCRService.swift";
+			sourceTree = "<group>";
+		};
+		A1B45B413BC54EC7477C8469 /* PromptImport.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "PromptImport.swift";
 			sourceTree = "<group>";
 		};
 		DA0F321C6D9A40235AA8E951 /* ScreenshotImportView.swift */ = {
@@ -916,6 +926,7 @@
 			isa = PBXGroup;
 			children = (
 				60147A0D70D71ED0E7D27094,
+				A1B45B413BC54EC7477C8469,
 				DA0F321C6D9A40235AA8E951,
 				F0A16BFADEC177AB06BA8B66,
 			);
@@ -1291,6 +1302,7 @@
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
 				B4EE49608B64EC89EF59A294,
+				339B1529DFAE3961E79D0DD2,
 				75D6857256195CF347F5D0FB,
 				0542E526D6785E81AA334719,
 				E6A61EFC895D2991B0B2F2D5,
