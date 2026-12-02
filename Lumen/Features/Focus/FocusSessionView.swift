@@ -134,11 +134,12 @@ struct FocusRunView: View {
     private var leftKind: FocusWidgetKind { FocusWidgetKind(rawValue: prefs?.focusLeftWidget ?? "") ?? .assignment }
     private var centerKind: FocusWidgetKind { FocusWidgetKind(rawValue: prefs?.focusCenterWidget ?? "") ?? .clock }
     private var rightKind: FocusWidgetKind { FocusWidgetKind(rawValue: prefs?.focusRightWidget ?? "") ?? .exam }
+    private var accent: Color { Color.lumenAccent(prefs?.focusAccentKey ?? "blue") }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                FocusBackground()
+                FocusBackground(style: prefs?.focusBackgroundKey ?? "midnight")
 
                 VStack(spacing: 0) {
                     topBar
@@ -245,6 +246,19 @@ struct FocusRunView: View {
         }
     }
 
+    private static func clockText(_ date: Date, prefs: AppPreferences?) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeZone = .autoupdatingCurrent
+        let seconds = prefs?.focusShowSeconds ?? true
+        if prefs?.focusClock24h == false {
+            formatter.dateFormat = seconds ? "h:mm:ss a" : "h:mm a"
+        } else {
+            formatter.dateFormat = seconds ? "HH:mm:ss" : "HH:mm"
+        }
+        return formatter.string(from: date)
+    }
+
     private var bottomBar: some View {
         HStack {
             Text(launch.title)
@@ -332,10 +346,13 @@ struct FocusRunView: View {
         case .clock:
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 VStack(spacing: 6) {
-                    Text(timeline.date.formatted(date: .omitted, time: .standard))
+                    Text(Self.clockText(timeline.date, prefs: prefs))
                         .font(.system(size: 58, weight: .thin, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.45)
+                        .allowsTightening(true)
                     Text(timeline.date.formatted(date: .long, time: .omitted))
                         .font(.caption)
                         .foregroundStyle(Color.white.opacity(0.4))
@@ -373,7 +390,7 @@ struct FocusRunView: View {
                     .stroke(Color.white.opacity(0.08), lineWidth: 6)
                 Circle()
                     .trim(from: 0, to: min(focusedSeconds / Double(plannedSeconds), 1))
-                    .stroke(Color.lumenAccent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 2) {
                     Text(focusClock(focusedSeconds))
@@ -533,12 +550,21 @@ private struct FocusReasonSheet: View {
 // MARK: - Background
 
 private struct FocusBackground: View {
+    let style: String
     @State private var glow = false
+
+    private var colors: [Color] {
+        switch style {
+        case "ocean": return [Color(hex: 0x050B12), Color(hex: 0x0A1B2A), Color(hex: 0x061018)]
+        case "forest": return [Color(hex: 0x050B08), Color(hex: 0x0C1B12), Color(hex: 0x07100C)]
+        default: return [Color(hex: 0x05070B), Color(hex: 0x0A1418), Color(hex: 0x060A08)]
+        }
+    }
 
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: 0x05070B), Color(hex: 0x0A1418), Color(hex: 0x060A08)],
+                colors: colors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

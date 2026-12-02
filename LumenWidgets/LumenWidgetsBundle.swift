@@ -6,6 +6,7 @@ struct LumenWidgetsBundle: WidgetBundle {
     var body: some Widget {
         CountdownWidget()
         LumenAgendaWidget()
+        LumenSmartWidget()
         CountdownLiveActivity()
     }
 }

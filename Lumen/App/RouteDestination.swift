@@ -74,6 +74,12 @@ struct RouteDestination: View {
             PomodoroView()
         case .tokenAssistant:
             TokenAssistantView()
+        case .skillAssistant:
+            SkillAssistantView()
+        case .skillDetail(let skill):
+            SkillDetailView(skill: skill)
+        case .cinelife:
+            CinelifeView()
         case .focusSummary(let id):
             FocusSummaryView(sessionID: id)
         case .accountSecurity:

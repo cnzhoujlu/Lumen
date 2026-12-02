@@ -49,20 +49,6 @@ struct ToolsScreen: View {
                         route: .resourceLibrary
                     )
                     ToolTile(
-                        title: "识图导入",
-                        detail: "从截图识别作业与考试",
-                        symbol: "text.viewfinder",
-                        accentKey: "violet",
-                        route: .ocrImport
-                    )
-                    ToolTile(
-                        title: "课程表",
-                        detail: "\(courses.count) 门课程",
-                        symbol: "calendar.badge.clock",
-                        accentKey: "mint",
-                        route: .courseSettings
-                    )
-                    ToolTile(
                         title: "GPA 计算器",
                         detail: "学分加权与成绩管理",
                         symbol: "graduationcap.fill",
@@ -96,6 +82,20 @@ struct ToolsScreen: View {
                         symbol: "gauge.with.dots.needle.50percent",
                         accentKey: "violet",
                         route: .tokenAssistant
+                    )
+                    ToolTile(
+                        title: "Skill 助手",
+                        detail: "发现、复制与管理 AI Skill",
+                        symbol: "sparkles",
+                        accentKey: "mint",
+                        route: .skillAssistant
+                    )
+                    ToolTile(
+                        title: "Cinelife",
+                        detail: "影视记录 · 评分 · 统计",
+                        symbol: "film.stack",
+                        accentKey: "amber",
+                        route: .cinelife
                     )
                 }
 

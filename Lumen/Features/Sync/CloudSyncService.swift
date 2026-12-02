@@ -869,6 +869,10 @@ final class CloudSyncService {
         prefs.focusLeftWidget = string(payload["focusLeftWidget"], fallback: prefs.focusLeftWidget)
         prefs.focusCenterWidget = string(payload["focusCenterWidget"], fallback: prefs.focusCenterWidget)
         prefs.focusRightWidget = string(payload["focusRightWidget"], fallback: prefs.focusRightWidget)
+        prefs.focusClock24h = boolean(payload["focusClock24h"], fallback: prefs.focusClock24h)
+        prefs.focusShowSeconds = boolean(payload["focusShowSeconds"], fallback: prefs.focusShowSeconds)
+        prefs.focusAccentKey = string(payload["focusAccentKey"], fallback: prefs.focusAccentKey)
+        prefs.focusBackgroundKey = string(payload["focusBackgroundKey"], fallback: prefs.focusBackgroundKey)
         prefs.updatedAt = remoteDate
     }
 
@@ -1235,7 +1239,11 @@ final class CloudSyncService {
             "focusAutoForgive": prefs.focusAutoForgive,
             "focusLeftWidget": prefs.focusLeftWidget,
             "focusCenterWidget": prefs.focusCenterWidget,
-            "focusRightWidget": prefs.focusRightWidget
+            "focusRightWidget": prefs.focusRightWidget,
+            "focusClock24h": prefs.focusClock24h,
+            "focusShowSeconds": prefs.focusShowSeconds,
+            "focusAccentKey": prefs.focusAccentKey,
+            "focusBackgroundKey": prefs.focusBackgroundKey
         ]
     }
 

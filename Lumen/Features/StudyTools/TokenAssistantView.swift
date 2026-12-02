@@ -106,7 +106,8 @@ struct TokenAssistantView: View {
             let average = values.map { $0.0 }.reduce(0, +) / Double(values.count)
             return "\(String(format: "%.0f", average))%"
         }
-        return "\(String(format: "%.2f", values.map { $0.0 }.reduce(0, +))) \(unit)"
+        let displayUnit = unit == "CNY" ? "¥" : unit
+        return "\(String(format: "%.2f", values.map { $0.0 }.reduce(0, +))) \(displayUnit)"
     }
 
     private func providerCard(_ provider: TokenProvider) -> some View {

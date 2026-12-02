@@ -166,6 +166,45 @@ struct HomeScreen: View {
         } else {
             WidgetSnapshotStore.write(nil)
         }
+
+        var items: [WidgetFeedItem] = []
+        for assignment in pendingAssignments.prefix(4) {
+            items.append(
+                WidgetFeedItem(
+                    id: "assignment-\(assignment.id)",
+                    kind: "assignment",
+                    title: assignment.title,
+                    subtitle: "作业 · \(assignment.effectiveCourseName)",
+                    target: assignment.dueDateTime,
+                    accent: "blue"
+                )
+            )
+        }
+        for exam in pendingExams.prefix(4) {
+            items.append(
+                WidgetFeedItem(
+                    id: "exam-\(exam.id)",
+                    kind: "exam",
+                    title: exam.title,
+                    subtitle: "考试 · \(exam.effectiveCourseName)",
+                    target: exam.startDateTime,
+                    accent: "violet"
+                )
+            )
+        }
+        for notice in noticesToShow.prefix(4) {
+            items.append(
+                WidgetFeedItem(
+                    id: "notice-\(notice.id)",
+                    kind: "notice",
+                    title: notice.title,
+                    subtitle: "通知 · \(notice.urgencyLabel)",
+                    target: notice.deadlineDateTime,
+                    accent: "amber"
+                )
+            )
+        }
+        WidgetFeedStore.writeItems(items.sorted { ($0.target ?? .distantFuture) < ($1.target ?? .distantFuture) })
     }
 
     // MARK: Header
@@ -529,6 +568,10 @@ private struct ScheduleHeroCard: View {
         Calendar.current.date(bySettingHour: item.startMinute / 60, minute: item.startMinute % 60, second: 0, of: item.date) ?? item.date
     }
 
+    private var endTarget: Date {
+        Calendar.current.date(bySettingHour: item.endMinute / 60, minute: item.endMinute % 60, second: 0, of: item.date) ?? item.date
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
             HStack(spacing: 6) {
@@ -558,10 +601,16 @@ private struct ScheduleHeroCard: View {
             Spacer(minLength: 0)
 
             if item.isCurrent {
-                Text(item.timeLabel)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(accent)
-                    .monospacedDigit()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.kind == .course ? "距离下课" : "距离结束")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                    CountdownText(
+                        target: endTarget,
+                        font: .system(size: 28, weight: .bold, design: .rounded),
+                        tint: accent
+                    )
+                }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("距开始")

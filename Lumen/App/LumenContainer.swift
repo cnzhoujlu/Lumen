@@ -18,6 +18,7 @@ enum LumenSchema {
         LedgerEntry.self,
         LedgerBudget.self,
         FocusSessionRecord.self,
+        CineEntry.self,
         AppPreferences.self
     ]
 

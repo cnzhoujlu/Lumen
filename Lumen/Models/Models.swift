@@ -724,6 +724,10 @@ final class AppPreferences {
     var focusLeftWidget: String = "assignment"
     var focusCenterWidget: String = "clock"
     var focusRightWidget: String = "exam"
+    var focusClock24h: Bool = true
+    var focusShowSeconds: Bool = true
+    var focusAccentKey: String = "blue"
+    var focusBackgroundKey: String = "midnight"
 
     var updatedAt: Date = Date.now
 
@@ -776,6 +780,10 @@ final class AppPreferences {
         focusLeftWidget = "assignment"
         focusCenterWidget = "clock"
         focusRightWidget = "exam"
+        focusClock24h = true
+        focusShowSeconds = true
+        focusAccentKey = "blue"
+        focusBackgroundKey = "midnight"
         updatedAt = .now
     }
 
@@ -975,6 +983,67 @@ final class FocusSessionRecord {
         self.reasons = reasons
         self.completed = completed
         self.createdAt = createdAt
+    }
+}
+
+// MARK: - Cinelife
+
+@Model
+final class CineEntry {
+    @Attribute(.unique) var id: String
+    var title: String
+    var alias: String
+    var year: Int
+    var nation: String
+    var mediaTypeRaw: String
+    var directors: [String]
+    var actors: [String]
+    var tags: [String]
+    var presetRating: Double?
+    var watchDate: Date?
+    var watchMethod: String
+    var userRating: Double?
+    var watchCount: Int
+    var notes: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        alias: String = "",
+        year: Int = Calendar.current.component(.year, from: .now),
+        nation: String = "",
+        mediaType: String = "mov",
+        directors: [String] = [],
+        actors: [String] = [],
+        tags: [String] = [],
+        presetRating: Double? = nil,
+        watchDate: Date? = nil,
+        watchMethod: String = "",
+        userRating: Double? = nil,
+        watchCount: Int = 1,
+        notes: String = "",
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.title = title
+        self.alias = alias
+        self.year = year
+        self.nation = nation
+        self.mediaTypeRaw = mediaType
+        self.directors = directors
+        self.actors = actors
+        self.tags = tags
+        self.presetRating = presetRating
+        self.watchDate = watchDate
+        self.watchMethod = watchMethod
+        self.userRating = userRating
+        self.watchCount = watchCount
+        self.notes = notes
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 

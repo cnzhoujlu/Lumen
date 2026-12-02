@@ -281,6 +281,24 @@ private struct FocusSettingsForm: View {
             }
 
             Section {
+                Toggle("24 小时制", isOn: $prefs.focusClock24h)
+                Toggle("时钟显示秒", isOn: $prefs.focusShowSeconds)
+                Picker("强调色", selection: $prefs.focusAccentKey) {
+                    Text("蓝色").tag("blue")
+                    Text("薄荷").tag("mint")
+                    Text("紫色").tag("violet")
+                    Text("琥珀").tag("amber")
+                }
+                Picker("背景", selection: $prefs.focusBackgroundKey) {
+                    Text("午夜").tag("midnight")
+                    Text("海洋").tag("ocean")
+                    Text("森林").tag("forest")
+                }
+            } header: {
+                Text("待机外观")
+            }
+
+            Section {
                 ForEach(prefs.focusReasons.indices, id: \.self) { index in
                     TextField(
                         "失焦理由",

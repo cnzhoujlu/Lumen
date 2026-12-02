@@ -191,6 +191,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7C2B555672C6E64C12C2B231 /* FileStore.swift */;
 		};
+		D5C0D9BF01F8DC7CE07AECC7 /* CinelifeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7257012ECF7B9CACAC8D7D41 /* CinelifeView.swift */;
+		};
 		ECD48F7265E96F1CFF9D47A3 /* GPAView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 916F0041364C01C0677E3A0D /* GPAView.swift */;
@@ -202,6 +206,10 @@
 		82A81CCF5543772F9EBEE222 /* PomodoroView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 18F34953E137DAB83CF22438 /* PomodoroView.swift */;
+		};
+		0DB7D6B87B0C573EFDA01C8E /* SkillAssistantView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
 		};
 		76767DA161306ECD8FCA0F17 /* TokenAssistantView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -262,6 +270,10 @@
 		87411DC47EC85EC12D92601E /* CountdownWidget.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 724654BFA81DE4E03D8D3C93 /* CountdownWidget.swift */;
+		};
+		D57D1777BE405A89D6EA1B8F /* LumenSmartWidget.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9FF2CBD58EE8E99F8A637CB /* LumenSmartWidget.swift */;
 		};
 		6821E5A846F6ABAC38EA3698 /* LumenWidgetsBundle.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -595,6 +607,12 @@
 			path = "FileStore.swift";
 			sourceTree = "<group>";
 		};
+		7257012ECF7B9CACAC8D7D41 /* CinelifeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CinelifeView.swift";
+			sourceTree = "<group>";
+		};
 		916F0041364C01C0677E3A0D /* GPAView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -611,6 +629,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "PomodoroView.swift";
+			sourceTree = "<group>";
+		};
+		14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "SkillAssistantView.swift";
 			sourceTree = "<group>";
 		};
 		7CA20887B5191D2C3450F520 /* TokenAssistantView.swift */ = {
@@ -695,6 +719,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "CountdownWidget.swift";
+			sourceTree = "<group>";
+		};
+		A9FF2CBD58EE8E99F8A637CB /* LumenSmartWidget.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LumenSmartWidget.swift";
 			sourceTree = "<group>";
 		};
 		BD86A76B802ACDE911B4FCDF /* LumenWidgetsBundle.swift */ = {
@@ -985,9 +1015,11 @@
 		8E704D4A894C09A546AB6FE7 /* StudyTools */ = {
 			isa = PBXGroup;
 			children = (
+				7257012ECF7B9CACAC8D7D41,
 				916F0041364C01C0677E3A0D,
 				6041699B0EC419C613BBA246,
 				18F34953E137DAB83CF22438,
+				14784019BA566D0A6BE03E95,
 				7CA20887B5191D2C3450F520,
 				E37DC263C38DD74AC98A15BD,
 				9FC56CFE9AB7716A0B915DAB,
@@ -1110,6 +1142,7 @@
 			children = (
 				5DDB5532D1FD08EF2DDE8D0F,
 				724654BFA81DE4E03D8D3C93,
+				A9FF2CBD58EE8E99F8A637CB,
 				BD86A76B802ACDE911B4FCDF,
 			);
 			name = LumenWidgets;
@@ -1314,9 +1347,11 @@
 				5AA6F2DB0BBB91F7C08342A4,
 				76C7C70439D4B95C96DD362B,
 				0BADCDF00020EB6E9337BA15,
+				D5C0D9BF01F8DC7CE07AECC7,
 				ECD48F7265E96F1CFF9D47A3,
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
+				0DB7D6B87B0C573EFDA01C8E,
 				76767DA161306ECD8FCA0F17,
 				9FC387314148C270660EDF7C,
 				19C2246155CC951BDA9D14E3,
@@ -1338,6 +1373,7 @@
 				74550A3FCCD332646AF465CC,
 				5E39A5FF987D99943B4D1173,
 				87411DC47EC85EC12D92601E,
+				D57D1777BE405A89D6EA1B8F,
 				6821E5A846F6ABAC38EA3698,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

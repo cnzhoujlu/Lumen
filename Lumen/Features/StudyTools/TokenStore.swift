@@ -114,6 +114,12 @@ final class TokenStore: ObservableObject {
         }
         refreshing = false
         evaluateAlerts()
+
+        let tokens = TokenProviders.all.compactMap { provider -> WidgetToken? in
+            guard let result = results[provider.id], let balance = result.balance else { return nil }
+            return WidgetToken(id: provider.id, name: provider.name, balance: balance, currency: result.currency)
+        }
+        WidgetFeedStore.writeTokens(tokens)
     }
 
     func refresh(_ provider: TokenProvider) async {
@@ -127,7 +133,7 @@ final class TokenStore: ObservableObject {
                 results[provider.id] = TokenResult(
                     id: provider.id,
                     balance: value.balance,
-                    currency: value.currency,
+                    currency: Self.normalizeCurrency(value.currency),
                     summary: value.summary,
                     updatedAt: .now,
                     error: value.balance == nil ? "未识别到方舟配额字段" : nil
@@ -161,7 +167,7 @@ final class TokenStore: ObservableObject {
             results[provider.id] = TokenResult(
                 id: provider.id,
                 balance: parsed.balance,
-                currency: parsed.currency,
+                currency: Self.normalizeCurrency(parsed.currency),
                 summary: parsed.summary,
                 updatedAt: .now,
                 error: parsed.error ?? (parsed.balance == nil ? "未识别到余额字段，请查看原始返回" : nil)
@@ -235,6 +241,15 @@ final class TokenStore: ObservableObject {
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request) { _ in }
+    }
+
+    private static func normalizeCurrency(_ raw: String) -> String {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if value.isEmpty { return "" }
+        if value == "%" { return "%" }
+        if ["CNY", "RMB", "¥", "￥", "CNH", "YUAN"].contains(value) { return "CNY" }
+        if ["USD", "$", "US$", "US DOLLAR"].contains(value) { return "USD" }
+        return value
     }
 
     private struct Parsed {
