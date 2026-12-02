@@ -720,7 +720,7 @@ final class AppPreferences {
     var focusGlobalGraceSeconds: Int = 15
     var focusBreakSeconds: Int = 60
     var focusAutoForgive: Bool = true
-    var focusReasons: [String] = ["我在使用 AI", "我有重要消息", "查资料", "接电话"]
+    var focusReasons: [String] = ["我在使用电脑", "我有重要消息", "查资料", "接电话"]
     var focusLeftWidget: String = "assignment"
     var focusCenterWidget: String = "clock"
     var focusRightWidget: String = "exam"
@@ -776,7 +776,7 @@ final class AppPreferences {
         focusGlobalGraceSeconds = 15
         focusBreakSeconds = 60
         focusAutoForgive = true
-        focusReasons = ["我在使用 AI", "我有重要消息", "查资料", "接电话"]
+        focusReasons = ["我在使用电脑", "我有重要消息", "查资料", "接电话"]
         focusLeftWidget = "assignment"
         focusCenterWidget = "clock"
         focusRightWidget = "exam"

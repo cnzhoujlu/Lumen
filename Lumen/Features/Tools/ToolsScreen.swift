@@ -77,20 +77,6 @@ struct ToolsScreen: View {
                         route: .pomodoro
                     )
                     ToolTile(
-                        title: "Token 助手",
-                        detail: "本地 API 余额聚合",
-                        symbol: "gauge.with.dots.needle.50percent",
-                        accentKey: "violet",
-                        route: .tokenAssistant
-                    )
-                    ToolTile(
-                        title: "Skill 助手",
-                        detail: "发现、复制与管理 AI Skill",
-                        symbol: "sparkles",
-                        accentKey: "mint",
-                        route: .skillAssistant
-                    )
-                    ToolTile(
                         title: "Cinelife",
                         detail: "影视记录 · 评分 · 统计",
                         symbol: "film.stack",

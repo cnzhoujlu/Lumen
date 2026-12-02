@@ -54,8 +54,6 @@ struct RouteDestination: View {
             ReadingSettingsView()
         case .developerPreview:
             DeveloperPreviewView()
-        case .aiSettings:
-            AISettingsView()
         case .aboutLumen:
             AboutLumenView()
         case .sdkList:
@@ -76,12 +74,6 @@ struct RouteDestination: View {
             FocusSettingsView()
         case .pomodoro:
             PomodoroView()
-        case .tokenAssistant:
-            TokenAssistantView()
-        case .skillAssistant:
-            SkillAssistantView()
-        case .skillDetail(let skill):
-            SkillDetailView(skill: skill)
         case .cinelife:
             CinelifeView()
         case .focusSummary(let id):

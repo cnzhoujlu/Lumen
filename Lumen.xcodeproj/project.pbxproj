@@ -139,14 +139,6 @@
 			isa = PBXBuildFile;
 			fileRef = B52DBDD6C961A0D5950C68C4 /* MistakePaperView.swift */;
 		};
-		F3E1BBDF29DB4155AC414DCC /* AIService.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = 437FE26B9000BB9832F8E306 /* AIService.swift */;
-		};
-		3FC78EF53362E6EFD2A85660 /* AISettingsView.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = 161EAACC984386635A9AF79E /* AISettingsView.swift */;
-		};
 		B4EE49608B64EC89EF59A294 /* OCRService.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 60147A0D70D71ED0E7D27094 /* OCRService.swift */;
@@ -218,26 +210,6 @@
 		82A81CCF5543772F9EBEE222 /* PomodoroView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 18F34953E137DAB83CF22438 /* PomodoroView.swift */;
-		};
-		0DB7D6B87B0C573EFDA01C8E /* SkillAssistantView.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
-		};
-		76767DA161306ECD8FCA0F17 /* TokenAssistantView.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = 7CA20887B5191D2C3450F520 /* TokenAssistantView.swift */;
-		};
-		9FC387314148C270660EDF7C /* TokenKeychain.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = E37DC263C38DD74AC98A15BD /* TokenKeychain.swift */;
-		};
-		19C2246155CC951BDA9D14E3 /* TokenStore.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = 9FC56CFE9AB7716A0B915DAB /* TokenStore.swift */;
-		};
-		BC1459849E3DE03CE6F076E7 /* TokenVolcengine.swift in Sources */ = {
-			isa = PBXBuildFile;
-			fileRef = D0383E960EC718470F6149F7 /* TokenVolcengine.swift */;
 		};
 		D2B9451C0653B1B0333748E5 /* CloudSyncService.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -541,18 +513,6 @@
 			path = "MistakePaperView.swift";
 			sourceTree = "<group>";
 		};
-		437FE26B9000BB9832F8E306 /* AIService.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "AIService.swift";
-			sourceTree = "<group>";
-		};
-		161EAACC984386635A9AF79E /* AISettingsView.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "AISettingsView.swift";
-			sourceTree = "<group>";
-		};
 		60147A0D70D71ED0E7D27094 /* OCRService.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -659,36 +619,6 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "PomodoroView.swift";
-			sourceTree = "<group>";
-		};
-		14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "SkillAssistantView.swift";
-			sourceTree = "<group>";
-		};
-		7CA20887B5191D2C3450F520 /* TokenAssistantView.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "TokenAssistantView.swift";
-			sourceTree = "<group>";
-		};
-		E37DC263C38DD74AC98A15BD /* TokenKeychain.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "TokenKeychain.swift";
-			sourceTree = "<group>";
-		};
-		9FC56CFE9AB7716A0B915DAB /* TokenStore.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "TokenStore.swift";
-			sourceTree = "<group>";
-		};
-		D0383E960EC718470F6149F7 /* TokenVolcengine.swift */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = "TokenVolcengine.swift";
 			sourceTree = "<group>";
 		};
 		BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */ = {
@@ -985,8 +915,6 @@
 		30CBB6165A81324567FF75C6 /* OCR */ = {
 			isa = PBXGroup;
 			children = (
-				437FE26B9000BB9832F8E306,
-				161EAACC984386635A9AF79E,
 				60147A0D70D71ED0E7D27094,
 				DA0F321C6D9A40235AA8E951,
 				F0A16BFADEC177AB06BA8B66,
@@ -1052,11 +980,6 @@
 				916F0041364C01C0677E3A0D,
 				6041699B0EC419C613BBA246,
 				18F34953E137DAB83CF22438,
-				14784019BA566D0A6BE03E95,
-				7CA20887B5191D2C3450F520,
-				E37DC263C38DD74AC98A15BD,
-				9FC56CFE9AB7716A0B915DAB,
-				D0383E960EC718470F6149F7,
 			);
 			name = StudyTools;
 			path = "StudyTools";
@@ -1367,8 +1290,6 @@
 				90FEDEE06F902A65F8AF744C,
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
-				F3E1BBDF29DB4155AC414DCC,
-				3FC78EF53362E6EFD2A85660,
 				B4EE49608B64EC89EF59A294,
 				75D6857256195CF347F5D0FB,
 				0542E526D6785E81AA334719,
@@ -1387,11 +1308,6 @@
 				ECD48F7265E96F1CFF9D47A3,
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
-				0DB7D6B87B0C573EFDA01C8E,
-				76767DA161306ECD8FCA0F17,
-				9FC387314148C270660EDF7C,
-				19C2246155CC951BDA9D14E3,
-				BC1459849E3DE03CE6F076E7,
 				D2B9451C0653B1B0333748E5,
 				536EEF4432C70C9A221D7AD1,
 				0094B21A6DC981A4A4C1FB69,

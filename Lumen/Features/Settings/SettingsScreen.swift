@@ -256,9 +256,6 @@ private struct SettingsForm: View {
                 NavigationLink(value: Route.readingSettings) {
                     Label("阅读设置", systemImage: "book")
                 }
-                NavigationLink(value: Route.aiSettings) {
-                    Label("AI 功能设置", systemImage: "sparkles")
-                }
             } header: {
                 Text("隐私与阅读")
             }

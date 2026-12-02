@@ -56,16 +56,8 @@ struct WidgetFeedItem: Codable, Hashable, Identifiable {
     var accent: String
 }
 
-struct WidgetToken: Codable, Hashable, Identifiable {
-    var id: String
-    var name: String
-    var balance: Double
-    var currency: String
-}
-
 struct WidgetFeed: Codable, Equatable {
     var items: [WidgetFeedItem]
-    var tokens: [WidgetToken]
 }
 
 enum WidgetFeedStore {
@@ -79,7 +71,7 @@ enum WidgetFeedStore {
     static func read() -> WidgetFeed {
         guard let data = defaults.data(forKey: key),
               let feed = try? JSONDecoder().decode(WidgetFeed.self, from: data) else {
-            return WidgetFeed(items: [], tokens: [])
+            return WidgetFeed(items: [])
         }
         return feed
     }
@@ -91,15 +83,7 @@ enum WidgetFeedStore {
     }
 
     static func writeItems(_ items: [WidgetFeedItem]) {
-        var feed = read()
-        feed.items = items
-        write(feed)
-    }
-
-    static func writeTokens(_ tokens: [WidgetToken]) {
-        var feed = read()
-        feed.tokens = tokens
-        write(feed)
+        write(WidgetFeed(items: items))
     }
 }
 

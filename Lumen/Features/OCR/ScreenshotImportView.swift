@@ -21,8 +21,6 @@ struct ScreenshotImportView: View {
     @State private var busy = false
     @State private var pastedText = ""
     @State private var pasteExpanded = false
-    @State private var lastImageData: Data?
-    @State private var aiBusy = false
 
     var body: some View {
         ScrollView {
@@ -106,26 +104,6 @@ struct ScreenshotImportView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
-
-            Button {
-                runAI()
-            } label: {
-                HStack {
-                    Label("AI 处理", systemImage: "sparkles")
-                    Spacer()
-                    if aiBusy { ProgressView() }
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.lumenViolet)
-            .disabled(aiBusy || lastImageData == nil)
-            .accessibilityIdentifier("ocr.ai")
-
-            Text("AI 处理由管理员在云端配置，图片会发送给受控后端；客户端不保存模型 Key。")
-                .font(.caption2)
-                .foregroundStyle(Color.lumenInkSecondary)
 
             Text("本地 Vision 识别不会上传截图。")
                 .font(.caption2)
@@ -253,11 +231,9 @@ struct ScreenshotImportView: View {
 
         Task {
             var newDrafts: [EntryDraft] = []
-            var firstImageData: Data?
             for item in items {
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { continue }
-                if firstImageData == nil { firstImageData = data }
                 do {
                     let lines = try await OCRService.recognizeLines(in: image)
                     let reference = captureDate(from: data)
@@ -271,29 +247,10 @@ struct ScreenshotImportView: View {
                 }
             }
 
-            lastImageData = firstImageData
             drafts.append(contentsOf: newDrafts)
             pickerItems = []
             busy = false
             toast.show(newDrafts.isEmpty ? "没有识别到可导入的条目" : "识别到 \(newDrafts.count) 条")
-        }
-    }
-
-    private func runAI() {
-        guard let data = lastImageData else {
-            toast.show("请先选择一张截图")
-            return
-        }
-        aiBusy = true
-        Task {
-            do {
-                let extracted = try await AIService.shared.processImage(imageData: data)
-                drafts.append(contentsOf: extracted)
-                toast.show("AI 提取到 \(extracted.count) 条")
-            } catch {
-                toast.show((error as? LocalizedError)?.errorDescription ?? "AI 处理失败")
-            }
-            aiBusy = false
         }
     }
 

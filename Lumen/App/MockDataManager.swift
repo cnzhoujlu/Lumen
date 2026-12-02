@@ -271,7 +271,7 @@ enum MockDataManager {
             ("图书馆自习", today(minute: 0), minuteOfDay(8), minuteOfDay(9, 40), "图书馆 3F", .study, "带高数习题"),
             ("物理实验小组讨论", today(minute: 0), nearStart, nearEnd, "理科楼 B203", .study, "准备实验报告"),
             ("社团例会", today(minute: 0), minuteOfDay(19), minuteOfDay(20, 30), "学生活动中心 204", .social, ""),
-            ("讲座：AI 与学习效率", day(1, hour: 14), minuteOfDay(14), minuteOfDay(15, 30), "图书馆报告厅", .lecture, "提前十分钟入场"),
+            ("讲座：学习方法与效率", day(1, hour: 14), minuteOfDay(14), minuteOfDay(15, 30), "图书馆报告厅", .lecture, "提前十分钟入场"),
             ("学费缴纳截止", day(2, hour: 18), minuteOfDay(18), minuteOfDay(18, 30), "线上", .payment, "务必在截止前完成"),
             ("班级聚餐", day(4, hour: 18), minuteOfDay(18), minuteOfDay(20), "南门火锅", .meal, "")
         ]

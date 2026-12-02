@@ -39,7 +39,6 @@ enum Route: Hashable {
     case privacySettings
     case readingSettings
     case developerPreview
-    case aiSettings
     case aboutLumen
     case sdkList
     case privacyPolicy
@@ -53,9 +52,6 @@ enum Route: Hashable {
     case focusSettings
     case focusSummary(String)
     case pomodoro
-    case tokenAssistant
-    case skillAssistant
-    case skillDetail(SkillItem)
     case cinelife
 
     // Account
