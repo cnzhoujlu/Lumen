@@ -32,12 +32,14 @@ enum Route: Hashable {
     case resourceLibrary
     case resourceDetail(String)
     case ocrImport
+    case timetableImport
 
     // Settings
     case notificationSettings
     case privacySettings
     case readingSettings
     case developerPreview
+    case aiSettings
     case aboutLumen
     case sdkList
     case privacyPolicy

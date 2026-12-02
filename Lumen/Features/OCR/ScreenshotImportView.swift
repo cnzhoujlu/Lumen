@@ -21,6 +21,9 @@ struct ScreenshotImportView: View {
     @State private var busy = false
     @State private var pastedText = ""
     @State private var pasteExpanded = false
+    @State private var lastOCRText = ""
+    @State private var aiBusy = false
+    @State private var showAISettings = false
 
     var body: some View {
         ScrollView {
@@ -64,6 +67,16 @@ struct ScreenshotImportView: View {
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
+        .sheet(isPresented: $showAISettings) {
+            NavigationStack {
+                AISettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("关闭") { showAISettings = false }
+                        }
+                    }
+            }
+        }
     }
 
     // MARK: Cards
@@ -98,7 +111,36 @@ struct ScreenshotImportView: View {
                 recognize(items)
             }
 
-            Text("全部在本机用 Vision 识别，截图不会上传。")
+            NavigationLink(value: Route.timetableImport) {
+                Label("识别整张课表", systemImage: "tablecells")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+
+            Button {
+                runAI()
+            } label: {
+                HStack {
+                    Label("AI 处理", systemImage: "sparkles")
+                    Spacer()
+                    if aiBusy { ProgressView() }
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.lumenViolet)
+            .disabled(aiBusy || lastOCRText.isEmpty)
+            .accessibilityIdentifier("ocr.ai")
+
+            Text(AIService.shared.isConfigured
+                 ? "AI 处理使用你自己的模型与 API Key，仅本机请求。"
+                 : "AI 处理需要先在「设置 → AI 功能设置」里配置自己的模型和 API Key；云端 AI 识别正在构建。")
+                .font(.caption2)
+                .foregroundStyle(AIService.shared.isConfigured ? Color.lumenInkSecondary : Color.lumenAmber)
+
+            Text("本地 Vision 识别不会上传截图。")
                 .font(.caption2)
                 .foregroundStyle(Color.lumenInkTertiary)
         }
@@ -224,11 +266,13 @@ struct ScreenshotImportView: View {
 
         Task {
             var newDrafts: [EntryDraft] = []
+            var collectedText = ""
             for item in items {
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { continue }
                 do {
                     let lines = try await OCRService.recognizeLines(in: image)
+                    collectedText += OCRService.orderedText(lines) + "\n"
                     let reference = captureDate(from: data)
                     newDrafts += EntryExtractor.drafts(
                         fromLines: lines,
@@ -240,10 +284,36 @@ struct ScreenshotImportView: View {
                 }
             }
 
+            lastOCRText = collectedText.trimmingCharacters(in: .whitespacesAndNewlines)
             drafts.append(contentsOf: newDrafts)
             pickerItems = []
             busy = false
             toast.show(newDrafts.isEmpty ? "没有识别到可导入的条目" : "识别到 \(newDrafts.count) 条")
+        }
+    }
+
+    private func runAI() {
+        guard AIService.shared.isConfigured else {
+            showAISettings = true
+            return
+        }
+        guard !lastOCRText.isEmpty else {
+            toast.show("请先识别一张截图")
+            return
+        }
+        aiBusy = true
+        Task {
+            do {
+                let extracted = try await AIService.shared.processEntries(
+                    text: lastOCRText,
+                    knownCourses: courses.map(\.name)
+                )
+                drafts.append(contentsOf: extracted)
+                toast.show("AI 提取到 \(extracted.count) 条")
+            } catch {
+                toast.show((error as? LocalizedError)?.errorDescription ?? "AI 处理失败")
+            }
+            aiBusy = false
         }
     }
 

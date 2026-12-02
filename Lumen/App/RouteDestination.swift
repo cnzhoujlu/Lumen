@@ -44,6 +44,8 @@ struct RouteDestination: View {
             ResourceDetailView(resourceID: id)
         case .ocrImport:
             ScreenshotImportView()
+        case .timetableImport:
+            TimetableImportView()
         case .notificationSettings:
             NotificationSettingsView()
         case .privacySettings:
@@ -52,6 +54,8 @@ struct RouteDestination: View {
             ReadingSettingsView()
         case .developerPreview:
             DeveloperPreviewView()
+        case .aiSettings:
+            AISettingsView()
         case .aboutLumen:
             AboutLumenView()
         case .sdkList:

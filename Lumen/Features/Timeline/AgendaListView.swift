@@ -4,6 +4,8 @@ import SwiftData
 /// Schedules and courses in one list. Schedules can be grouped by tag, using the
 /// pill switcher from the design reference; courses stay in their own section.
 struct AgendaListView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(ToastCenter.self) private var toast
     @Query(sort: \Course.name) private var courses: [Course]
     @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
 
@@ -187,6 +189,20 @@ struct AgendaListView: View {
             )
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) {
+                delete(item)
+            } label: {
+                Label("删除日程", systemImage: "trash")
+            }
+        }
+    }
+
+    private func delete(_ item: ScheduleItem) {
+        SyncTombstones.record("schedules", id: item.id)
+        context.delete(item)
+        try? context.save()
+        toast.show("日程已删除")
     }
 
     private func slotSummary(_ course: Course) -> String {

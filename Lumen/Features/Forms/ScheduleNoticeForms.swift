@@ -21,6 +21,7 @@ struct ScheduleFormView: View {
     @State private var category: ScheduleCategory = .study
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
+    @State private var showDeleteConfirm = false
 
     // Customisation
     @State private var tags: [String] = []
@@ -235,11 +236,23 @@ struct ScheduleFormView: View {
                 TextField("需要带的东西、目标等", text: $notes, axis: .vertical)
                     .lineLimit(3...6)
             }
+
+            if editing != nil {
+                Section {
+                    Button("删除日程", role: .destructive) {
+                        showDeleteConfirm = true
+                    }
+                }
+            }
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
         .navigationTitle(editing == nil ? "新建日程" : "编辑日程")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("删除这条日程？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("删除", role: .destructive) { deleteSchedule() }
+            Button("取消", role: .cancel) {}
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("取消") { dismiss() }
@@ -249,6 +262,15 @@ struct ScheduleFormView: View {
                     .disabled(!canSave)
             }
         }
+    }
+
+    private func deleteSchedule() {
+        guard let editing else { return }
+        SyncTombstones.record("schedules", id: editing.id)
+        context.delete(editing)
+        try? context.save()
+        toast.show("日程已删除")
+        dismiss()
     }
 
     private func loadImages(_ items: [PhotosPickerItem]) async {

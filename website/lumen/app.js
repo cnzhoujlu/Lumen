@@ -155,7 +155,7 @@
     detailEl.className = "detail-pane";
     detailEl.innerHTML = `<div class="meta-line">正在加载 ${escapeHTML(skill.title)}…</div>`;
     try {
-      const url = new URL(skill.path, document.baseURI);
+      const url = new URL(skill.path, location.origin + "/lumen/");
       const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const markdown = await response.text();
@@ -189,7 +189,7 @@
 
   async function boot() {
     try {
-      const response = await fetch("metadata.json", { cache: "no-store" });
+      const response = await fetch("/lumen/metadata.json", { cache: "no-store" });
       if (!response.ok) throw new Error(`metadata.json HTTP ${response.status}`);
       const metadata = await response.json();
       state.skills = Array.isArray(metadata.skills) ? metadata.skills : [];

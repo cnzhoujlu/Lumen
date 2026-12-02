@@ -100,21 +100,25 @@ struct LedgerView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(monthEntries) { entry in
-                            Button {
-                                editingEntry = entry
-                                showEntryEditor = true
-                            } label: {
-                                LedgerRow(entry: entry)
-                            }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button(role: .destructive) {
-                                    context.delete(entry)
-                                    try? context.save()
-                                    toast.show("已删除")
+                            HStack(spacing: 4) {
+                                Button {
+                                    editingEntry = entry
+                                    showEntryEditor = true
                                 } label: {
-                                    Label("删除", systemImage: "trash")
+                                    LedgerRow(entry: entry)
                                 }
+                                .buttonStyle(.plain)
+
+                                Button(role: .destructive) {
+                                    delete(entry)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.footnote)
+                                        .foregroundStyle(Color.lumenCoral)
+                                        .frame(width: 34, height: 34)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("删除账目")
                             }
                             if entry.id != monthEntries.last?.id { LumenHairline() }
                         }
@@ -260,6 +264,12 @@ struct LedgerView: View {
 
     private func shiftMonth(_ value: Int) {
         month = Calendar.current.date(byAdding: .month, value: value, to: month) ?? month
+    }
+
+    private func delete(_ entry: LedgerEntry) {
+        context.delete(entry)
+        try? context.save()
+        toast.show("账目已删除")
     }
 
     private func saveEntry(

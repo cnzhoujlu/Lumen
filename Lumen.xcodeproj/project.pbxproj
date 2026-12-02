@@ -139,6 +139,14 @@
 			isa = PBXBuildFile;
 			fileRef = B52DBDD6C961A0D5950C68C4 /* MistakePaperView.swift */;
 		};
+		F3E1BBDF29DB4155AC414DCC /* AIService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 437FE26B9000BB9832F8E306 /* AIService.swift */;
+		};
+		3FC78EF53362E6EFD2A85660 /* AISettingsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 161EAACC984386635A9AF79E /* AISettingsView.swift */;
+		};
 		B4EE49608B64EC89EF59A294 /* OCRService.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 60147A0D70D71ED0E7D27094 /* OCRService.swift */;
@@ -146,6 +154,10 @@
 		75D6857256195CF347F5D0FB /* ScreenshotImportView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = DA0F321C6D9A40235AA8E951 /* ScreenshotImportView.swift */;
+		};
+		0542E526D6785E81AA334719 /* TimetableImportView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F0A16BFADEC177AB06BA8B66 /* TimetableImportView.swift */;
 		};
 		E6A61EFC895D2991B0B2F2D5 /* Placeholders.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -529,6 +541,18 @@
 			path = "MistakePaperView.swift";
 			sourceTree = "<group>";
 		};
+		437FE26B9000BB9832F8E306 /* AIService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AIService.swift";
+			sourceTree = "<group>";
+		};
+		161EAACC984386635A9AF79E /* AISettingsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AISettingsView.swift";
+			sourceTree = "<group>";
+		};
 		60147A0D70D71ED0E7D27094 /* OCRService.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -539,6 +563,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "ScreenshotImportView.swift";
+			sourceTree = "<group>";
+		};
+		F0A16BFADEC177AB06BA8B66 /* TimetableImportView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TimetableImportView.swift";
 			sourceTree = "<group>";
 		};
 		C2FF6149F3CCD9457D7222EA /* Placeholders.swift */ = {
@@ -955,8 +985,11 @@
 		30CBB6165A81324567FF75C6 /* OCR */ = {
 			isa = PBXGroup;
 			children = (
+				437FE26B9000BB9832F8E306,
+				161EAACC984386635A9AF79E,
 				60147A0D70D71ED0E7D27094,
 				DA0F321C6D9A40235AA8E951,
+				F0A16BFADEC177AB06BA8B66,
 			);
 			name = OCR;
 			path = "OCR";
@@ -1334,8 +1367,11 @@
 				90FEDEE06F902A65F8AF744C,
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
+				F3E1BBDF29DB4155AC414DCC,
+				3FC78EF53362E6EFD2A85660,
 				B4EE49608B64EC89EF59A294,
 				75D6857256195CF347F5D0FB,
+				0542E526D6785E81AA334719,
 				E6A61EFC895D2991B0B2F2D5,
 				B5536690F0E281189F1B36A8,
 				206160B201FDAB84FC4A4781,
