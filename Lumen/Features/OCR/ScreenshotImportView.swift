@@ -21,9 +21,8 @@ struct ScreenshotImportView: View {
     @State private var busy = false
     @State private var pastedText = ""
     @State private var pasteExpanded = false
-    @State private var lastOCRText = ""
+    @State private var lastImageData: Data?
     @State private var aiBusy = false
-    @State private var showAISettings = false
 
     var body: some View {
         ScrollView {
@@ -65,16 +64,6 @@ struct ScreenshotImportView: View {
                 ProgressView("本地识别中…")
                     .padding(LumenSpacing.xl)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-        }
-        .sheet(isPresented: $showAISettings) {
-            NavigationStack {
-                AISettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("关闭") { showAISettings = false }
-                        }
-                    }
             }
         }
     }
@@ -131,14 +120,12 @@ struct ScreenshotImportView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(Color.lumenViolet)
-            .disabled(aiBusy || lastOCRText.isEmpty)
+            .disabled(aiBusy || lastImageData == nil)
             .accessibilityIdentifier("ocr.ai")
 
-            Text(AIService.shared.isConfigured
-                 ? "AI 处理使用你自己的模型与 API Key，仅本机请求。"
-                 : "AI 处理需要先在「设置 → AI 功能设置」里配置自己的模型和 API Key；云端 AI 识别正在构建。")
+            Text("AI 处理由管理员在云端配置，图片会发送给受控后端；客户端不保存模型 Key。")
                 .font(.caption2)
-                .foregroundStyle(AIService.shared.isConfigured ? Color.lumenInkSecondary : Color.lumenAmber)
+                .foregroundStyle(Color.lumenInkSecondary)
 
             Text("本地 Vision 识别不会上传截图。")
                 .font(.caption2)
@@ -266,13 +253,13 @@ struct ScreenshotImportView: View {
 
         Task {
             var newDrafts: [EntryDraft] = []
-            var collectedText = ""
+            var firstImageData: Data?
             for item in items {
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = UIImage(data: data) else { continue }
+                if firstImageData == nil { firstImageData = data }
                 do {
                     let lines = try await OCRService.recognizeLines(in: image)
-                    collectedText += OCRService.orderedText(lines) + "\n"
                     let reference = captureDate(from: data)
                     newDrafts += EntryExtractor.drafts(
                         fromLines: lines,
@@ -284,7 +271,7 @@ struct ScreenshotImportView: View {
                 }
             }
 
-            lastOCRText = collectedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            lastImageData = firstImageData
             drafts.append(contentsOf: newDrafts)
             pickerItems = []
             busy = false
@@ -293,21 +280,14 @@ struct ScreenshotImportView: View {
     }
 
     private func runAI() {
-        guard AIService.shared.isConfigured else {
-            showAISettings = true
-            return
-        }
-        guard !lastOCRText.isEmpty else {
-            toast.show("请先识别一张截图")
+        guard let data = lastImageData else {
+            toast.show("请先选择一张截图")
             return
         }
         aiBusy = true
         Task {
             do {
-                let extracted = try await AIService.shared.processEntries(
-                    text: lastOCRText,
-                    knownCourses: courses.map(\.name)
-                )
+                let extracted = try await AIService.shared.processImage(imageData: data)
                 drafts.append(contentsOf: extracted)
                 toast.show("AI 提取到 \(extracted.count) 条")
             } catch {

@@ -1,7 +1,10 @@
 import Foundation
-import Security
 
-// MARK: - AI settings / optional cloud gateway
+// MARK: - AI proxy client
+//
+// There is no provider key in the app. The only server endpoint allowed to
+// read the model credential is the CloudBase `lumenAI` function, whose
+// DEEPSEEK_API_KEY environment variable is managed outside this repository.
 
 struct AIEntryDTO: Decodable {
     let kind: String
@@ -15,54 +18,16 @@ struct AIEntryDTO: Decodable {
 final class AIService: ObservableObject {
     static let shared = AIService()
 
-    /// The only account allowed to see the developer validation entrance.
-    static let developerUserID = "2127411672170631168"
-    static let cloudStatus = "云端AI识别正在构建"
+    static let statusText = "AI 服务由管理员在云端配置"
+    private let endpoint = URL(string: "https://kronoszhou-mobile-d1dfj9f083db8d.api.tcloudbasegateway.com/v1/functions/lumenAI")!
 
-    @Published var cloudAIEnabled = false
+    private init() {}
 
-    private let defaults = UserDefaults.standard
-    private let keychainService = "com.cnzhou.lumen.ai"
-    private let keychainAccount = "provider-key"
-
-    var baseURL: String {
-        get { defaults.string(forKey: "lumen.ai.baseURL") ?? "" }
-        set { defaults.set(newValue, forKey: "lumen.ai.baseURL") }
+    var isAvailable: Bool {
+        AuthTokenStore.accessToken()?.isEmpty == false
     }
 
-    var model: String {
-        get { defaults.string(forKey: "lumen.ai.model") ?? "" }
-        set { defaults.set(newValue, forKey: "lumen.ai.model") }
-    }
-
-    var apiKey: String {
-        get { Self.readKey(service: keychainService, account: keychainAccount) ?? "" }
-        set { Self.saveKey(newValue, service: keychainService, account: keychainAccount) }
-    }
-
-    var isConfigured: Bool {
-        !baseURL.trimmingCharacters(in: .whitespaces).isEmpty
-            && !model.trimmingCharacters(in: .whitespaces).isEmpty
-            && !apiKey.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    func save(baseURL: String, model: String, key: String) {
-        self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    func processEntries(text: String, knownCourses: [String]) async throws -> [EntryDraft] {
-        guard isConfigured else {
-            if cloudAIEnabled {
-                throw AIError.message("\(Self.cloudStatus)，当前不可调用；请先在 AI 功能设置里配置自己的模型和 API Key。")
-            }
-            throw AIError.message("请先在 AI 功能设置中配置自己的模型和 API Key。")
-        }
-        guard let url = endpointURL() else {
-            throw AIError.message("Base URL 无效，请填写完整的 OpenAI 兼容地址。")
-        }
-
+    func processEntries(text: String) async throws -> [EntryDraft] {
         let prompt = """
         你是校园日程抽取器。根据下面的 OCR 文本，抽取作业、考试、通知。
         只返回 JSON 数组，不要解释。每项字段：
@@ -75,34 +40,67 @@ final class AIService: ObservableObject {
         OCR 文本：
         \(text)
         """
+        let content = try await request(messages: [["role": "user", "content": prompt]])
+        return try parseEntries(content)
+    }
 
-        var request = URLRequest(url: url)
+    func processImage(imageData: Data) async throws -> [EntryDraft] {
+        let prompt = """
+        你是校园信息识别器。直接读取这张图片，抽取作业、考试、通知。
+        只返回 JSON 数组，不要解释。每项字段：
+        kind: "assignment" | "exam" | "notice"
+        title: 标题
+        courseName: 课程名，未知则为空
+        date: yyyy-MM-dd
+        minute: 当天的分钟数（0-1439）
+        notes: 备注
+        """
+        let content = try await request(messages: [[
+            "role": "user",
+            "content": [
+                ["type": "text", "text": prompt],
+                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(imageData.base64EncodedString())"]]
+            ]
+        ]])
+        return try parseEntries(content)
+    }
+
+    private func request(messages: [[String: Any]]) async throws -> String {
+        guard let token = AuthTokenStore.accessToken(), !token.isEmpty else {
+            throw AIError.message("登录已过期，请重新登录。")
+        }
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": model,
+            "messages": messages,
             "temperature": 0.1,
-            "messages": [
-                ["role": "system", "content": "你只输出严格 JSON。"],
-                ["role": "user", "content": prompt]
-            ]
+            "accessToken": token
         ])
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
-            throw AIError.message("模型请求失败：HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0) \(body)")
+            let body = String(data: data, encoding: .utf8)?.prefix(300) ?? ""
+            throw AIError.message("AI 请求失败：HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0) \(body)")
         }
-
         guard let raw = try? JSONSerialization.jsonObject(with: data),
-              let object = raw as? [String: Any],
-              let choices = object["choices"] as? [[String: Any]],
+              let object = raw as? [String: Any] else {
+            throw AIError.message("AI 返回格式无法解析。")
+        }
+        if let error = object["error"] as? String {
+            let message = object["message"] as? String ?? error
+            throw AIError.message(message)
+        }
+        guard let choices = object["choices"] as? [[String: Any]],
               let message = choices.first?["message"] as? [String: Any],
               let content = message["content"] as? String else {
-            throw AIError.message("模型返回格式无法解析。")
+            throw AIError.message("AI 返回格式无法解析。")
         }
+        return content
+    }
 
+    private func parseEntries(_ content: String) throws -> [EntryDraft] {
         let jsonText = extractJSONArray(from: content)
         guard let jsonData = jsonText.data(using: .utf8) else {
             throw AIError.message("模型没有返回可解析的 JSON。")
@@ -133,52 +131,11 @@ final class AIService: ObservableObject {
         }
     }
 
-    private func endpointURL() -> URL? {
-        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard var url = URL(string: trimmed) else { return nil }
-        if !url.path.hasSuffix("/chat/completions") {
-            url.appendPathComponent("chat")
-            url.appendPathComponent("completions")
-        }
-        return url
-    }
-
     private func extractJSONArray(from text: String) -> String {
         if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]") {
             return String(text[start...end])
         }
         return text
-    }
-
-    private static func readKey(service: String, account: String) -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    private static func saveKey(_ value: String, service: String, account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        guard !value.isEmpty else {
-            SecItemDelete(query as CFDictionary)
-            return
-        }
-        SecItemDelete(query as CFDictionary)
-        var item = query
-        item[kSecValueData as String] = Data(value.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
     }
 }
 
