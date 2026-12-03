@@ -79,6 +79,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7D3E739E5A6125B80C219B27 /* ProfileSupport.swift */;
 		};
+		402BB201A52025E63EAC5A52 /* SensitiveWords.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D47EF7890D4CA6573DE8C716 /* SensitiveWords.swift */;
+		};
 		FD8B744C9B12375AF397C651 /* CourseFormView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7A95781895E8F9775368652D /* CourseFormView.swift */;
@@ -194,6 +198,10 @@
 		76C7C70439D4B95C96DD362B /* UIParts.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 9511E1153C129187B342B0BF /* UIParts.swift */;
+		};
+		6D6805479D71FA93117BC93A /* StudyStats.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B16D73D92AE8C8C441BC1B28 /* StudyStats.swift */;
 		};
 		0BADCDF00020EB6E9337BA15 /* FileStore.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -431,6 +439,12 @@
 			path = "ProfileSupport.swift";
 			sourceTree = "<group>";
 		};
+		D47EF7890D4CA6573DE8C716 /* SensitiveWords.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "SensitiveWords.swift";
+			sourceTree = "<group>";
+		};
 		7A95781895E8F9775368652D /* CourseFormView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -603,6 +617,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "UIParts.swift";
+			sourceTree = "<group>";
+		};
+		B16D73D92AE8C8C441BC1B28 /* StudyStats.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyStats.swift";
 			sourceTree = "<group>";
 		};
 		7C2B555672C6E64C12C2B231 /* FileStore.swift */ = {
@@ -840,6 +860,7 @@
 				186D25FBC2A92812B6BC65C5,
 				22163086B8AA891A211F3C42,
 				7D3E739E5A6125B80C219B27,
+				D47EF7890D4CA6573DE8C716,
 			);
 			name = Auth;
 			path = "Auth";
@@ -985,6 +1006,15 @@
 			path = "Shared";
 			sourceTree = "<group>";
 		};
+		B7BA6C2AE06725C984780CF4 /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				B16D73D92AE8C8C441BC1B28,
+			);
+			name = Stats;
+			path = "Stats";
+			sourceTree = "<group>";
+		};
 		BD612EA5C49DA60018B2850A /* Storage */ = {
 			isa = PBXGroup;
 			children = (
@@ -1054,6 +1084,7 @@
 				D1046AE99F40C2A8E9A71282,
 				2320C699E400732A99BA54BB,
 				AB2523CA39B67EF88771EC93,
+				B7BA6C2AE06725C984780CF4,
 				BD612EA5C49DA60018B2850A,
 				8E704D4A894C09A546AB6FE7,
 				F4615D2D4F542A859811D9FB,
@@ -1297,6 +1328,7 @@
 				682677EA8DCA83F2414A9F0B,
 				6D52BD154E708730321A50B5,
 				A14FB990C1FBA03262541C78,
+				402BB201A52025E63EAC5A52,
 				FD8B744C9B12375AF397C651,
 				9B0C129DEEE4A8009EA4716D,
 				003620F4722A57947E4E06E6,
@@ -1326,6 +1358,7 @@
 				EE00D9F03DE5C03E37B24643,
 				5AA6F2DB0BBB91F7C08342A4,
 				76C7C70439D4B95C96DD362B,
+				6D6805479D71FA93117BC93A,
 				0BADCDF00020EB6E9337BA15,
 				D5C0D9BF01F8DC7CE07AECC7,
 				ECD48F7265E96F1CFF9D47A3,

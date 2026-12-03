@@ -32,6 +32,7 @@ struct AccountView: View {
                 if let session {
                     header(session)
                     detailsCard(session)
+                    statsCard
                     devicesSection
                     cloudDataSection(session)
                     comingSoon
@@ -135,6 +136,64 @@ struct AccountView: View {
             RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
                 .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
         )
+    }
+
+    // MARK: Stats
+
+    private var statsCard: some View {
+        NavigationLink {
+            StudyStatsView()
+        } label: {
+            VStack(alignment: .leading, spacing: LumenSpacing.md) {
+                HStack {
+                    Label("学习统计", systemImage: "chart.xyaxis.line")
+                        .font(.headline)
+                        .foregroundStyle(Color.lumenInk)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkTertiary)
+                }
+
+                HStack(spacing: LumenSpacing.lg) {
+                    statNumber("\(assignments.count)", "作业")
+                    statNumber("\(assignments.filter(\.done).count)", "已完成")
+                    statNumber("\(exams.count)", "考试")
+                    statNumber("\(exams.filter(\.done).count)", "完成考试")
+                }
+
+                GeometryReader { geometry in
+                    let total = max(assignments.count, 1)
+                    let ratio = CGFloat(assignments.filter(\.done).count) / CGFloat(total)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.lumenHairline)
+                        Capsule()
+                            .fill(LinearGradient(colors: [Color.lumenMint, Color.lumenAccent], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: geometry.size.width * ratio)
+                    }
+                }
+                .frame(height: 8)
+
+                Text("查看完成趋势、课程分布、任务热力与成就")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+            }
+            .lumenCard()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("account.stats")
+    }
+
+    private func statNumber(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(Color.lumenInk)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Devices

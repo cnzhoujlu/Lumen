@@ -75,4 +75,9 @@ enum UsernamePolicy {
         }
         return nil
     }
+
+    /// Offline fallback only. CloudBase SQL remains the primary validator.
+    static func localSensitiveError(_ raw: String) -> String? {
+        SensitiveWords.containsBannedWord(raw) ? "这个用户名不可用，请换一个" : nil
+    }
 }

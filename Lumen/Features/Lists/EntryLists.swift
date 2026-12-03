@@ -87,6 +87,11 @@ struct AssignmentListView: View {
 
     var body: some View {
         List {
+            Section {
+                EntryInsightsCard(mode: .assignment, assignments: assignments, exams: [], schedules: [])
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+            }
             if filtered.isEmpty {
                 Section {
                     LumenEmptyState(
@@ -294,6 +299,11 @@ struct ExamListView: View {
 
     var body: some View {
         List {
+            Section {
+                EntryInsightsCard(mode: .exam, assignments: [], exams: exams, schedules: [])
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+            }
             if filtered.isEmpty {
                 Section {
                     LumenEmptyState(

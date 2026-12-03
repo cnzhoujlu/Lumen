@@ -274,6 +274,9 @@ final class CloudSyncService {
             body: ["p_username": username],
             token: token
         ) else {
+            if let local = UsernamePolicy.localSensitiveError(username) {
+                return local
+            }
             return "无法连接服务器，请稍后重试"
         }
         if result["ok"] as? Bool == true { return nil }

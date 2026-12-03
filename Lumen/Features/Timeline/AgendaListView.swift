@@ -48,6 +48,8 @@ struct AgendaListView: View {
                     TagPillBar(tags: allTags, selection: $tagFilter)
                 }
 
+                EntryInsightsCard(mode: .schedule, assignments: [], exams: [], schedules: schedules)
+
                 if tagFilter == nil {
                     coursesSection
                 }
