@@ -8,9 +8,6 @@ workflows:
       xcode: latest
       groups:
         - lumen-secret
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.cnzhou.lumen
       vars:
         XCODE_PROJECT: "Lumen.xcodeproj"
         XCODE_SCHEME: "LumenApp"
@@ -18,6 +15,18 @@ workflows:
         TEAM_ID: "U5PY3KBVFZ"
 
     scripts:
+      - name: Fetch signing files
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "com.cnzhou.lumen" \
+            --type IOS_APP_STORE \
+            --create
+          keychain add-certificates
+
+      - name: Set up code signing settings
+        script: xcode-project use-profiles
+
       - name: Set up App Store Connect API key
         script: |
           set -e
@@ -29,16 +38,6 @@ workflows:
           # altool's default discovery directory
           mkdir -p "$HOME/.appstoreconnect/private_keys"
           cp "$AUTH_KEY_PATH" "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
-
-      - name: Set up automatic signing
-        script: |
-          set -e
-          keychain initialize
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --create
-          keychain add-certificates
-          xcode-project use-profiles
 
       - name: Archive
         script: |
