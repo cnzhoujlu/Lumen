@@ -12,7 +12,7 @@ concurrency:
 jobs:
   archive-and-upload:
     name: Archive, export and upload to TestFlight
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 60
 
     env:
