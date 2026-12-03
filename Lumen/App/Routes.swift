@@ -53,6 +53,8 @@ enum Route: Hashable {
     case focusSummary(String)
     case pomodoro
     case cinelife
+    case skillAssistant
+    case skillDetail(SkillItem)
 
     // Account
     case account

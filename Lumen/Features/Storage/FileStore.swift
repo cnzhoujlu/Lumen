@@ -15,9 +15,10 @@ enum LumenFiles {
     static var mistakes: URL { root.appendingPathComponent("Mistakes", isDirectory: true) }
     static var attachments: URL { root.appendingPathComponent("Attachments", isDirectory: true) }
     static var backgrounds: URL { root.appendingPathComponent("Backgrounds", isDirectory: true) }
+    static var cinePosters: URL { root.appendingPathComponent("CinePosters", isDirectory: true) }
 
     static func ensureDirectories() {
-        for directory in [root, resources, mistakes, attachments, backgrounds] {
+        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -115,6 +116,28 @@ enum LumenFiles {
     static func deleteBackgroundImage(named fileName: String) {
         guard !fileName.isEmpty else { return }
         try? FileManager.default.removeItem(at: backgroundURL(fileName))
+    }
+
+    static func cinePosterURL(_ fileName: String) -> URL {
+        cinePosters.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveCinePoster(_ image: UIImage, name: String? = nil) -> String? {
+        ensureDirectories()
+        let fileName = name ?? "cine-poster-\(UUID().uuidString).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.86) else { return nil }
+        do {
+            try data.write(to: cinePosterURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteCinePoster(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: cinePosterURL(fileName))
     }
 
     static func text(for fileName: String) -> String? {

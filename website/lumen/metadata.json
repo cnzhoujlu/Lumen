@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-02",
+  "skills": [
+    {
+      "id": "writing-polish",
+      "title": "中文写作润色",
+      "summary": "在保留原意的前提下，改善结构、语气与用词，适合论文、通知和长文。",
+      "author": "Kronos",
+      "tags": ["写作", "中文", "润色"],
+      "path": "skills/writing-polish.md",
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "code-review",
+      "title": "代码审阅清单",
+      "summary": "按正确性、边界条件、并发、可读性和测试五个维度审阅改动。",
+      "author": "Kronos",
+      "tags": ["编程", "代码审阅", "工程"],
+      "path": "skills/code-review.md",
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "study-plan",
+      "title": "期末复习计划",
+      "summary": "根据剩余天数、课程权重和每天可用时间，生成可执行的复习安排。",
+      "author": "Kronos",
+      "tags": ["学习", "计划", "大学生"],
+      "path": "skills/study-plan.md",
+      "updatedAt": "2026-12-02"
+    }
+  ]
+}

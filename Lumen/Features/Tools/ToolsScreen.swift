@@ -83,6 +83,13 @@ struct ToolsScreen: View {
                         accentKey: "amber",
                         route: .cinelife
                     )
+                    ToolTile(
+                        title: "Skill 助手",
+                        detail: "发现、复制与管理 AI Skill",
+                        symbol: "sparkles",
+                        accentKey: "mint",
+                        route: .skillAssistant
+                    )
                 }
 
                 SectionHeader(title: "最近使用的资料")

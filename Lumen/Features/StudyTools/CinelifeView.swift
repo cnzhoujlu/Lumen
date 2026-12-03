@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
+import UIKit
 
 // MARK: - Cinelife
 
@@ -22,6 +24,7 @@ struct CinelifeView: View {
     @State private var editing: CineEntry?
     @State private var showEditor = false
     @State private var showRanks = false
+    @State private var selectedEntry: CineEntry?
 
     private var filtered: [CineEntry] {
         var items = entries
@@ -55,6 +58,37 @@ struct CinelifeView: View {
         return ratings.reduce(0, +) / Double(ratings.count)
     }
 
+    private func delete(_ entry: CineEntry) {
+        LumenFiles.deleteCinePoster(named: entry.posterFileName)
+        context.delete(entry)
+        try? context.save()
+        toast.show("已删除")
+    }
+
+    private func apply(_ saved: CineEntry, to entry: CineEntry) {
+        entry.title = saved.title
+        entry.alias = saved.alias
+        entry.year = saved.year
+        entry.nation = saved.nation
+        entry.mediaTypeRaw = saved.mediaTypeRaw
+        entry.directors = saved.directors
+        entry.actors = saved.actors
+        entry.tags = saved.tags
+        entry.presetRating = saved.presetRating
+        entry.watchDate = saved.watchDate
+        entry.watchMethod = saved.watchMethod
+        entry.userRating = saved.userRating
+        entry.watchCount = saved.watchCount
+        entry.notes = saved.notes
+        entry.posterFileName = saved.posterFileName
+        entry.updatedAt = .now
+    }
+
+    private func posterImage(_ entry: CineEntry) -> UIImage? {
+        guard !entry.posterFileName.isEmpty else { return nil }
+        return UIImage(contentsOfFile: LumenFiles.cinePosterURL(entry.posterFileName).path)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
@@ -72,17 +106,14 @@ struct CinelifeView: View {
                     LazyVStack(spacing: LumenSpacing.sm) {
                         ForEach(filtered) { entry in
                             Button {
-                                editing = entry
-                                showEditor = true
+                                selectedEntry = entry
                             } label: {
                                 cineRow(entry)
                             }
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
-                                    context.delete(entry)
-                                    try? context.save()
-                                    toast.show("已删除")
+                                    delete(entry)
                                 } label: {
                                     Label("删除", systemImage: "trash")
                                 }
@@ -90,7 +121,7 @@ struct CinelifeView: View {
                         }
                     }
                 }
-                Text("Cinelife 默认仅保存在本机，不参与 Lumen 云同步；没有预置片库。")
+                Text("Cinelife 默认仅保存在本机，可在设置中开启云同步；海报图片与同步开关本身不会同步。")
                     .font(.caption2)
                     .foregroundStyle(Color.lumenInkTertiary)
             }
@@ -123,27 +154,19 @@ struct CinelifeView: View {
         .sheet(isPresented: $showEditor) {
             CineEditor(entry: editing) { saved in
                 if let editing {
-                    editing.title = saved.title
-                    editing.alias = saved.alias
-                    editing.year = saved.year
-                    editing.nation = saved.nation
-                    editing.mediaTypeRaw = saved.mediaTypeRaw
-                    editing.directors = saved.directors
-                    editing.actors = saved.actors
-                    editing.tags = saved.tags
-                    editing.presetRating = saved.presetRating
-                    editing.watchDate = saved.watchDate
-                    editing.watchMethod = saved.watchMethod
-                    editing.userRating = saved.userRating
-                    editing.watchCount = saved.watchCount
-                    editing.notes = saved.notes
-                    editing.updatedAt = .now
+                    apply(saved, to: editing)
                 } else {
                     context.insert(saved)
                 }
                 try? context.save()
                 showEditor = false
                 toast.show("已保存")
+            }
+            .presentationDetents([.large])
+        }
+        .sheet(item: $selectedEntry) { entry in
+            CineDetailView(entry: entry) {
+                delete(entry)
             }
             .presentationDetents([.large])
         }
@@ -217,17 +240,25 @@ struct CinelifeView: View {
 
     private func cineRow(_ entry: CineEntry) -> some View {
         HStack(spacing: LumenSpacing.md) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(
-                    colors: entry.mediaTypeRaw == "mov" ? [Color.lumenViolet, Color.lumenAccent] : [Color.lumenAmber, Color.lumenCoral],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-                .frame(width: 54, height: 74)
-                .overlay(
-                    Image(systemName: entry.mediaTypeRaw == "mov" ? "film" : "tv")
-                        .foregroundStyle(.white.opacity(0.9))
-                )
+            Group {
+                if let image = posterImage(entry) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: entry.mediaTypeRaw == "mov" ? [Color.lumenViolet, Color.lumenAccent] : [Color.lumenAmber, Color.lumenCoral],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .overlay(
+                        Image(systemName: entry.mediaTypeRaw == "mov" ? "film" : "tv")
+                            .foregroundStyle(.white.opacity(0.9))
+                    )
+                }
+            }
+            .frame(width: 54, height: 74)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title)
@@ -261,6 +292,193 @@ struct CinelifeView: View {
     }
 }
 
+// MARK: - Detail
+
+private struct CineDetailView: View {
+    let entry: CineEntry
+    let onDelete: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(ToastCenter.self) private var toast
+    @State private var showEditor = false
+    @State private var showDeleteConfirm = false
+
+    private var poster: UIImage? {
+        guard !entry.posterFileName.isEmpty else { return nil }
+        return UIImage(contentsOfFile: LumenFiles.cinePosterURL(entry.posterFileName).path)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+                    posterView
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(entry.title)
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(Color.lumenInk)
+                        if !entry.alias.isEmpty {
+                            Text(entry.alias)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        HStack(spacing: 6) {
+                            detailPill("\(entry.year)")
+                            detailPill(entry.nation.isEmpty ? "未填国家" : entry.nation)
+                            detailPill(entry.mediaTypeRaw == "mov" ? "电影" : "剧集")
+                        }
+                    }
+
+                    HStack(spacing: LumenSpacing.lg) {
+                        ratingBlock("我的评分", entry.userRating)
+                        ratingBlock("预制评分", entry.presetRating)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(entry.watchCount)").font(.title3.weight(.bold)).monospacedDigit()
+                            Text("观看次数").font(.caption2).foregroundStyle(Color.lumenInkSecondary)
+                        }
+                    }
+                    .lumenCard()
+
+                    if !entry.directors.isEmpty {
+                        detailSection("导演", entry.directors.joined(separator: " · "))
+                    }
+                    if !entry.actors.isEmpty {
+                        detailSection("演员", entry.actors.joined(separator: " · "))
+                    }
+                    if !entry.tags.isEmpty {
+                        detailSection("标签", entry.tags.map { "#\($0)" }.joined(separator: "  "))
+                    }
+                    if let watchDate = entry.watchDate {
+                        detailSection("观看日期", watchDate.formatted(date: .long, time: .omitted))
+                    }
+                    if !entry.watchMethod.isEmpty {
+                        detailSection("观看方式", entry.watchMethod)
+                    }
+                    if !entry.notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("备注").font(.headline)
+                            Text(entry.notes)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .lumenCard()
+                    }
+                }
+                .padding(LumenSpacing.lg)
+                .padding(.bottom, 30)
+            }
+            .background(LumenBackground())
+            .navigationTitle("详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .accessibilityLabel("删除")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("编辑") {
+                        showEditor = true
+                    }
+                }
+            }
+            .confirmationDialog("删除这条记录？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("删除", role: .destructive) {
+                    onDelete()
+                    dismiss()
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .sheet(isPresented: $showEditor) {
+                CineEditor(entry: entry) { saved in
+                    entry.title = saved.title
+                    entry.alias = saved.alias
+                    entry.year = saved.year
+                    entry.nation = saved.nation
+                    entry.mediaTypeRaw = saved.mediaTypeRaw
+                    entry.directors = saved.directors
+                    entry.actors = saved.actors
+                    entry.tags = saved.tags
+                    entry.presetRating = saved.presetRating
+                    entry.watchDate = saved.watchDate
+                    entry.watchMethod = saved.watchMethod
+                    entry.userRating = saved.userRating
+                    entry.watchCount = saved.watchCount
+                    entry.notes = saved.notes
+                    entry.posterFileName = saved.posterFileName
+                    entry.updatedAt = .now
+                    try? context.save()
+                    showEditor = false
+                    toast.show("已保存")
+                }
+                .presentationDetents([.large])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var posterView: some View {
+        if let poster {
+            Image(uiImage: poster)
+                .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity)
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: entry.mediaTypeRaw == "mov" ? [Color.lumenViolet, Color.lumenAccent] : [Color.lumenAmber, Color.lumenCoral],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(height: 180)
+                .overlay(
+                    Image(systemName: entry.mediaTypeRaw == "mov" ? "film" : "tv")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.white.opacity(0.8))
+                )
+        }
+    }
+
+    private func detailPill(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.lumenSurfaceAlt))
+            .foregroundStyle(Color.lumenInkSecondary)
+    }
+
+    private func ratingBlock(_ title: String, _ value: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value.map { String(format: "%.1f", $0) } ?? "—")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color.lumenAmber)
+                .monospacedDigit()
+            Text(title).font(.caption2).foregroundStyle(Color.lumenInkSecondary)
+        }
+    }
+
+    private func detailSection(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(value)
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumenCard()
+    }
+}
+
 // MARK: - Editor
 
 private struct CineEditor: View {
@@ -283,6 +501,9 @@ private struct CineEditor: View {
     @State private var hasWatchDate = false
     @State private var watchDate = Date()
     @State private var notes = ""
+    @State private var posterItem: PhotosPickerItem?
+    @State private var posterImage: UIImage?
+    @State private var posterChanged = false
 
     var body: some View {
         NavigationStack {
@@ -299,6 +520,26 @@ private struct CineEditor: View {
                         ForEach(CineMediaType.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                Section("海报") {
+                    if let posterImage {
+                        Image(uiImage: posterImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 180)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    PhotosPicker(selection: $posterItem, matching: .images) {
+                        Label(posterImage == nil ? "添加海报" : "更换海报", systemImage: "photo")
+                    }
+                    if posterImage != nil {
+                        Button("移除海报", role: .destructive) {
+                            posterImage = nil
+                            posterChanged = true
+                        }
+                    }
                 }
 
                 Section("主创与标签") {
@@ -338,6 +579,16 @@ private struct CineEditor: View {
                 }
             }
             .onAppear(perform: load)
+            .onChange(of: posterItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        posterImage = image
+                        posterChanged = true
+                    }
+                }
+            }
         }
     }
 
@@ -358,9 +609,18 @@ private struct CineEditor: View {
         hasWatchDate = entry.watchDate != nil
         watchDate = entry.watchDate ?? Date()
         notes = entry.notes
+        posterImage = UIImage(contentsOfFile: LumenFiles.cinePosterURL(entry.posterFileName).path)
     }
 
     private func save() {
+        var posterFileName = entry?.posterFileName ?? ""
+        if posterChanged {
+            if !posterFileName.isEmpty {
+                LumenFiles.deleteCinePoster(named: posterFileName)
+            }
+            posterFileName = posterImage.flatMap { LumenFiles.saveCinePoster($0) } ?? ""
+        }
+
         let value = CineEntry(
             id: entry?.id ?? UUID().uuidString,
             title: title.trimmingCharacters(in: .whitespaces),
@@ -377,6 +637,7 @@ private struct CineEditor: View {
             userRating: Double(userRating).map { min(max($0, 0), 10) },
             watchCount: max(watchCount, 1),
             notes: notes,
+            posterFileName: posterFileName,
             createdAt: entry?.createdAt ?? .now,
             updatedAt: .now
         )

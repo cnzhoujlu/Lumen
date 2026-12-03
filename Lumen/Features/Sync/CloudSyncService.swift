@@ -284,10 +284,11 @@ final class CloudSyncService {
 
     private func syncStudyData(context: ModelContext, token: String, userID: String) async {
         guard let prefs = try? context.fetch(FetchDescriptor<AppPreferences>()).first else { return }
-        guard prefs.gpaSyncEnabled || prefs.ledgerSyncEnabled else { return }
+        guard prefs.gpaSyncEnabled || prefs.ledgerSyncEnabled || prefs.cineSyncEnabled else { return }
 
         let gpaRecords = (try? context.fetch(FetchDescriptor<GPARecord>())) ?? []
         let ledgerRecords = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
+        let cineRecords = (try? context.fetch(FetchDescriptor<CineEntry>())) ?? []
         let existing = (try? await get(Table.studyData, token: token))?.first
 
         if prefs.gpaSyncEnabled, gpaRecords.isEmpty,
@@ -325,8 +326,20 @@ final class CloudSyncService {
             }
         }
 
+        if prefs.cineSyncEnabled,
+           let rows = existing?["cine"] as? [[String: Any]] {
+            let existingIDs = Set(cineRecords.map(\.id))
+            for row in rows {
+                let entry = cineEntry(from: row)
+                if !existingIDs.contains(entry.id) {
+                    context.insert(entry)
+                }
+            }
+        }
+
         let gpaForPush = (try? context.fetch(FetchDescriptor<GPARecord>())) ?? []
         let ledgerForPush = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
+        let cineForPush = (try? context.fetch(FetchDescriptor<CineEntry>())) ?? []
         try? context.save()
 
         var payload: [String: Any] = [
@@ -362,6 +375,10 @@ final class CloudSyncService {
                 ] as [String: Any]
             }
         }
+        if prefs.cineSyncEnabled {
+            // Poster file names are deliberately excluded from cloud data.
+            payload["cine"] = cineForPush.map(cinePayload)
+        }
 
         try? await post(
             Table.studyData,
@@ -369,6 +386,51 @@ final class CloudSyncService {
             token: token,
             onConflict: "owner_id"
         )
+    }
+
+    private func cineEntry(from row: [String: Any]) -> CineEntry {
+        CineEntry(
+            id: string(row["id"], fallback: UUID().uuidString),
+            title: string(row["title"]),
+            alias: string(row["alias"]),
+            year: integer(row["year"], fallback: Calendar.current.component(.year, from: .now)),
+            nation: string(row["nation"]),
+            mediaType: string(row["mediaTypeRaw"], fallback: "mov"),
+            directors: row["directors"] as? [String] ?? [],
+            actors: row["actors"] as? [String] ?? [],
+            tags: row["tags"] as? [String] ?? [],
+            presetRating: (row["presetRating"] as? NSNumber)?.doubleValue,
+            watchDate: date(row["watchDate"]),
+            watchMethod: string(row["watchMethod"]),
+            userRating: (row["userRating"] as? NSNumber)?.doubleValue,
+            watchCount: max(integer(row["watchCount"], fallback: 1), 1),
+            notes: string(row["notes"]),
+            createdAt: date(row["createdAt"]) ?? .now,
+            updatedAt: date(row["updatedAt"]) ?? .now
+        )
+    }
+
+    private func cinePayload(_ entry: CineEntry) -> [String: Any] {
+        var payload: [String: Any] = [
+            "id": entry.id,
+            "title": entry.title,
+            "alias": entry.alias,
+            "year": entry.year,
+            "nation": entry.nation,
+            "mediaTypeRaw": entry.mediaTypeRaw,
+            "directors": entry.directors,
+            "actors": entry.actors,
+            "tags": entry.tags,
+            "watchMethod": entry.watchMethod,
+            "watchCount": entry.watchCount,
+            "notes": entry.notes,
+            "createdAt": iso(entry.createdAt),
+            "updatedAt": iso(entry.updatedAt)
+        ]
+        if let presetRating = entry.presetRating { payload["presetRating"] = presetRating }
+        if let watchDate = entry.watchDate { payload["watchDate"] = iso(watchDate) }
+        if let userRating = entry.userRating { payload["userRating"] = userRating }
+        return payload
     }
 
     // MARK: Pull

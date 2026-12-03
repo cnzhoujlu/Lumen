@@ -233,10 +233,11 @@ private struct SettingsForm: View {
             Section {
                 Toggle("允许 GPA 云同步", isOn: $prefs.gpaSyncEnabled)
                 Toggle("允许账本云同步", isOn: $prefs.ledgerSyncEnabled)
+                Toggle("允许 Cinelife 云同步", isOn: $prefs.cineSyncEnabled)
             } header: {
                 Text("学习工具云同步")
             } footer: {
-                Text("默认关闭，GPA 与账本只保存在本机。开启后会在下一次同步时上传；关闭不会自动删除历史云端副本，可在「云端数据管理」中删除。")
+                Text("默认关闭，GPA、账本与 Cinelife 只保存在本机。开启后会在下一次同步时上传；关闭不会自动删除历史云端副本，可在「云端数据管理」中删除。Cinelife 海报与这个开关本身不会同步。")
             }
 
             Section {

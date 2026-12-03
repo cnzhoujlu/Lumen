@@ -714,6 +714,7 @@ final class AppPreferences {
     var gpaScaleRaw: String = "4.0"
     var gpaSyncEnabled: Bool = false
     var ledgerSyncEnabled: Bool = false
+    var cineSyncEnabled: Bool = false
 
     // Focus
     var focusPlanMinutes: Int = 45
@@ -771,6 +772,7 @@ final class AppPreferences {
         gpaScaleRaw = "4.0"
         gpaSyncEnabled = false
         ledgerSyncEnabled = false
+        cineSyncEnabled = false
 
         focusPlanMinutes = 45
         focusGlobalGraceSeconds = 15
@@ -1005,6 +1007,7 @@ final class CineEntry {
     var userRating: Double?
     var watchCount: Int
     var notes: String
+    var posterFileName: String = ""
     var createdAt: Date
     var updatedAt: Date
 
@@ -1024,6 +1027,7 @@ final class CineEntry {
         userRating: Double? = nil,
         watchCount: Int = 1,
         notes: String = "",
+        posterFileName: String = "",
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -1042,6 +1046,7 @@ final class CineEntry {
         self.userRating = userRating
         self.watchCount = watchCount
         self.notes = notes
+        self.posterFileName = posterFileName
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

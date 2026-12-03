@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Lumen Skill 助手</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="dot"></span> Lumen <small>Skill</small></a>
+    <span class="local">静态托管 · 无后端</span>
+  </header>
+
+  <main class="layout">
+    <section class="list-pane">
+      <div class="search">
+        <input id="search" type="search" placeholder="搜索 Skill、作者或 tag…" autocomplete="off">
+      </div>
+      <div id="meta" class="meta-line">正在加载 metadata.json…</div>
+      <div id="list" class="skill-list"></div>
+    </section>
+
+    <section id="detail" class="detail-pane empty">
+      <div class="empty-state">
+        <div class="empty-icon">✦</div>
+        <h2>选择一个 Skill</h2>
+        <p>从左侧列表打开，查看完整内容并复制到你的 AI 工具。</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

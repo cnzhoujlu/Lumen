@@ -215,6 +215,10 @@
 			isa = PBXBuildFile;
 			fileRef = 18F34953E137DAB83CF22438 /* PomodoroView.swift */;
 		};
+		0DB7D6B87B0C573EFDA01C8E /* SkillAssistantView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
+		};
 		D2B9451C0653B1B0333748E5 /* CloudSyncService.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */;
@@ -631,6 +635,12 @@
 			path = "PomodoroView.swift";
 			sourceTree = "<group>";
 		};
+		14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "SkillAssistantView.swift";
+			sourceTree = "<group>";
+		};
 		BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -991,6 +1001,7 @@
 				916F0041364C01C0677E3A0D,
 				6041699B0EC419C613BBA246,
 				18F34953E137DAB83CF22438,
+				14784019BA566D0A6BE03E95,
 			);
 			name = StudyTools;
 			path = "StudyTools";
@@ -1320,6 +1331,7 @@
 				ECD48F7265E96F1CFF9D47A3,
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
+				0DB7D6B87B0C573EFDA01C8E,
 				D2B9451C0653B1B0333748E5,
 				536EEF4432C70C9A221D7AD1,
 				0094B21A6DC981A4A4C1FB69,
