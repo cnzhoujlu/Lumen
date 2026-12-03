@@ -328,7 +328,6 @@ struct StudyStatsView: View {
                     y: .value("星期", cell.weekday)
                 )
                 .foregroundStyle(Color.lumenAccent.opacity(Double(cell.value) / Double(maxHeat) * 0.85 + 0.05))
-                .cornerRadius(4)
             }
             .frame(height: 210)
             .chartXAxis { AxisMarks(values: ["早晨", "上午", "下午", "晚上"]) }
