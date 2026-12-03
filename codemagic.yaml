@@ -65,35 +65,7 @@ workflows:
           AUTH_KEY_PATH="$HOME/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
           mkdir -p build/ios/ipa
 
-          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
-          profile_name_for() {
-            local bundle="$1"
-            local profile decoded appid name
-            for profile in "$PROFILE_DIR"/*.mobileprovision; do
-              [ -f "$profile" ] || continue
-              decoded=$(mktemp)
-              if security cms -D -i "$profile" > "$decoded" 2>/dev/null; then
-                appid=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:application-identifier" "$decoded" 2>/dev/null || true)
-                name=$(/usr/libexec/PlistBuddy -c "Print :Name" "$decoded" 2>/dev/null || true)
-                if [ "$appid" = "$TEAM_ID.$bundle" ] && [ -n "$name" ]; then
-                  printf '%s' "$name"
-                  rm -f "$decoded"
-                  return 0
-                fi
-              fi
-              rm -f "$decoded"
-            done
-            return 1
-          }
-
-          APP_PROFILE=$(profile_name_for "$BUNDLE_ID" || true)
-          WIDGET_PROFILE=$(profile_name_for "com.cnzhou.lumen.widget" || true)
-          APP_PROFILE="${APP_PROFILE:-Lumen App ios_app_store}"
-          WIDGET_PROFILE="${WIDGET_PROFILE:-Lumen Widget ios_app_store}"
-          echo "App profile: $APP_PROFILE"
-          echo "Widget profile: $WIDGET_PROFILE"
-
-          cat > build/ExportOptions.plist <<PLIST
+          cat > build/ExportOptions.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -103,20 +75,13 @@ workflows:
               <key>teamID</key>
               <string>U5PY3KBVFZ</string>
               <key>signingStyle</key>
-              <string>manual</string>
+              <string>automatic</string>
               <key>destination</key>
               <string>export</string>
               <key>uploadSymbols</key>
               <true/>
               <key>compileBitcode</key>
               <false/>
-              <key>provisioningProfiles</key>
-              <dict>
-                  <key>com.cnzhou.lumen</key>
-                  <string>${APP_PROFILE}</string>
-                  <key>com.cnzhou.lumen.widget</key>
-                  <string>${WIDGET_PROFILE}</string>
-              </dict>
           </dict>
           </plist>
           PLIST
