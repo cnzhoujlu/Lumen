@@ -1,7 +1,6 @@
 workflows:
   init-group:
     name: Init Group
-    instance_type: macos_m1
 
     environment:
       groups:
