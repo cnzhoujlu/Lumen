@@ -8,6 +8,9 @@ workflows:
       xcode: latest
       groups:
         - lumen-secret
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.cnzhou.lumen
       vars:
         XCODE_PROJECT: "Lumen.xcodeproj"
         XCODE_SCHEME: "LumenApp"
