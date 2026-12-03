@@ -43,7 +43,11 @@ workflows:
         script: |
           set -e
           AUTH_KEY_PATH="$HOME/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_IDENTIFIER}.p8"
-          BUILD_NUMBER="${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+          # App Store Connect requires every upload to have a strictly larger
+          # build number. Do not use Codemagic's per-workflow BUILD_NUMBER
+          # (which can reset to 6); use a UTC timestamp instead, so the value
+          # is always above the previous 2401 and remains monotonic.
+          BUILD_NUMBER="$(date -u +%Y%m%d%H%M%S)"
           mkdir -p build
           xcodebuild archive \
             -project "$XCODE_PROJECT" \
