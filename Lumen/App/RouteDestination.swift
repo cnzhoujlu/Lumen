@@ -76,6 +76,8 @@ struct RouteDestination: View {
             PomodoroView()
         case .cinelife:
             CinelifeView()
+        case .magicCards:
+            MagicCardsView()
         case .skillAssistant:
             SkillAssistantView()
         case .skillDetail(let skill):

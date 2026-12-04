@@ -1052,3 +1052,93 @@ final class CineEntry {
     }
 }
 
+// MARK: - MagicCards
+
+struct MagicQuizQuestion: Codable, Identifiable, Hashable {
+    var id: String = UUID().uuidString
+    var kind: String = "boolean"     // boolean / fill / single / multiple
+    var prompt: String
+    var options: [String] = []
+    var answer: String = ""
+    var answers: [String] = []
+    var explanation: String = ""
+}
+
+@Model
+final class MagicCard {
+    @Attribute(.unique) var id: String
+    var title: String
+    var summary: String
+    var content: String
+    var courseName: String
+    var tags: [String]
+    var icon: String
+    var importance: Int
+    var mastery: Int
+    var viewCount: Int
+    var quizCount: Int
+    var backgroundKind: String       // color / gradient / image
+    var backgroundValue: String
+    var backgroundImageName: String
+    var attachmentNames: [String]
+    var questionsJSON: String
+    var createdAt: Date
+    var updatedAt: Date
+    var lastReviewedAt: Date?
+
+    init(
+        id: String = UUID().uuidString,
+        title: String,
+        summary: String = "",
+        content: String = "",
+        courseName: String = "",
+        tags: [String] = [],
+        icon: String = "sparkles",
+        importance: Int = 5,
+        mastery: Int = 0,
+        viewCount: Int = 0,
+        quizCount: Int = 0,
+        backgroundKind: String = "gradient",
+        backgroundValue: String = "blue",
+        backgroundImageName: String = "",
+        attachmentNames: [String] = [],
+        questionsJSON: String = "",
+        createdAt: Date = .now,
+        updatedAt: Date = .now,
+        lastReviewedAt: Date? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.content = content
+        self.courseName = courseName
+        self.tags = tags
+        self.icon = icon
+        self.importance = min(max(importance, 1), 10)
+        self.mastery = min(max(mastery, 0), 5)
+        self.viewCount = max(viewCount, 0)
+        self.quizCount = max(quizCount, 0)
+        self.backgroundKind = backgroundKind
+        self.backgroundValue = backgroundValue
+        self.backgroundImageName = backgroundImageName
+        self.attachmentNames = attachmentNames
+        self.questionsJSON = questionsJSON
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastReviewedAt = lastReviewedAt
+    }
+
+    var questions: [MagicQuizQuestion] {
+        get {
+            guard let data = questionsJSON.data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode([MagicQuizQuestion].self, from: data) else { return [] }
+            return decoded
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue), let text = String(data: data, encoding: .utf8) {
+                questionsJSON = text
+            }
+        }
+    }
+}
+

@@ -131,6 +131,18 @@
 			isa = PBXBuildFile;
 			fileRef = C16BD16126A8016026A8C49A /* LiveActivityManager.swift */;
 		};
+		970B00D53B172971526F5E52 /* MagicCardEditor.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DBE5D46AD41B62008F6FA80E /* MagicCardEditor.swift */;
+		};
+		316937B636FAA0485389598D /* MagicCardTools.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4D4CE3F611A21F823E7E3821 /* MagicCardTools.swift */;
+		};
+		2E7DEDE40E2020E6F5F94104 /* MagicCardsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8E37297B6D450B77ABA8716E /* MagicCardsView.swift */;
+		};
 		90FEDEE06F902A65F8AF744C /* MistakeBookView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 5F10065B6CAE06E3C782E1EC /* MistakeBookView.swift */;
@@ -190,6 +202,10 @@
 		EE00D9F03DE5C03E37B24643 /* SettingsScreen.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7D5B859E4A740617F4D2AFD6 /* SettingsScreen.swift */;
+		};
+		25A41FF166E4DABA32DB4DE5 /* AIAppLauncher.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 80E789B6D5DA8F8A7F27FB67 /* AIAppLauncher.swift */;
 		};
 		5AA6F2DB0BBB91F7C08342A4 /* FormComponents.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -517,6 +533,24 @@
 			path = "LiveActivityManager.swift";
 			sourceTree = "<group>";
 		};
+		DBE5D46AD41B62008F6FA80E /* MagicCardEditor.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MagicCardEditor.swift";
+			sourceTree = "<group>";
+		};
+		4D4CE3F611A21F823E7E3821 /* MagicCardTools.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MagicCardTools.swift";
+			sourceTree = "<group>";
+		};
+		8E37297B6D450B77ABA8716E /* MagicCardsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MagicCardsView.swift";
+			sourceTree = "<group>";
+		};
 		5F10065B6CAE06E3C782E1EC /* MistakeBookView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -605,6 +639,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "SettingsScreen.swift";
+			sourceTree = "<group>";
+		};
+		80E789B6D5DA8F8A7F27FB67 /* AIAppLauncher.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AIAppLauncher.swift";
 			sourceTree = "<group>";
 		};
 		1CCDA5B6F1F56AF1B1907B1C /* FormComponents.swift */ = {
@@ -942,6 +982,17 @@
 			path = "LiveActivity";
 			sourceTree = "<group>";
 		};
+		E87D87D56385E0EAEA82E483 /* MagicCards */ = {
+			isa = PBXGroup;
+			children = (
+				DBE5D46AD41B62008F6FA80E,
+				4D4CE3F611A21F823E7E3821,
+				8E37297B6D450B77ABA8716E,
+			);
+			name = MagicCards;
+			path = "MagicCards";
+			sourceTree = "<group>";
+		};
 		34DFD3CD4381005E650558BD /* Mistakes */ = {
 			isa = PBXGroup;
 			children = (
@@ -999,6 +1050,7 @@
 		AB2523CA39B67EF88771EC93 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				80E789B6D5DA8F8A7F27FB67,
 				1CCDA5B6F1F56AF1B1907B1C,
 				9511E1153C129187B342B0BF,
 			);
@@ -1078,6 +1130,7 @@
 				95AB366508DE9185B0FB85C2,
 				E4CDF87057C5232E78D6E79B,
 				1BAA4C47E923D45C4BE40C17,
+				E87D87D56385E0EAEA82E483,
 				34DFD3CD4381005E650558BD,
 				30CBB6165A81324567FF75C6,
 				BD37E2B8FB95405A48CAD337,
@@ -1341,6 +1394,9 @@
 				956F7679A239590AAB907CFA,
 				2DEE329B8BAAEA3EECA56468,
 				A4050A64F28B42EA973512FD,
+				970B00D53B172971526F5E52,
+				316937B636FAA0485389598D,
+				2E7DEDE40E2020E6F5F94104,
 				90FEDEE06F902A65F8AF744C,
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
@@ -1356,6 +1412,7 @@
 				DDE93DA47CE206B9BC706569,
 				33B7EF758032BA370983C504,
 				EE00D9F03DE5C03E37B24643,
+				25A41FF166E4DABA32DB4DE5,
 				5AA6F2DB0BBB91F7C08342A4,
 				76C7C70439D4B95C96DD362B,
 				6D6805479D71FA93117BC93A,

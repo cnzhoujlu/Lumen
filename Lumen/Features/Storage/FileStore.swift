@@ -16,9 +16,10 @@ enum LumenFiles {
     static var attachments: URL { root.appendingPathComponent("Attachments", isDirectory: true) }
     static var backgrounds: URL { root.appendingPathComponent("Backgrounds", isDirectory: true) }
     static var cinePosters: URL { root.appendingPathComponent("CinePosters", isDirectory: true) }
+    static var magicCards: URL { root.appendingPathComponent("MagicCards", isDirectory: true) }
 
     static func ensureDirectories() {
-        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters] {
+        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters, magicCards] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -138,6 +139,28 @@ enum LumenFiles {
     static func deleteCinePoster(named fileName: String) {
         guard !fileName.isEmpty else { return }
         try? FileManager.default.removeItem(at: cinePosterURL(fileName))
+    }
+
+    static func magicURL(_ fileName: String) -> URL {
+        magicCards.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveMagicFile(data: Data, name: String) -> String? {
+        ensureDirectories()
+        let ext = (name as NSString).pathExtension
+        let fileName = "\(UUID().uuidString)" + (ext.isEmpty ? "" : ".\(ext)")
+        do {
+            try data.write(to: magicURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteMagicFile(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: magicURL(fileName))
     }
 
     static func text(for fileName: String) -> String? {

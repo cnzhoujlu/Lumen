@@ -40,9 +40,9 @@ struct SkillJumpTarget: Codable, Identifiable, Hashable {
     var url: String
 
     static let defaults: [SkillJumpTarget] = [
-        SkillJumpTarget(id: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/"),
-        SkillJumpTarget(id: "workbuddy", name: "WorkBuddy", url: "https://workbuddy.ai/"),
-        SkillJumpTarget(id: "doubao", name: "豆包", url: "https://www.doubao.com/chat/")
+        SkillJumpTarget(id: "deepseek", name: "DeepSeek", url: "deepseek://"),
+        SkillJumpTarget(id: "workbuddy", name: "WorkBuddy", url: "workbuddy://"),
+        SkillJumpTarget(id: "doubao", name: "豆包", url: "doubao://")
     ]
 }
 
@@ -327,8 +327,10 @@ struct SkillDetailView: View {
                     ForEach(targets) { target in
                         Button {
                             UIPasteboard.general.string = markdown
-                            if let url = URL(string: target.url) {
-                                UIApplication.shared.open(url)
+                            if let app = AIApp(rawValue: target.id) {
+                                AIAppLauncher.open(app)
+                            } else {
+                                AIAppLauncher.openURLString(target.url)
                             }
                         } label: {
                             Text("复制并跳转 \(target.name)")
