@@ -149,7 +149,7 @@ actor MockAuthBackend: AuthBackend {
 struct CloudbaseConfig: Sendable {
     var envId: String
 
-    static let defaultEnvId = "kronoszhou-mobile-d1dfj9f083db8d"
+    static let defaultEnvId = "kronoszhou-toolhub-d4c77502c5dcd"
 
     var baseURL: URL {
         URL(string: "https://\(envId).api.tcloudbasegateway.com")!

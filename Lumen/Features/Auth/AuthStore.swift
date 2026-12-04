@@ -20,6 +20,7 @@ final class AuthStore {
     private let defaults: UserDefaults
     private let sessionKey = "lumen.auth.session"
     private let skippedKey = "lumen.auth.skipped"
+    private let backendEnvKey = "lumen.auth.backendEnv"
 
     init(backend: AuthBackend = AuthBackendFactory.make(), defaults: UserDefaults = .standard) {
         self.backend = backend
@@ -30,6 +31,16 @@ final class AuthStore {
             defaults.removeObject(forKey: sessionKey)
             defaults.set(false, forKey: skippedKey)
             MockAuthBackend.resetDemoState(defaults: defaults)
+        }
+
+        // Tokens are environment-scoped. Clear the old environment's session
+        // once so the user can sign in against the migrated backend.
+        let currentEnv = CloudbaseConfig.live.envId
+        if defaults.string(forKey: backendEnvKey) != currentEnv {
+            AuthTokenStore.clear()
+            defaults.removeObject(forKey: sessionKey)
+            defaults.set(false, forKey: skippedKey)
+            defaults.set(currentEnv, forKey: backendEnvKey)
         }
 
         self.hasSkippedLogin = defaults.bool(forKey: skippedKey)
