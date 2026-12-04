@@ -90,24 +90,19 @@ struct MagicCardsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-                header
-                if !recent.isEmpty {
-                    recentSection
+        Group {
+            if isPad {
+                NavigationSplitView {
+                    libraryScroll
+                        .navigationSplitViewColumnWidth(min: 360, ideal: 440, max: 560)
+                } detail: {
+                    detailPane
                 }
-                allCardsHeader
-                courseSwitcher
-                cardsContent
+            } else {
+                libraryScroll
             }
-            .padding(.horizontal, LumenSpacing.lg)
-            .padding(.top, LumenSpacing.sm)
-            .padding(.bottom, 140)
-            .frame(maxWidth: 1180)
-            .frame(maxWidth: .infinity)
         }
         .background(LumenBackground())
-        .scrollIndicators(.hidden)
         .navigationTitle("MagicCards")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -149,12 +144,9 @@ struct MagicCardsView: View {
             }
             .presentationDetents([.large])
         }
-        .sheet(item: $selectedCard) { card in
+        .sheet(item: phoneSelectedCard) { card in
             MagicCardDetailView(card: card) {
-                MagicCardBackground.deleteFiles(of: card)
-                context.delete(card)
-                try? context.save()
-                toast.show("卡片已删除")
+                delete(card)
             }
             .presentationDetents([.large])
         }
@@ -186,6 +178,65 @@ struct MagicCardsView: View {
                 importedFile = nil
             }
         }
+    }
+
+    private var libraryScroll: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+                header
+                if !recent.isEmpty {
+                    recentSection
+                }
+                allCardsHeader
+                courseSwitcher
+                cardsContent
+            }
+            .padding(.horizontal, LumenSpacing.lg)
+            .padding(.top, LumenSpacing.sm)
+            .padding(.bottom, 140)
+            .frame(maxWidth: 1180)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var detailPane: some View {
+        Group {
+            if let selectedCard {
+                MagicCardDetailView(card: selectedCard) {
+                    delete(selectedCard)
+                    self.selectedCard = nil
+                }
+            } else {
+                VStack(spacing: LumenSpacing.md) {
+                    Image(systemName: "rectangle.stack")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Color.lumenInkTertiary)
+                    Text("选择一张卡片查看详情")
+                        .font(.headline)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                    Text("左侧可以继续筛选、搜索和管理卡片。")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkTertiary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(LumenBackground())
+            }
+        }
+    }
+
+    private var phoneSelectedCard: Binding<MagicCard?> {
+        Binding(
+            get: { isPad ? nil : selectedCard },
+            set: { selectedCard = $0 }
+        )
+    }
+
+    private func delete(_ card: MagicCard) {
+        MagicCardBackground.deleteFiles(of: card)
+        context.delete(card)
+        try? context.save()
+        toast.show("卡片已删除")
     }
 
     private var header: some View {

@@ -360,79 +360,58 @@ struct MagicCardManagementView: View {
 // MARK: - Self test
 
 struct MagicSelfTestView: View {
+    struct QuizOption: Identifiable {
+        let id = UUID()
+        let label: String
+        let value: String
+    }
+
+    struct Item: Identifiable {
+        let id = UUID()
+        let card: MagicCard
+        let question: MagicQuizQuestion?
+    }
+
     let cards: [MagicCard]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @State private var items: [Item] = []
     @State private var index = 0
-    @State private var revealed = false
+    @State private var selectedOptions: Set<String> = []
+    @State private var fillAnswer = ""
+    @State private var submitted = false
     @State private var correct = 0
+    @State private var started = false
 
-    private var active: [MagicCard] { cards.filter { !$0.title.isEmpty }.shuffled() }
+    private var current: Item? {
+        guard index >= 0, index < items.count else { return nil }
+        return items[index]
+    }
+
+    private var isCorrect: Bool {
+        guard let question = current?.question else { return false }
+        switch question.kind {
+        case "boolean", "single":
+            return selectedOptions.first == question.answer || selectedOptions.first == question.answers.first
+        case "multiple":
+            let expected = Set(question.answers.isEmpty ? question.answer.components(separatedBy: ",") : question.answers)
+            return selectedOptions == expected
+        case "fill":
+            return fillAnswer.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(question.answer) == .orderedSame
+        default:
+            return false
+        }
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: LumenSpacing.lg) {
-                if active.isEmpty {
-                    LumenEmptyState(title: "还没有可自测的卡片", message: "先添加或导入一些卡片。", systemImage: "checkmark.circle")
-                } else if index >= active.count {
-                    VStack(spacing: 10) {
-                        Image(systemName: "trophy.fill").font(.system(size: 44)).foregroundStyle(Color.lumenAmber)
-                        Text("本轮完成").font(.title2.weight(.bold))
-                        Text("\(correct)/\(active.count) 张卡片已复习").foregroundStyle(Color.lumenInkSecondary)
-                        Button("再来一轮") { index = 0; correct = 0; revealed = false }
-                            .buttonStyle(.borderedProminent)
-                    }
+                if !started {
+                    startView
+                } else if let current {
+                    questionView(current)
                 } else {
-                    let card = active[index]
-                    Text("\(index + 1)/\(active.count)").font(.caption).foregroundStyle(Color.lumenInkTertiary)
-                    Button { revealed.toggle() } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            MagicCardBackground(card: card)
-                            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(card.title).font(.title2.weight(.bold))
-                                Text(revealed ? card.content : (card.summary.isEmpty ? "点击翻转查看内容" : card.summary))
-                                    .font(.subheadline)
-                                    .lineLimit(revealed ? 12 : 3)
-                            }
-                            .foregroundStyle(.white)
-                            .padding(LumenSpacing.lg)
-                        }
-                        .frame(height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .animation(.snappy, value: revealed)
-
-                    if let question = card.questions.first {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(question.prompt).font(.subheadline.weight(.semibold))
-                            if !question.options.isEmpty {
-                                Text(question.options.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(Color.lumenInkSecondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lumenCard()
-                    }
-
-                    HStack(spacing: LumenSpacing.md) {
-                        Button {
-                            answer(card, known: false)
-                        } label: {
-                            Label("不记得", systemImage: "xmark").frame(maxWidth: .infinity, minHeight: 46)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(Color.lumenCoral)
-                        Button {
-                            answer(card, known: true)
-                        } label: {
-                            Label("记得", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 46)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.lumenMint)
-                    }
+                    summaryView
                 }
                 Spacer()
             }
@@ -446,14 +425,198 @@ struct MagicSelfTestView: View {
         }
     }
 
-    private func answer(_ card: MagicCard, known: Bool) {
-        card.quizCount += 1
-        card.mastery = known ? min(card.mastery + 1, 5) : max(card.mastery - 1, 0)
-        card.lastReviewedAt = .now
-        try? context.save()
+    private var startView: some View {
+        VStack(spacing: LumenSpacing.lg) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 48))
+                .foregroundStyle(Color.lumenMint)
+            Text("随机自测").font(.title2.weight(.bold))
+            Text("从 \(cards.count) 张卡片中随机出题。设置了自测题的卡片会优先按题目作答，未设置的卡片使用「记得 / 不记得」。")
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkSecondary)
+                .multilineTextAlignment(.center)
+            Button("开始自测") { start() }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.lumenAccent)
+                .disabled(cards.isEmpty)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
+    }
+
+    private func questionView(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.md) {
+            HStack {
+                Text("\(index + 1)/\(items.count)").font(.caption).foregroundStyle(Color.lumenInkTertiary)
+                Spacer()
+                Text(item.card.courseName.isEmpty ? item.card.title : item.card.courseName)
+                    .font(.caption2).foregroundStyle(Color.lumenInkSecondary).lineLimit(1)
+            }
+
+            ZStack(alignment: .bottomLeading) {
+                MagicCardBackground(card: item.card)
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(item.card.title).font(.title3.weight(.bold))
+                    Text(item.question == nil ? item.card.summary : "回忆并作答")
+                        .font(.subheadline).opacity(0.8)
+                }
+                .foregroundStyle(.white)
+                .padding(LumenSpacing.lg)
+            }
+            .frame(height: 160)
+            .clipShape(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous))
+
+            if let question = item.question {
+                Text(question.prompt).font(.headline)
+                answerControls(question)
+                if submitted {
+                    resultView(question: question, correct: isCorrect)
+                } else {
+                    Button("提交答案") { submit(item) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.lumenAccent)
+                        .disabled(!hasAnswer(question))
+                }
+            } else {
+                Text(item.card.content.isEmpty ? item.card.summary : String(item.card.content.prefix(700)))
+                    .font(.subheadline)
+                    .foregroundStyle(Color.lumenInk)
+                    .lineLimit(12)
+                    .lumenCard()
+                if submitted {
+                    resultView(question: nil, correct: false)
+                } else {
+                    HStack(spacing: LumenSpacing.md) {
+                        Button { mark(item, known: false) } label: {
+                            Label("不记得", systemImage: "xmark").frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered).tint(Color.lumenCoral)
+                        Button { mark(item, known: true) } label: {
+                            Label("记得", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent).tint(Color.lumenMint)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func answerControls(_ question: MagicQuizQuestion) -> some View {
+        switch question.kind {
+        case "fill":
+            TextField("输入答案", text: $fillAnswer)
+                .textFieldStyle(.roundedBorder)
+                .disabled(submitted)
+        default:
+            VStack(spacing: 8) {
+                ForEach(options(for: question)) { option in
+                    Button {
+                        guard !submitted else { return }
+                        if question.kind == "multiple" {
+                            if selectedOptions.contains(option.value) { selectedOptions.remove(option.value) }
+                            else { selectedOptions.insert(option.value) }
+                        } else {
+                            selectedOptions = [option.value]
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: selectedOptions.contains(option.value) ? "checkmark.circle.fill" : "circle")
+                            Text(option.label)
+                            Spacer()
+                        }
+                        .foregroundStyle(Color.lumenInk)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(selectedOptions.contains(option.value) ? Color.lumenAccentSoft : Color.lumenSurface))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(submitted)
+                }
+            }
+        }
+    }
+
+    private func resultView(question: MagicQuizQuestion?, correct: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(correct ? "回答正确" : "需要再复习", systemImage: correct ? "checkmark.seal.fill" : "arrow.clockwise")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(correct ? Color.lumenMint : Color.lumenCoral)
+            if let question, !question.explanation.isEmpty {
+                Text(question.explanation).font(.caption).foregroundStyle(Color.lumenInkSecondary)
+            } else if let question {
+                Text("参考答案：\(question.answer)").font(.caption).foregroundStyle(Color.lumenInkSecondary)
+            }
+            Button(index + 1 >= items.count ? "查看结果" : "下一题") { next() }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.lumenAccent)
+        }
+        .lumenCard()
+    }
+
+    private var summaryView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "trophy.fill").font(.system(size: 46)).foregroundStyle(Color.lumenAmber)
+            Text("本轮完成").font(.title2.weight(.bold))
+            Text("\(correct)/\(items.count) 题回答正确").foregroundStyle(Color.lumenInkSecondary)
+            Button("再来一轮") { start() }
+                .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
+    }
+
+    private func options(for question: MagicQuizQuestion) -> [QuizOption] {
+        if question.kind == "boolean" {
+            return [QuizOption(label: "正确", value: "true"), QuizOption(label: "错误", value: "false")]
+        }
+        return question.options.map { QuizOption(label: $0, value: $0) }
+    }
+
+    private func hasAnswer(_ question: MagicQuizQuestion) -> Bool {
+        question.kind == "fill" ? !fillAnswer.trimmingCharacters(in: .whitespaces).isEmpty : !selectedOptions.isEmpty
+    }
+
+    private func start() {
+        items = cards.flatMap { card -> [Item] in
+            if card.questions.isEmpty {
+                return [Item(card: card, question: nil)]
+            }
+            return card.questions.map { Item(card: card, question: $0) }
+        }.shuffled()
+        index = 0
+        correct = 0
+        selectedOptions = []
+        fillAnswer = ""
+        submitted = false
+        started = true
+    }
+
+    private func submit(_ item: Item) {
+        submitted = true
+        let ok = isCorrect
+        if ok { correct += 1 }
+        update(item, known: ok)
+    }
+
+    private func mark(_ item: Item, known: Bool) {
+        submitted = true
         if known { correct += 1 }
+        update(item, known: known)
+    }
+
+    private func update(_ item: Item, known: Bool) {
+        item.card.quizCount += 1
+        item.card.mastery = known ? min(item.card.mastery + 1, 5) : max(item.card.mastery - 1, 0)
+        item.card.lastReviewedAt = .now
+        try? context.save()
+    }
+
+    private func next() {
         index += 1
-        revealed = false
+        selectedOptions = []
+        fillAnswer = ""
+        submitted = false
     }
 }
 
