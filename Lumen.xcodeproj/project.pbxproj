@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		25811CCFFA1BDE862C650111 /* DocumentOpen.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 754BD1191FE64216F8660BE2 /* DocumentOpen.swift */;
+		};
 		862605B28D0F8CC13891B5DD /* LumenApp.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 192C2DAF9994164EC7D42862 /* LumenApp.swift */;
@@ -347,6 +351,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		754BD1191FE64216F8660BE2 /* DocumentOpen.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DocumentOpen.swift";
+			sourceTree = "<group>";
+		};
 		192C2DAF9994164EC7D42862 /* LumenApp.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -858,6 +868,7 @@
 		27FEA5508316E09FC139DBA1 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				754BD1191FE64216F8660BE2,
 				192C2DAF9994164EC7D42862,
 				EAA439B46B728B0F842907DE,
 				D0286A3FF3A9FA4BF1002D3A,
@@ -1363,6 +1374,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				25811CCFFA1BDE862C650111,
 				862605B28D0F8CC13891B5DD,
 				2E7D2CFA9774A2D1ACD45DD4,
 				DF12A9B16C2516260967DD59,
@@ -1553,7 +1565,8 @@
 				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Lumen/Info.plist;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Lumen";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1594,7 +1607,8 @@
 				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Lumen/Info.plist;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Lumen";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";

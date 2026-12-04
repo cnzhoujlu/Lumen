@@ -10,9 +10,14 @@ import UIKit
 // assignments, exams and notices. Pasting long notice text is supported too.
 
 struct ScreenshotImportView: View {
+    let initialImage: UIImage?
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastCenter.self) private var toast
+
+    init(initialImage: UIImage? = nil) {
+        self.initialImage = initialImage
+    }
 
     @Query(sort: \Course.name) private var courses: [Course]
 
@@ -25,6 +30,7 @@ struct ScreenshotImportView: View {
     @State private var pendingCourseDrafts: [EntryDraft] = []
     @State private var showCoursePrompt = false
     @State private var courseImportMode: CourseImportMode = .append
+    @State private var didProcessInitialImage = false
 
     var body: some View {
         ScrollView {
@@ -75,6 +81,24 @@ struct ScreenshotImportView: View {
             Button("取消", role: .cancel) { pendingCourseDrafts = [] }
         } message: {
             Text("外部 AI 判断这是一张课程表。添加会保留现有课程；覆盖会替换同名课程的时间段。")
+        }
+        .onAppear(perform: processInitialImage)
+    }
+
+    private func processInitialImage() {
+        guard !didProcessInitialImage, let image = initialImage else { return }
+        didProcessInitialImage = true
+        busy = true
+        let courseNames = courses.map(\.name)
+        Task {
+            defer { busy = false }
+            do {
+                let lines = try await OCRService.recognizeLines(in: image)
+                drafts = EntryExtractor.drafts(fromLines: lines, reference: Date(), knownCourses: courseNames)
+                toast.show(drafts.isEmpty ? "没有识别到可导入的条目" : "识别到 \(drafts.count) 条")
+            } catch {
+                toast.show("这张图片未能识别")
+            }
         }
     }
 

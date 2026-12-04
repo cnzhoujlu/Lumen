@@ -63,6 +63,7 @@ struct LocalizedRoot<Content: View>: View {
 /// the launch screen; signing out returns them here.
 struct RootGate: View {
     @Environment(AuthStore.self) private var auth
+    @StateObject private var documents = DocumentImportCoordinator.shared
 
     var body: some View {
         Group {
@@ -74,5 +75,11 @@ struct RootGate: View {
         }
         .animation(.easeInOut(duration: 0.2), value: auth.isSignedIn)
         .animation(.easeInOut(duration: 0.2), value: auth.hasSkippedLogin)
+        .onOpenURL { url in
+            documents.handle(url)
+        }
+        .sheet(item: $documents.pending) { document in
+            DocumentImportSheet(document: document)
+        }
     }
 }
