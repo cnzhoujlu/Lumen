@@ -485,30 +485,64 @@ final class CloudSyncService {
 
     private func applySemester(_ rows: [[String: Any]], context: ModelContext, force: Bool = false) {
         guard let row = rows.first else { return }
-        dedupeSingletons(context)
-        let remoteDate = date(row["updated_at"]) ?? .distantPast
         let locals = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
-        if let local = locals.first {
-            guard force || remoteDate > local.updatedAt else { return }
-            local.startDate = date(row["start_date"]) ?? local.startDate
-            local.totalWeeks = integer(row["total_weeks"], fallback: local.totalWeeks)
-            local.updatedAt = remoteDate
-        } else {
-            context.insert(
-                Semester(
-                    startDate: date(row["start_date"]) ?? .now,
-                    totalWeeks: integer(row["total_weeks"], fallback: 18),
-                    updatedAt: remoteDate
+        let remoteDate = date(row["updated_at"]) ?? .distantPast
+        let remoteSemesters = row["semesters"] as? [[String: Any]] ?? []
+
+        if remoteSemesters.isEmpty {
+            // Backwards compatibility with the single-semester record.
+            if let local = locals.active {
+                guard force || remoteDate > local.updatedAt else { return }
+                local.name = string(row["name"], fallback: local.name.isEmpty ? "我的学期" : local.name)
+                local.startDate = date(row["start_date"]) ?? local.startDate
+                local.totalWeeks = integer(row["total_weeks"], fallback: local.totalWeeks)
+                local.updatedAt = remoteDate
+            } else {
+                context.insert(
+                    Semester(
+                        name: string(row["name"], fallback: "我的学期"),
+                        startDate: date(row["start_date"]) ?? .now,
+                        totalWeeks: integer(row["total_weeks"], fallback: 18),
+                        isCurrent: true,
+                        updatedAt: remoteDate
+                    )
                 )
-            )
+            }
+            return
+        }
+
+        for item in remoteSemesters {
+            let id = string(item["id"])
+            guard !id.isEmpty else { continue }
+            let itemDate = date(item["updated_at"]) ?? remoteDate
+            if let local = locals.first(where: { $0.id == id }) {
+                guard force || itemDate > local.updatedAt else { continue }
+                local.name = string(item["name"], fallback: local.name.isEmpty ? "我的学期" : local.name)
+                local.startDate = date(item["start_date"]) ?? local.startDate
+                local.totalWeeks = integer(item["total_weeks"], fallback: local.totalWeeks)
+                local.isCurrent = boolean(item["is_current"], fallback: local.isCurrent)
+                local.updatedAt = itemDate
+            } else {
+                context.insert(
+                    Semester(
+                        id: id,
+                        name: string(item["name"], fallback: "我的学期"),
+                        startDate: date(item["start_date"]) ?? .now,
+                        totalWeeks: integer(item["total_weeks"], fallback: 18),
+                        isCurrent: boolean(item["is_current"], fallback: false),
+                        updatedAt: itemDate
+                    )
+                )
+            }
+        }
+
+        // A remote record may predate `is_current`; make sure one is active.
+        if !locals.contains(where: \.isCurrent) {
+            locals.sorted(by: { $0.startDate < $1.startDate }).first?.isCurrent = true
         }
     }
 
     private func dedupeSingletons(_ context: ModelContext) {
-        let semesters = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
-        for item in semesters.sorted(by: { $0.updatedAt > $1.updatedAt }).dropFirst() {
-            context.delete(item)
-        }
         let preferences = (try? context.fetch(FetchDescriptor<AppPreferences>())) ?? []
         for item in preferences.sorted(by: { $0.updatedAt > $1.updatedAt }).dropFirst() {
             context.delete(item)
@@ -1150,14 +1184,26 @@ final class CloudSyncService {
         }
 
         let semesters = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
-        if let semester = semesters.first {
+        if let semester = semesters.active {
+            let packed = semesters.map { item in
+                [
+                    "id": item.id,
+                    "name": item.name,
+                    "start_date": day(item.startDate),
+                    "total_weeks": item.totalWeeks,
+                    "is_current": item.isCurrent,
+                    "updated_at": iso(item.updatedAt)
+                ] as [String: Any]
+            }
             try await post(
                 Table.semester,
                 rows: [[
                     "owner_id": userID,
+                    "name": semester.name,
                     "start_date": day(semester.startDate),
                     "total_weeks": semester.totalWeeks,
-                    "updated_at": iso(semester.updatedAt),
+                    "semesters": packed,
+                    "updated_at": iso(semesters.map(\.updatedAt).max() ?? semester.updatedAt),
                     "device_id": deviceID
                 ]],
                 token: token,

@@ -8,14 +8,28 @@ import SwiftData
 /// when the chosen start day is mid-week.
 @Model
 final class Semester {
+    @Attribute(.unique) var id: String = UUID().uuidString
+    var name: String = "我的学期"
     var startDate: Date
     var totalWeeks: Int
+    var isCurrent: Bool = false
     var createdAt: Date
     var updatedAt: Date = Date.now
 
-    init(startDate: Date = Date(), totalWeeks: Int = 18, createdAt: Date = .now, updatedAt: Date = .now) {
+    init(
+        id: String = UUID().uuidString,
+        name: String = "我的学期",
+        startDate: Date = Date(),
+        totalWeeks: Int = 18,
+        isCurrent: Bool = false,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.name = name
         self.startDate = startDate
         self.totalWeeks = totalWeeks
+        self.isCurrent = isCurrent
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -48,6 +62,14 @@ final class Semester {
 
     func monday(ofWeek week: Int) -> Date {
         Calendar.current.date(byAdding: .weekOfYear, value: week - 1, to: firstMonday) ?? firstMonday
+    }
+}
+
+extension Array where Element == Semester {
+    /// The semester selected in Course Settings, falling back to the oldest
+    /// semester for installs created before multi-semester support.
+    var active: Semester? {
+        first(where: \.isCurrent) ?? first
     }
 }
 

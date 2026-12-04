@@ -33,7 +33,7 @@ struct CourseFormView: View {
         return courses.first { $0.id == courseID }
     }
 
-    private var maxWeek: Int { semesters.first?.totalWeeks ?? 18 }
+    private var maxWeek: Int { semesters.active?.totalWeeks ?? 18 }
     private var periodCount: Int { max(periods.count, 1) }
 
     private var duplicateName: Bool {

@@ -11,17 +11,36 @@ struct CourseSettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
 
-    @Query private var semesters: [Semester]
+    @Query(sort: \Semester.startDate) private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
     @Query(sort: \Course.name) private var courses: [Course]
 
+    @State private var selectedSemesterID: String?
+    @State private var semesterName = ""
     @State private var startDate = Date()
     @State private var totalWeeks = 18
     @State private var didLoad = false
+    @State private var showNewSemester = false
 
     var body: some View {
         Form {
             Section {
+                if semesters.isEmpty {
+                    Text("还没有学期，先新建一个学期。")
+                        .foregroundStyle(Color.lumenInkSecondary)
+                } else {
+                    Picker("当前学期", selection: semesterSelection) {
+                        ForEach(semesters) { semester in
+                            Text(semester.name.isEmpty ? "未命名学期" : semester.name)
+                                .tag(Optional(semester.id))
+                        }
+                    }
+                    .onChange(of: selectedSemesterID) { _, id in
+                        switchSemester(id)
+                    }
+                }
+
+                TextField("学期名称", text: $semesterName)
                 DatePicker("学期开始日期", selection: $startDate, displayedComponents: .date)
                 Stepper(value: $totalWeeks, in: 1...30) {
                     HStack {
@@ -32,13 +51,17 @@ struct CourseSettingsView: View {
                             .monospacedDigit()
                     }
                 }
-                Button("保存学期设置") { saveSemester() }
-                    .disabled(totalWeeks == (semesters.first?.totalWeeks ?? -1)
-                              && Calendar.current.isDate(startDate, inSameDayAs: semesters.first?.startDate ?? .distantPast))
+                Button("保存当前学期") { saveSemester() }
+                    .disabled(semesterName.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button {
+                    showNewSemester = true
+                } label: {
+                    Label("新建学期", systemImage: "plus.circle")
+                }
             } header: {
                 Text("学期")
             } footer: {
-                Text("周次从所选日期所在周的周一开始计算。")
+                Text("切换学期不会删除任何旧数据。下个学期直接新建一个学期，旧课程、作业、考试和记忆卡都会保留。周次从所选日期所在周的周一开始计算。")
             }
 
             Section {
@@ -87,7 +110,7 @@ struct CourseSettingsView: View {
             } header: {
                 Text("我的课程")
             } footer: {
-                Text("一门课可以有多个上课时段，分别设置星期、周次、节次与教室。")
+                Text("一门课可以有多个上课时段，分别设置星期、周次、节次与教室。课程库跨学期保留，不会被新学期覆盖。")
             }
         }
         .scrollContentBackground(.hidden)
@@ -95,26 +118,79 @@ struct CourseSettingsView: View {
         .navigationTitle("课程设置")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)
+        .sheet(isPresented: $showNewSemester) {
+            NewSemesterSheet { name, date, weeks in
+                createSemester(name: name, start: date, weeks: weeks)
+                showNewSemester = false
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    private var semesterSelection: Binding<String?> {
+        Binding(
+            get: { selectedSemesterID ?? semesters.active?.id },
+            set: { selectedSemesterID = $0 }
+        )
     }
 
     private func load() {
         guard !didLoad else { return }
         didLoad = true
-        if let semester = semesters.first {
-            startDate = semester.startDate
-            totalWeeks = semester.totalWeeks
+        guard let semester = semesters.active else { return }
+        apply(semester)
+    }
+
+    private func apply(_ semester: Semester) {
+        selectedSemesterID = semester.id
+        semesterName = semester.name.isEmpty ? "我的学期" : semester.name
+        startDate = semester.startDate
+        totalWeeks = semester.totalWeeks
+    }
+
+    private func switchSemester(_ id: String?) {
+        guard let id, let semester = semesters.first(where: { $0.id == id }) else { return }
+        for item in semesters {
+            item.isCurrent = item.id == id
         }
+        semester.updatedAt = .now
+        apply(semester)
+        try? context.save()
     }
 
     private func saveSemester() {
-        if let existing = semesters.first {
+        let name = semesterName.trimmingCharacters(in: .whitespaces)
+        if let existing = semesters.active {
+            existing.name = name.isEmpty ? "未命名学期" : name
             existing.startDate = Calendar.current.startOfDay(for: startDate)
             existing.totalWeeks = totalWeeks
+            existing.updatedAt = .now
         } else {
-            context.insert(Semester(startDate: Calendar.current.startOfDay(for: startDate), totalWeeks: totalWeeks))
+            let semester = Semester(
+                name: name.isEmpty ? "未命名学期" : name,
+                startDate: Calendar.current.startOfDay(for: startDate),
+                totalWeeks: totalWeeks,
+                isCurrent: true
+            )
+            context.insert(semester)
+            selectedSemesterID = semester.id
         }
         try? context.save()
         toast.show("学期设置已保存")
+    }
+
+    private func createSemester(name: String, start: Date, weeks: Int) {
+        for item in semesters { item.isCurrent = false }
+        let semester = Semester(
+            name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "新学期" : name.trimmingCharacters(in: .whitespaces),
+            startDate: Calendar.current.startOfDay(for: start),
+            totalWeeks: weeks,
+            isCurrent: true
+        )
+        context.insert(semester)
+        apply(semester)
+        try? context.save()
+        toast.show("已新建并切换到新学期")
     }
 
     private func delete(_ course: Course) {
@@ -129,6 +205,44 @@ struct CourseSettingsView: View {
         }
         try? context.save()
         toast.show("课程已删除")
+    }
+}
+
+private struct NewSemesterSheet: View {
+    let onCreate: (String, Date, Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var startDate = Date()
+    @State private var totalWeeks = 18
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("例如：2027 春季学期", text: $name)
+                    DatePicker("开始日期", selection: $startDate, displayedComponents: .date)
+                    Stepper(value: $totalWeeks, in: 1...30) {
+                        LabeledContent("总周数", value: "\(totalWeeks) 周")
+                    }
+                } footer: {
+                    Text("新学期会立即设为当前学期。原来的课程、作业、考试、日程与记忆卡不会被删除。")
+                }
+            }
+            .navigationTitle("新建学期")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("创建") {
+                        onCreate(name, startDate, totalWeeks)
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
     }
 }
 

@@ -120,7 +120,7 @@ struct FocusRunView: View {
 
     private var snapshot: LumenSnapshot {
         LumenSnapshot(
-            semester: semesters.first,
+            semester: semesters.active,
             periods: periods,
             courses: courses,
             schedules: schedules,

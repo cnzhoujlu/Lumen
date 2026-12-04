@@ -609,3 +609,14 @@
 "关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。" = "Lorsque cette option est désactivée, la section MagicCards est masquée de l’accueil. Vous pouvez toujours ouvrir MagicCards depuis Outils.";
 "把第一个知识点做成卡片" = "Transformez votre première idée en carte";
 "支持公式、图片、PDF 与自测" = "Formules, images, PDF et auto-tests";
+"当前学期" = "Semestre actuel";
+"学期名称" = "Nom du semestre";
+"保存当前学期" = "Enregistrer le semestre";
+"新建学期" = "Nouveau semestre";
+"还没有学期，先新建一个学期。" = "Aucun semestre. Créez-en un pour commencer.";
+"切换学期不会删除任何旧数据。下个学期直接新建一个学期，旧课程、作业、考试和记忆卡都会保留。周次从所选日期所在周的周一开始计算。" = "Changer de semestre ne supprime aucune donnée. Créez un nouveau semestre au prochain trimestre ; cours, devoirs, examens et cartes sont conservés. Les semaines commencent le lundi de la date choisie.";
+"课程库跨学期保留，不会被新学期覆盖。" = "La bibliothèque de cours est conservée entre les semestres et n’est pas écrasée par un nouveau semestre.";
+"例如：2027 春季学期" = "ex. Printemps 2027";
+"新学期会立即设为当前学期。原来的课程、作业、考试、日程与记忆卡不会被删除。" = "Le nouveau semestre devient actif immédiatement. Les cours, devoirs, examens, emplois du temps et cartes existants ne sont pas supprimés.";
+"已新建并切换到新学期" = "Nouveau semestre créé et activé";
+"创建" = "Créer";

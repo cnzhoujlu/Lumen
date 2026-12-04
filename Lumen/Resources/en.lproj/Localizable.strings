@@ -609,3 +609,14 @@
 "关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。" = "When off, the MagicCards section is hidden from Home. You can still open MagicCards from Tools.";
 "把第一个知识点做成卡片" = "Turn your first idea into a card";
 "支持公式、图片、PDF 与自测" = "Formulas, images, PDFs and self-tests";
+"当前学期" = "Current semester";
+"学期名称" = "Semester name";
+"保存当前学期" = "Save current semester";
+"新建学期" = "New semester";
+"还没有学期，先新建一个学期。" = "No semester yet. Create one to get started.";
+"切换学期不会删除任何旧数据。下个学期直接新建一个学期，旧课程、作业、考试和记忆卡都会保留。周次从所选日期所在周的周一开始计算。" = "Switching semesters never deletes old data. Create a new semester next term; courses, assignments, exams and MagicCards stay intact. Weeks start on the Monday of the selected date.";
+"课程库跨学期保留，不会被新学期覆盖。" = "The course library is kept across semesters and is not overwritten by a new semester.";
+"例如：2027 春季学期" = "e.g. Spring 2027";
+"新学期会立即设为当前学期。原来的课程、作业、考试、日程与记忆卡不会被删除。" = "The new semester becomes active immediately. Existing courses, assignments, exams, schedules and MagicCards are not deleted.";
+"已新建并切换到新学期" = "New semester created and activated";
+"创建" = "Create";

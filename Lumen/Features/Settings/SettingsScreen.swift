@@ -32,7 +32,7 @@ struct SettingsScreen: View {
                 if let prefs = preferences.first {
                     SettingsForm(
                         prefs: prefs,
-                        semester: semesters.first,
+                        semester: semesters.active,
                         counts: SettingsCounts(
                             courses: courses.count,
                             assignments: assignments.count,

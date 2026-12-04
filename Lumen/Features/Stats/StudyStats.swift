@@ -66,7 +66,7 @@ struct StudyStatsView: View {
         let now = Date()
         switch scope {
         case .semester:
-            guard let semester = semesters.first else { return nil }
+            guard let semester = semesters.active else { return nil }
             let start = semester.startDate
             let end = Calendar.current.date(byAdding: .day, value: semester.totalWeeks * 7, to: start) ?? now
             return (start, end)

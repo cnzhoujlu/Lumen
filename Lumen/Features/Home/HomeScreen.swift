@@ -34,7 +34,7 @@ struct HomeScreen: View {
 
     private var snapshot: LumenSnapshot {
         LumenSnapshot(
-            semester: semesters.first,
+            semester: semesters.active,
             periods: periods,
             courses: courses,
             schedules: schedules,
@@ -270,7 +270,7 @@ struct HomeScreen: View {
                 Text(ScheduleEngine.weekLabel(snapshot, date: now))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.lumenInk)
-                if let semester = semesters.first, semester.totalWeeks > 0 {
+                if let semester = semesters.active, semester.totalWeeks > 0 {
                     Text("共 \(semester.totalWeeks) 周")
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkTertiary)
