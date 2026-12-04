@@ -137,7 +137,7 @@ struct MagicCardsView: View {
             searchBar
         }
         .sheet(isPresented: $showEditor) {
-            MagicCardEditor(card: editingCard, courses: courses) { saved in
+            MagicCardEditor(card: editingCard, courses: courses, allCards: cards) { saved in
                 if let editingCard {
                     apply(saved, to: editingCard)
                 } else {
@@ -403,6 +403,17 @@ struct MagicCardsView: View {
         card.backgroundImageName = saved.backgroundImageName
         card.attachmentNames = saved.attachmentNames
         card.questions = saved.questions
+        card.sourceTitle = saved.sourceTitle
+        card.chapter = saved.chapter
+        card.page = saved.page
+        card.sourceURL = saved.sourceURL
+        card.reviewDate = saved.reviewDate
+        card.isFavorite = saved.isFavorite
+        card.isPinned = saved.isPinned
+        card.relatedCardIDs = saved.relatedCardIDs
+        card.secondaryTitle = saved.secondaryTitle
+        card.secondaryContent = saved.secondaryContent
+        card.formulaMode = saved.formulaMode
         card.updatedAt = .now
     }
 }
@@ -601,6 +612,32 @@ struct MagicCardDetailView: View {
                             .lumenCard()
                     }
 
+                    if !card.secondaryContent.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(card.secondaryTitle.isEmpty ? "第二语言" : card.secondaryTitle)
+                                .font(.headline)
+                            Text(card.secondaryContent)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .lumenCard()
+                    }
+
+                    if !card.sourceTitle.isEmpty || !card.chapter.isEmpty || !card.page.isEmpty || !card.sourceURL.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("来源").font(.headline)
+                            Text([card.sourceTitle, card.chapter, card.page].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                            if !card.sourceURL.isEmpty, let url = URL(string: card.sourceURL) {
+                                Link(card.sourceURL, destination: url).font(.caption2)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .lumenCard()
+                    }
+
                     if !card.attachmentNames.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("附件").font(.headline)
@@ -649,7 +686,7 @@ struct MagicCardDetailView: View {
                 Button("取消", role: .cancel) {}
             }
             .sheet(isPresented: $showEditor) {
-                MagicCardEditor(card: card, courses: []) { saved in
+                MagicCardEditor(card: card, courses: [], allCards: []) { saved in
                     card.title = saved.title
                     card.summary = saved.summary
                     card.content = saved.content
@@ -662,6 +699,18 @@ struct MagicCardDetailView: View {
                     card.backgroundImageName = saved.backgroundImageName
                     card.attachmentNames = saved.attachmentNames
                     card.questions = saved.questions
+                    card.sourceTitle = saved.sourceTitle
+                    card.chapter = saved.chapter
+                    card.page = saved.page
+                    card.sourceURL = saved.sourceURL
+                    card.reviewDate = saved.reviewDate
+                    card.isFavorite = saved.isFavorite
+                    card.isPinned = saved.isPinned
+                    card.relatedCardIDs = saved.relatedCardIDs
+                    card.secondaryTitle = saved.secondaryTitle
+                    card.secondaryContent = saved.secondaryContent
+                    card.formulaMode = saved.formulaMode
+                    card.mastery = saved.mastery
                     card.updatedAt = .now
                     try? context.save()
                     showEditor = false

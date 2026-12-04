@@ -8,7 +8,15 @@ import UIKit
 struct MagicCardEditor: View {
     let card: MagicCard?
     let courses: [Course]
+    let allCards: [MagicCard]
     let onSave: (MagicCard) -> Void
+
+    init(card: MagicCard?, courses: [Course], allCards: [MagicCard] = [], onSave: @escaping (MagicCard) -> Void) {
+        self.card = card
+        self.courses = courses
+        self.allCards = allCards
+        self.onSave = onSave
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -19,12 +27,25 @@ struct MagicCardEditor: View {
     @State private var tagsText = ""
     @State private var icon = "sparkles"
     @State private var importance = 5.0
+    @State private var mastery = 0.0
     @State private var backgroundKind = "gradient"
     @State private var backgroundValue = "blue"
     @State private var backgroundImageName = ""
     @State private var backgroundImage: UIImage?
     @State private var attachmentNames: [String] = []
     @State private var questions: [MagicQuizQuestion] = []
+    @State private var sourceTitle = ""
+    @State private var chapter = ""
+    @State private var page = ""
+    @State private var sourceURL = ""
+    @State private var hasReviewDate = false
+    @State private var reviewDate = Date()
+    @State private var isFavorite = false
+    @State private var isPinned = false
+    @State private var relatedCardIDs: Set<String> = []
+    @State private var secondaryTitle = ""
+    @State private var secondaryContent = ""
+    @State private var formulaMode = "text"
 
     @State private var showFileImporter = false
     @State private var showBackgroundPicker = false
@@ -51,6 +72,25 @@ struct MagicCardEditor: View {
                     TextField("卡片标题", text: $title)
                     TextField("一句话描述", text: $summary)
                     TextField("标签（逗号分隔）", text: $tagsText)
+                }
+
+                Section("来源") {
+                    TextField("来源 / 教材", text: $sourceTitle)
+                    TextField("章节", text: $chapter)
+                    TextField("页码", text: $page)
+                    TextField("来源链接（可选）", text: $sourceURL)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                }
+
+                Section("双语与公式") {
+                    TextField("第二语言标题（可选）", text: $secondaryTitle)
+                    TextField("第二语言内容（可选）", text: $secondaryContent, axis: .vertical)
+                        .lineLimit(2...5)
+                    Picker("公式显示", selection: $formulaMode) {
+                        Text("纯文本").tag("text")
+                        Text("LaTeX").tag("latex")
+                    }
                 }
 
                 Section("卡片内容") {
@@ -133,11 +173,48 @@ struct MagicCardEditor: View {
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkSecondary)
 
+                    Slider(value: $mastery, in: 0...5, step: 1) {
+                        Text("初始掌握度")
+                    } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("5") }
+                    Text("掌握度 \(Int(mastery))/5")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+
+                    Toggle("收藏", isOn: $isFavorite)
+                    Toggle("置顶", isOn: $isPinned)
+                    Toggle("设置复习提醒", isOn: $hasReviewDate)
+                    if hasReviewDate {
+                        DatePicker("复习日期", selection: $reviewDate, displayedComponents: [.date, .hourAndMinute])
+                    }
+
                     Picker("图标", selection: $icon) {
                         ForEach(icons, id: \.self) { name in
                             Label(name, systemImage: name).tag(name)
                         }
                     }
+                }
+
+                Section {
+                    if allCards.isEmpty {
+                        Text("保存后可以在卡片之间建立关联。")
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                    } else {
+                        ForEach(allCards.prefix(40)) { other in
+                            Button {
+                                if relatedCardIDs.contains(other.id) { relatedCardIDs.remove(other.id) } else { relatedCardIDs.insert(other.id) }
+                            } label: {
+                                HStack {
+                                    Text(other.title).foregroundStyle(Color.lumenInk).lineLimit(1)
+                                    Spacer()
+                                    Image(systemName: relatedCardIDs.contains(other.id) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(relatedCardIDs.contains(other.id) ? Color.lumenAccent : Color.lumenInkTertiary)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("关联卡片")
                 }
 
                 Section {
@@ -228,6 +305,19 @@ struct MagicCardEditor: View {
         }
         attachmentNames = card.attachmentNames
         questions = card.questions
+        sourceTitle = card.sourceTitle
+        chapter = card.chapter
+        page = card.page
+        sourceURL = card.sourceURL
+        hasReviewDate = card.reviewDate != nil
+        reviewDate = card.reviewDate ?? Date()
+        isFavorite = card.isFavorite
+        isPinned = card.isPinned
+        mastery = Double(card.mastery)
+        relatedCardIDs = Set(card.relatedCardIDs)
+        secondaryTitle = card.secondaryTitle
+        secondaryContent = card.secondaryContent
+        formulaMode = card.formulaMode
     }
 
     private func importFile(_ url: URL) {
@@ -267,7 +357,7 @@ struct MagicCardEditor: View {
             tags: tagsText.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
             icon: icon,
             importance: Int(importance),
-            mastery: card?.mastery ?? 0,
+            mastery: Int(mastery),
             viewCount: card?.viewCount ?? 0,
             quizCount: card?.quizCount ?? 0,
             backgroundKind: backgroundKind,
@@ -275,6 +365,17 @@ struct MagicCardEditor: View {
             backgroundImageName: fileName,
             attachmentNames: attachmentNames,
             questionsJSON: card?.questionsJSON ?? "",
+            sourceTitle: sourceTitle,
+            chapter: chapter,
+            page: page,
+            sourceURL: sourceURL,
+            reviewDate: hasReviewDate ? reviewDate : nil,
+            isFavorite: isFavorite,
+            isPinned: isPinned,
+            relatedCardIDs: Array(relatedCardIDs),
+            secondaryTitle: secondaryTitle,
+            secondaryContent: secondaryContent,
+            formulaMode: formulaMode,
             createdAt: card?.createdAt ?? .now,
             updatedAt: .now,
             lastReviewedAt: card?.lastReviewedAt

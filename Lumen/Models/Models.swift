@@ -1082,6 +1082,17 @@ final class MagicCard {
     var backgroundImageName: String
     var attachmentNames: [String]
     var questionsJSON: String
+    var sourceTitle: String = ""
+    var chapter: String = ""
+    var page: String = ""
+    var sourceURL: String = ""
+    var reviewDate: Date?
+    var isFavorite: Bool = false
+    var isPinned: Bool = false
+    var relatedCardIDs: [String] = []
+    var secondaryTitle: String = ""
+    var secondaryContent: String = ""
+    var formulaMode: String = "text"
     var createdAt: Date
     var updatedAt: Date
     var lastReviewedAt: Date?
@@ -1103,6 +1114,17 @@ final class MagicCard {
         backgroundImageName: String = "",
         attachmentNames: [String] = [],
         questionsJSON: String = "",
+        sourceTitle: String = "",
+        chapter: String = "",
+        page: String = "",
+        sourceURL: String = "",
+        reviewDate: Date? = nil,
+        isFavorite: Bool = false,
+        isPinned: Bool = false,
+        relatedCardIDs: [String] = [],
+        secondaryTitle: String = "",
+        secondaryContent: String = "",
+        formulaMode: String = "text",
         createdAt: Date = .now,
         updatedAt: Date = .now,
         lastReviewedAt: Date? = nil
@@ -1123,6 +1145,17 @@ final class MagicCard {
         self.backgroundImageName = backgroundImageName
         self.attachmentNames = attachmentNames
         self.questionsJSON = questionsJSON
+        self.sourceTitle = sourceTitle
+        self.chapter = chapter
+        self.page = page
+        self.sourceURL = sourceURL
+        self.reviewDate = reviewDate
+        self.isFavorite = isFavorite
+        self.isPinned = isPinned
+        self.relatedCardIDs = relatedCardIDs
+        self.secondaryTitle = secondaryTitle
+        self.secondaryContent = secondaryContent
+        self.formulaMode = formulaMode
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.lastReviewedAt = lastReviewedAt
