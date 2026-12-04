@@ -54,6 +54,7 @@ struct MagicCardsView: View {
     @State private var showPlaza = false
     @State private var showFileImporter = false
     @State private var importedFile: MagicImportedFile?
+    @State private var showSearch = false
 
     private var isPad: Bool { sizeClass == .regular }
 
@@ -109,29 +110,39 @@ struct MagicCardsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showAIImport = true
+                } label: {
+                    Image(systemName: "icloud.and.arrow.down.fill")
+                }
+                .accessibilityLabel("AI 辅助导入")
+
+                Button {
+                    showManagement = true
+                } label: {
+                    Image(systemName: "folder.badge.gearshape")
+                }
+                .accessibilityLabel("卡片管理")
+
+                Button {
+                    showFileImporter = true
+                } label: {
+                    Image(systemName: "document.badge.arrow.up")
+                }
+                .accessibilityLabel("从文件导入")
+
                 Button {
                     editingCard = nil
                     showEditor = true
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus.app.fill")
                 }
                 .accessibilityLabel("添加卡片")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { showFileImporter = true } label: { Label("从文件导入", systemImage: "doc.badge.plus") }
-                    Button { showSelfTest = true } label: { Label("自测", systemImage: "checkmark.circle") }
-                    Button { showManagement = true } label: { Label("卡片管理", systemImage: "square.grid.2x2") }
-                    Button { showPlaza = true } label: { Label("卡片广场", systemImage: "square.grid.3x3") }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .accessibilityLabel("更多")
-            }
         }
         .safeAreaInset(edge: .bottom) {
-            searchBar
+            magicTabBar
         }
         .sheet(isPresented: $showEditor) {
             MagicCardEditor(card: editingCard, courses: courses, allCards: cards) { saved in
@@ -171,6 +182,17 @@ struct MagicCardsView: View {
         .sheet(isPresented: $showFilter) {
             MagicCardFilterView(courses: courses, tags: allTags, selectedCourse: $selectedCourse, selectedTags: $selectedTags)
                 .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showSearch) {
+            MagicCardSearchSheet(cards: cards) { card in
+                if isPad {
+                    selectedCard = card
+                } else {
+                    selectedCard = card
+                }
+                showSearch = false
+            }
+            .presentationDetents([.medium, .large])
         }
         .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.plainText, .pdf, .image, .data], allowsMultipleSelection: false) { result in
             handleFileImport(result)
@@ -242,26 +264,15 @@ struct MagicCardsView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("MagicCards")
-                    .font(.system(size: isPad ? 36 : 30, weight: .bold))
-                    .foregroundStyle(Color.lumenInk)
-                Text("把知识做成卡片，记得住，也看得见进步")
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-            }
-            Spacer()
-            Button { showAIImport = true } label: {
-                Label("AI 辅助导入", systemImage: "sparkles")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(Color.lumenViolet.opacity(0.14)))
-                    .foregroundStyle(Color.lumenViolet)
-            }
-            .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("MagicCards")
+                .font(.system(size: isPad ? 36 : 30, weight: .bold))
+                .foregroundStyle(Color.lumenInk)
+            Text("记得住 看得见")
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var recentSection: some View {
@@ -269,12 +280,7 @@ struct MagicCardsView: View {
             HStack {
                 Text("最近添加").font(.headline)
                 Spacer()
-                Button("卡片管理") { showManagement = true }
-                    .font(.caption.weight(.semibold))
-                Button("AI 辅助导入") { showAIImport = true }
-                    .font(.caption.weight(.semibold))
             }
-            .foregroundStyle(Color.lumenAccent)
 
             ScrollView(.horizontal) {
                 HStack(spacing: LumenSpacing.md) {
@@ -402,6 +408,45 @@ struct MagicCardsView: View {
         }
     }
 
+    private var magicTabBar: some View {
+        HStack(spacing: 4) {
+            magicTab("卡片库", icon: "tray.full", active: true) {}
+            magicTab("自测", icon: "person.fill.questionmark", active: false) { showSelfTest = true }
+            magicTab("卡片广场", icon: "network", active: false) { showPlaza = true }
+            Button {
+                showSearch = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.lumenInk)
+                    .frame(width: 48, height: 44)
+                    .background(Circle().fill(Color.lumenSurface))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("搜索")
+        }
+        .padding(6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .padding(.horizontal, LumenSpacing.lg)
+        .padding(.bottom, 4)
+    }
+
+    private func magicTab(_ title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.system(size: 10, weight: .medium))
+            }
+            .foregroundStyle(active ? Color.lumenAccent : Color.lumenInkSecondary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(
+                Capsule().fill(active ? Color.lumenAccentSoft : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.lumenInkSecondary)
@@ -456,6 +501,7 @@ struct MagicCardsView: View {
         card.backgroundImageName = saved.backgroundImageName
         card.attachmentNames = saved.attachmentNames
         card.questions = saved.questions
+        card.quizTargetCount = saved.quizTargetCount
         card.sourceTitle = saved.sourceTitle
         card.chapter = saved.chapter
         card.page = saved.page
@@ -555,7 +601,7 @@ private struct MagicCardTile: View {
                         Text(card.courseName).lineLimit(1)
                     }
                     Spacer()
-                    MasteryDots(value: card.mastery)
+                    MasteryDots(value: card.mastery, target: card.quizTargetCount)
                 }
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.72))
@@ -587,7 +633,7 @@ private struct MagicCardListRow: View {
                     if !card.courseName.isEmpty { Text(card.courseName) }
                     Text("#\(card.tags.prefix(2).joined(separator: " #"))")
                     Spacer()
-                    MasteryDots(value: card.mastery)
+                    MasteryDots(value: card.mastery, target: card.quizTargetCount)
                 }
                 .font(.caption2)
                 .foregroundStyle(Color.lumenInkTertiary)
@@ -603,12 +649,77 @@ private struct MagicCardListRow: View {
 
 struct MasteryDots: View {
     let value: Int
+    var target: Int = 5
+
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(0..<5, id: \.self) { index in
-                Circle()
-                    .fill(index < value ? Color.lumenMint : Color.white.opacity(0.25))
-                    .frame(width: 5, height: 5)
+        if target > 10 {
+            Text("\(value)/\(target)")
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+        } else {
+            HStack(spacing: 2) {
+                ForEach(0..<5, id: \.self) { index in
+                    Circle()
+                        .fill(index < value ? Color.lumenMint : Color.white.opacity(0.25))
+                        .frame(width: 5, height: 5)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Search
+
+struct MagicCardSearchSheet: View {
+    let cards: [MagicCard]
+    let onSelect: (MagicCard) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var results: [MagicCard] {
+        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !keyword.isEmpty else { return Array(cards.prefix(30)) }
+        return cards.filter { card in
+            ([card.title, card.summary, card.content, card.courseName] + card.tags)
+                .joined(separator: " ")
+                .lowercased()
+                .contains(keyword)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(results) { card in
+                Button {
+                    onSelect(card)
+                    dismiss()
+                } label: {
+                    HStack(spacing: LumenSpacing.md) {
+                        ZStack {
+                            MagicCardBackground(card: card)
+                            Image(systemName: card.icon.isEmpty ? "sparkles" : card.icon)
+                                .foregroundStyle(.white)
+                        }
+                        .frame(width: 42, height: 52)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(card.title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk).lineLimit(1)
+                            Text(card.summary.isEmpty ? card.courseName : card.summary)
+                                .font(.caption).foregroundStyle(Color.lumenInkSecondary).lineLimit(1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .listStyle(.plain)
+            .searchable(text: $query, prompt: "搜索标题、内容、课程或标签")
+            .navigationTitle("搜索卡片")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
             }
         }
     }
@@ -630,52 +741,52 @@ struct MagicCardDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-                    ZStack(alignment: .bottomLeading) {
-                        MagicCardBackground(card: card)
-                        LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-                        VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top, spacing: LumenSpacing.md) {
+                        ZStack {
+                            MagicCardBackground(card: card)
                             Image(systemName: card.icon.isEmpty ? "sparkles" : card.icon)
                                 .font(.title3)
-                            Text(card.title).font(.title2.weight(.bold))
-                            if !card.summary.isEmpty { Text(card.summary).font(.subheadline).opacity(0.85) }
+                                .foregroundStyle(.white)
                         }
-                        .foregroundStyle(.white)
-                        .padding(LumenSpacing.lg)
-                    }
-                    .frame(height: 230)
-                    .clipShape(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous))
+                        .frame(width: 64, height: 78)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-                    HStack(spacing: 10) {
-                        stat("重要度", "\(card.importance)")
-                        stat("浏览", "\(card.viewCount)")
-                        stat("自测", "\(card.quizCount)")
-                        stat("掌握", "\(card.mastery)/5")
-                    }
-                    .lumenCard()
-
-                    if !card.courseName.isEmpty || !card.tags.isEmpty {
-                        HStack(spacing: 6) {
-                            if !card.courseName.isEmpty { chip(card.courseName) }
-                            ForEach(card.tags, id: \.self) { chip("#\($0)") }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(card.title)
+                                .font(.title.weight(.bold))
+                                .foregroundStyle(Color.lumenInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !card.summary.isEmpty {
+                                Text(card.summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.lumenInkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if !card.courseName.isEmpty || !card.tags.isEmpty {
+                                HStack(spacing: 6) {
+                                    if !card.courseName.isEmpty { chip(card.courseName) }
+                                    ForEach(card.tags.prefix(3), id: \.self) { chip("#\($0)") }
+                                }
+                            }
                         }
+                        Spacer(minLength: 0)
                     }
 
                     if !card.content.isEmpty {
                         MarkdownText(markdown: card.content)
+                            .font(.body)
                             .lumenCard()
+                    } else if !card.summary.isEmpty {
+                        Text(card.summary).font(.body).foregroundStyle(Color.lumenInkSecondary).lumenCard()
                     }
 
-                    if !card.secondaryContent.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(card.secondaryTitle.isEmpty ? "第二语言" : card.secondaryTitle)
-                                .font(.headline)
-                            Text(card.secondaryContent)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.lumenInkSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lumenCard()
+                    HStack(spacing: 10) {
+                        stat("重要度", "\(card.importance)")
+                        stat("浏览", "\(card.viewCount)")
+                        stat("自测", "\(card.quizCount)/\(max(card.quizTargetCount, 1))")
+                        stat("掌握", "\(card.mastery)/\(max(card.quizTargetCount, 1))")
                     }
+                    .lumenCard()
 
                     if !card.sourceTitle.isEmpty || !card.chapter.isEmpty || !card.page.isEmpty || !card.sourceURL.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -752,6 +863,7 @@ struct MagicCardDetailView: View {
                     card.backgroundImageName = saved.backgroundImageName
                     card.attachmentNames = saved.attachmentNames
                     card.questions = saved.questions
+                    card.quizTargetCount = saved.quizTargetCount
                     card.sourceTitle = saved.sourceTitle
                     card.chapter = saved.chapter
                     card.page = saved.page

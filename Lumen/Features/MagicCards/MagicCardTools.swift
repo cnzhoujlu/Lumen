@@ -607,7 +607,8 @@ struct MagicSelfTestView: View {
 
     private func update(_ item: Item, known: Bool) {
         item.card.quizCount += 1
-        item.card.mastery = known ? min(item.card.mastery + 1, 5) : max(item.card.mastery - 1, 0)
+        let cap = max(item.card.quizTargetCount, 1)
+        item.card.mastery = known ? min(item.card.mastery + 1, cap) : max(item.card.mastery - 1, 0)
         item.card.lastReviewedAt = .now
         try? context.save()
     }

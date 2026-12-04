@@ -46,6 +46,9 @@ struct MagicCardEditor: View {
     @State private var secondaryTitle = ""
     @State private var secondaryContent = ""
     @State private var formulaMode = "text"
+    @State private var showSource = false
+    @State private var quizTarget = 5.0
+    @State private var showFormulaInput = false
 
     @State private var showFileImporter = false
     @State private var showBackgroundPicker = false
@@ -74,22 +77,40 @@ struct MagicCardEditor: View {
                     TextField("标签（逗号分隔）", text: $tagsText)
                 }
 
-                Section("来源") {
-                    TextField("来源 / 教材", text: $sourceTitle)
-                    TextField("章节", text: $chapter)
-                    TextField("页码", text: $page)
-                    TextField("来源链接（可选）", text: $sourceURL)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
+                Section {
+                    Button {
+                        withAnimation(.snappy) { showSource.toggle() }
+                    } label: {
+                        HStack {
+                            Image(systemName: showSource ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(showSource ? Color.lumenAccent : Color.lumenInkSecondary)
+                            Text("添加来源")
+                                .foregroundStyle(Color.lumenInk)
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    if showSource {
+                        TextField("来源 / 教材", text: $sourceTitle)
+                        TextField("章节", text: $chapter)
+                        TextField("页码", text: $page)
+                        TextField("来源链接（可选）", text: $sourceURL)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                    }
+                } header: {
+                    Text("来源")
                 }
 
-                Section("双语与公式") {
-                    TextField("第二语言标题（可选）", text: $secondaryTitle)
-                    TextField("第二语言内容（可选）", text: $secondaryContent, axis: .vertical)
-                        .lineLimit(2...5)
+                Section("公式") {
                     Picker("公式显示", selection: $formulaMode) {
                         Text("纯文本").tag("text")
                         Text("LaTeX").tag("latex")
+                    }
+                    Button {
+                        showFormulaInput = true
+                    } label: {
+                        Label("打开公式输入框", systemImage: "function")
                     }
                 }
 
@@ -173,12 +194,41 @@ struct MagicCardEditor: View {
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkSecondary)
 
-                    Slider(value: $mastery, in: 0...5, step: 1) {
-                        Text("初始掌握度")
-                    } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("5") }
-                    Text("掌握度 \(Int(mastery))/5")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
+                    HStack {
+                        Text("自测次数")
+                        Spacer()
+                        Button {
+                            quizTarget = max(1, quizTarget - 1)
+                        } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.plain)
+                        TextField("次数", value: $quizTarget, format: .number)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.center)
+                            .frame(width: 52)
+                        Button {
+                            quizTarget = min(99, quizTarget + 1)
+                        } label: { Image(systemName: "plus.circle") }
+                            .buttonStyle(.plain)
+                    }
+
+                    if quizTarget > 10 {
+                        HStack {
+                            Text("掌握度")
+                            TextField("掌握度", value: $mastery, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 52)
+                            Text("/ \(Int(quizTarget))")
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                    } else {
+                        Slider(value: $mastery, in: 0...max(quizTarget, 1), step: 1) {
+                            Text("初始掌握度")
+                        } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("\(Int(quizTarget))") }
+                        Text("掌握度 \(Int(mastery))/\(Int(quizTarget))")
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                    }
 
                     Toggle("收藏", isOn: $isFavorite)
                     Toggle("置顶", isOn: $isPinned)
@@ -285,6 +335,15 @@ struct MagicCardEditor: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+            .sheet(isPresented: $showFormulaInput) {
+                FormulaInputSheet { formula in
+                    content += content.isEmpty ? formula : "\n\n\(formula)"
+                }
+                .presentationDetents([.medium, .large])
+            }
+            .onChange(of: quizTarget) { _, newValue in
+                mastery = min(mastery, max(newValue, 1))
+            }
         }
     }
 
@@ -313,11 +372,13 @@ struct MagicCardEditor: View {
         reviewDate = card.reviewDate ?? Date()
         isFavorite = card.isFavorite
         isPinned = card.isPinned
+        quizTarget = Double(card.quizTargetCount)
         mastery = Double(card.mastery)
         relatedCardIDs = Set(card.relatedCardIDs)
         secondaryTitle = card.secondaryTitle
         secondaryContent = card.secondaryContent
         formulaMode = card.formulaMode
+        showSource = !(card.sourceTitle.isEmpty && card.chapter.isEmpty && card.page.isEmpty && card.sourceURL.isEmpty)
     }
 
     private func importFile(_ url: URL) {
@@ -360,21 +421,22 @@ struct MagicCardEditor: View {
             mastery: Int(mastery),
             viewCount: card?.viewCount ?? 0,
             quizCount: card?.quizCount ?? 0,
+            quizTargetCount: max(Int(quizTarget), 1),
             backgroundKind: backgroundKind,
             backgroundValue: backgroundValue,
             backgroundImageName: fileName,
             attachmentNames: attachmentNames,
             questionsJSON: card?.questionsJSON ?? "",
-            sourceTitle: sourceTitle,
-            chapter: chapter,
-            page: page,
-            sourceURL: sourceURL,
+            sourceTitle: showSource ? sourceTitle : "",
+            chapter: showSource ? chapter : "",
+            page: showSource ? page : "",
+            sourceURL: showSource ? sourceURL : "",
             reviewDate: hasReviewDate ? reviewDate : nil,
             isFavorite: isFavorite,
             isPinned: isPinned,
             relatedCardIDs: Array(relatedCardIDs),
-            secondaryTitle: secondaryTitle,
-            secondaryContent: secondaryContent,
+            secondaryTitle: "",
+            secondaryContent: "",
             formulaMode: formulaMode,
             createdAt: card?.createdAt ?? .now,
             updatedAt: .now,
@@ -470,6 +532,88 @@ private struct MagicQuestionEditor: View {
                 optionsText = question.options.joined(separator: ", ")
                 answer = question.answers.isEmpty ? question.answer : question.answers.joined(separator: ", ")
                 explanation = question.explanation
+            }
+        }
+    }
+}
+
+// MARK: - In-app formula keyboard
+
+struct FormulaInputSheet: View {
+    let onInsert: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var formula = ""
+    @State private var copied = false
+
+    private let rows: [[String]] = [
+        ["x", "y", "z", "+", "−", "×", "÷", "=", "≠"],
+        ["≈", "≤", "≥", "±", "√", "∫", "∑", "∏", "∞"],
+        ["π", "θ", "α", "β", "γ", "Δ", "∂", "→", "⇌"],
+        ["(", ")", "[", "]", "{", "}", "^", "_", "°"],
+        ["sin", "cos", "tan", "log", "ln", "lim", "dy/dx", "a²", "x²"]
+    ]
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: LumenSpacing.md) {
+                Text("应用内公式输入")
+                    .font(.headline)
+                TextField("输入或点击下方符号", text: $formula, axis: .vertical)
+                    .lineLimit(3...6)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(rows.indices, id: \.self) { index in
+                            HStack(spacing: 5) {
+                                ForEach(rows[index], id: \.self) { key in
+                                    Button {
+                                        formula += key
+                                    } label: {
+                                        Text(key)
+                                            .font(.system(size: 13, weight: .medium, design: .monospaced))
+                                            .frame(maxWidth: .infinity, minHeight: 32)
+                                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.lumenSurface))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+
+                HStack(spacing: LumenSpacing.sm) {
+                    Button {
+                        UIPasteboard.general.string = formula
+                        copied = true
+                    } label: {
+                        Label(copied ? "已复制" : "复制", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        onInsert(formula)
+                        dismiss()
+                    } label: {
+                        Label("插入卡片", systemImage: "arrow.down.to.line")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.lumenAccent)
+                    .disabled(formula.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .padding(LumenSpacing.lg)
+            .background(LumenBackground())
+            .navigationTitle("公式输入")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
             }
         }
     }

@@ -1077,6 +1077,7 @@ final class MagicCard {
     var mastery: Int
     var viewCount: Int
     var quizCount: Int
+    var quizTargetCount: Int = 5
     var backgroundKind: String       // color / gradient / image
     var backgroundValue: String
     var backgroundImageName: String
@@ -1109,6 +1110,7 @@ final class MagicCard {
         mastery: Int = 0,
         viewCount: Int = 0,
         quizCount: Int = 0,
+        quizTargetCount: Int = 5,
         backgroundKind: String = "gradient",
         backgroundValue: String = "blue",
         backgroundImageName: String = "",
@@ -1137,7 +1139,8 @@ final class MagicCard {
         self.tags = tags
         self.icon = icon
         self.importance = min(max(importance, 1), 10)
-        self.mastery = min(max(mastery, 0), 5)
+        self.quizTargetCount = max(quizTargetCount, 1)
+        self.mastery = min(max(mastery, 0), max(quizTargetCount, 1))
         self.viewCount = max(viewCount, 0)
         self.quizCount = max(quizCount, 0)
         self.backgroundKind = backgroundKind
