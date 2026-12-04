@@ -5,7 +5,7 @@ import Foundation
 
 // MARK: - Developer preview
 //
-// Reachable only after the server-side permission + passcode check in Settings.
+// Reachable by any signed-in user who enters the shared developer passcode.
 // It can seed the rich demo data set, mask teacher names, simulate latency and
 // clear local cache/state.
 

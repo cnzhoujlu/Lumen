@@ -358,7 +358,7 @@ private struct SettingsForm: View {
                 developerPassword = ""
             }
         } message: {
-            Text("仅限开发与审核使用。")
+            Text("输入正确的开发者口令即可进入，供开发与审核使用。")
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
