@@ -76,8 +76,10 @@ struct MagicCardsView: View {
         let keyword = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !keyword.isEmpty {
             items = items.filter { card in
-                [card.title, card.summary, card.content, card.courseName] + card.tags
-            .joined(separator: " ").lowercased().contains(keyword)
+                ([card.title, card.summary, card.content, card.courseName] + card.tags)
+                    .joined(separator: " ")
+                    .lowercased()
+                    .contains(keyword)
             }
         }
         switch sort {
