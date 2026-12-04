@@ -6,7 +6,6 @@ CREATE TABLE IF NOT EXISTS lumen_entitlements (
     owner_id       TEXT        PRIMARY KEY,
     plan           TEXT        NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'unlimited')),
     source         TEXT        NOT NULL DEFAULT 'free',
-    is_lifetime    BOOLEAN     NOT NULL DEFAULT FALSE,
     device_limit   INTEGER     NOT NULL DEFAULT 1 CHECK (device_limit BETWEEN 1 AND 6),
     cloud_retention_days INTEGER NOT NULL DEFAULT 7 CHECK (cloud_retention_days >= 0),
     started_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -59,7 +58,6 @@ AS $$
         (SELECT jsonb_build_object(
             'plan', plan,
             'source', source,
-            'is_lifetime', is_lifetime,
             'device_limit', device_limit,
             'cloud_retention_days', cloud_retention_days,
             'started_at', started_at,
@@ -68,7 +66,6 @@ AS $$
         jsonb_build_object(
             'plan', 'free',
             'source', 'free',
-            'is_lifetime', FALSE,
             'device_limit', 1,
             'cloud_retention_days', 7
         )
@@ -134,20 +131,19 @@ BEGIN
 END;
 $$;
 
--- All accounts that already had data before the public release are treated as
--- lifetime buyers. The app also mirrors this migration locally for test builds.
+-- Accounts that already had data before the public release keep Unlimited
+-- access. This is a legacy migration grant, not a purchasable plan.
 INSERT INTO lumen_entitlements (
-    owner_id, plan, source, is_lifetime, device_limit, cloud_retention_days,
+    owner_id, plan, source, device_limit, cloud_retention_days,
     started_at, updated_at
 )
 SELECT DISTINCT
-    owner_id, 'unlimited', 'existing_user_migration', TRUE, 6, 0, now(), now()
+    owner_id, 'unlimited', 'existing_user_migration', 6, 0, now(), now()
 FROM lumen_study_data
 WHERE owner_id IS NOT NULL
 ON CONFLICT (owner_id) DO UPDATE
 SET plan = 'unlimited',
     source = CASE WHEN lumen_entitlements.source = 'free' THEN 'existing_user_migration' ELSE lumen_entitlements.source END,
-    is_lifetime = TRUE,
     device_limit = 6,
     cloud_retention_days = 0,
     updated_at = now();
@@ -165,8 +161,8 @@ BEGIN
     IF uid IS NULL THEN
         RETURN;
     END IF;
-    INSERT INTO lumen_entitlements (owner_id, plan, source, is_lifetime, device_limit, cloud_retention_days)
-    VALUES (uid, 'free', 'free', FALSE, 1, 7)
+    INSERT INTO lumen_entitlements (owner_id, plan, source, device_limit, cloud_retention_days)
+    VALUES (uid, 'free', 'free', 1, 7)
     ON CONFLICT (owner_id) DO NOTHING;
 END;
 $$;

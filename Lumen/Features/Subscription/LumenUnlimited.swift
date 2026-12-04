@@ -102,7 +102,7 @@ final class EntitlementStore: ObservableObject {
             plan = stored
         } else {
             // TestFlight and debug builds are pre-release builds. Every account
-            // created there receives the lifetime entitlement, including the
+            // created there receives the Unlimited entitlement, including the
             // existing install base that upgrades into this build.
             let legacy = defaults.dictionaryRepresentation().keys.contains {
                 $0.hasPrefix("lumen.") && $0 != planKey && $0 != migratedKey
@@ -149,13 +149,11 @@ struct LumenUnlimitedView: View {
     private enum PurchasePlan: String, CaseIterable {
         case monthly
         case yearly
-        case lifetime
 
         var title: String {
             switch self {
             case .monthly: return "月订阅"
             case .yearly: return "年订阅"
-            case .lifetime: return "买断"
             }
         }
 
@@ -163,7 +161,6 @@ struct LumenUnlimitedView: View {
             switch self {
             case .monthly: return "¥12"
             case .yearly: return "¥98"
-            case .lifetime: return "¥198"
             }
         }
 
@@ -171,7 +168,6 @@ struct LumenUnlimitedView: View {
             switch self {
             case .monthly: return "/ 月"
             case .yearly: return "/ 年"
-            case .lifetime: return "一次买断"
             }
         }
 
@@ -179,7 +175,6 @@ struct LumenUnlimitedView: View {
             switch self {
             case .monthly: return "随时取消"
             case .yearly: return "约 ¥8.2 / 月，省 ¥46"
-            case .lifetime: return "永久使用，不再续费"
             }
         }
     }
