@@ -15,9 +15,11 @@ struct HomeScreen: View {
     @Query private var exams: [Exam]
     @Query private var notices: [Notice]
     @Query private var preferences: [AppPreferences]
+    @Query(sort: \MagicCard.updatedAt, order: .reverse) private var magicCards: [MagicCard]
 
     @State private var now = Date()
     @State private var showLoginSheet = false
+    @AppStorage("lumen.home.showMagicCards") private var showMagicCards = true
 
     private var prefs: AppPreferences? { preferences.first }
 
@@ -88,6 +90,10 @@ struct HomeScreen: View {
                     case .notice:
                         PromotedNoticeCard(notices: visibleNotices, now: now)
                     }
+                }
+
+                if showMagicCards {
+                    magicCardsSection
                 }
 
                 if isPad {
@@ -310,6 +316,66 @@ struct HomeScreen: View {
     }
 
     // MARK: Today
+
+    private var magicCardsSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            HStack {
+                Label("MagicCards", systemImage: "rectangle.stack.fill")
+                    .font(.headline)
+                    .foregroundStyle(Color.lumenInk)
+                Spacer()
+                NavigationLink("全部", value: Route.magicCards)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+            }
+
+            if magicCards.isEmpty {
+                NavigationLink(value: Route.magicCards) {
+                    HStack(spacing: LumenSpacing.md) {
+                        Image(systemName: "rectangle.stack.badge.plus")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(Color.lumenViolet)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.lumenViolet.opacity(0.13)))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("把第一个知识点做成卡片")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.lumenInk)
+                            Text("支持公式、图片、PDF 与自测")
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    .padding(LumenSpacing.md)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.lumenViolet.opacity(0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.lumenViolet.opacity(0.16), lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: LumenSpacing.md) {
+                        ForEach(magicCards.prefix(5)) { card in
+                            NavigationLink(value: Route.magicCards) {
+                                MagicHomeCard(card: card)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.md) {
@@ -993,5 +1059,47 @@ struct NoticeRowView: View {
         else { day = LumenText.shortDate(date) }
         let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
         return "\(day) \(LumenText.timeLabel(minute))"
+    }
+}
+
+private struct MagicHomeCard: View {
+    let card: MagicCard
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            MagicCardBackground(card: card)
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.62)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: card.icon.isEmpty ? "sparkles" : card.icon)
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    MasteryDots(value: card.mastery, target: card.quizTargetCount)
+                }
+                .foregroundStyle(.white.opacity(0.82))
+
+                Text(card.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                if !card.courseName.isEmpty {
+                    Text(card.courseName)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.68))
+                        .lineLimit(1)
+                }
+            }
+            .padding(12)
+        }
+        .frame(width: 176, height: 112)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(.white.opacity(0.13), lineWidth: 0.5)
+        )
     }
 }

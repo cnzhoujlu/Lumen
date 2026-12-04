@@ -84,6 +84,7 @@ private struct SettingsForm: View {
 
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var sortAscending = true
+    @AppStorage("lumen.home.showMagicCards") private var showMagicCards = true
 
     var body: some View {
         Form {
@@ -122,6 +123,14 @@ private struct SettingsForm: View {
                 }
             } header: {
                 Text("学习")
+            }
+
+            Section {
+                Toggle("主页显示 MagicCards", isOn: $showMagicCards)
+            } header: {
+                Text("主页组件")
+            } footer: {
+                Text("关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。")
             }
 
             LiveActivitySettingsSection()

@@ -604,3 +604,8 @@
 "未分类" = "Uncategorized";
 "浏览" = "Views";
 "掌握" = "Mastery";
+"主页组件" = "Home widgets";
+"主页显示 MagicCards" = "Show MagicCards on Home";
+"关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。" = "When off, the MagicCards section is hidden from Home. You can still open MagicCards from Tools.";
+"把第一个知识点做成卡片" = "Turn your first idea into a card";
+"支持公式、图片、PDF 与自测" = "Formulas, images, PDFs and self-tests";
