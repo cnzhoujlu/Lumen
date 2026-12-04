@@ -7,6 +7,7 @@ import SwiftUI
 struct QuickAddSheet: View {
     var onSelect: (Route) -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var entitlements: EntitlementStore
 
     private struct Option: Identifiable {
         let key: String
@@ -45,7 +46,7 @@ struct QuickAddSheet: View {
             VStack(spacing: LumenSpacing.sm) {
                 ForEach(options) { option in
                     Button {
-                        onSelect(option.route)
+                        select(option)
                     } label: {
                         HStack(spacing: LumenSpacing.md) {
                             Image(systemName: option.symbol)
@@ -83,5 +84,26 @@ struct QuickAddSheet: View {
         .presentationDetents([.height(500), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(.thinMaterial)
+    }
+
+    private func select(_ option: Option) {
+        guard !entitlements.isUnlimited else {
+            onSelect(option.route)
+            return
+        }
+        let feature: LumenPremiumFeature?
+        switch option.key {
+        case "ocr": feature = .cloudOCR
+        case "ledger": feature = .premiumTools
+        default: feature = nil
+        }
+        if let feature {
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                PaywallCenter.shared.present(feature)
+            }
+        } else {
+            onSelect(option.route)
+        }
     }
 }

@@ -14,6 +14,7 @@ struct DeveloperPreviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastCenter.self) private var toast
     @Environment(AuthStore.self) private var auth
+    @EnvironmentObject private var entitlements: EntitlementStore
 
     @Query private var courses: [Course]
     @Query private var assignments: [Assignment]
@@ -127,6 +128,23 @@ struct DeveloperPreviewView: View {
                 LabeledContent("登录态", value: AuthTokenStore.accessToken() == nil ? "无 token" : "已持有 token")
             } header: {
                 Text("运行信息")
+            }
+
+            Section {
+                Toggle(
+                    "模拟免费版用户",
+                    isOn: Binding(
+                        get: { entitlements.isSimulatingFree },
+                        set: { entitlements.setSimulatingFree($0) }
+                    )
+                )
+                Text(entitlements.isSimulatingFree ? "当前正在模拟免费版：云同步、截图识别和高级工具箱会被锁定。" : "开启后只改变本机权益体验，不会修改本地数据、云端数据或真实订阅状态。")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+            } header: {
+                Text("订阅模拟")
+            } footer: {
+                Text("仅用于开发者预览。关闭开关即可恢复真实权益。")
             }
 
             Section {

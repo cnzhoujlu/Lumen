@@ -5,6 +5,7 @@ import SwiftData
 
 struct AccountView: View {
     @Environment(AuthStore.self) private var auth
+    @EnvironmentObject private var entitlements: EntitlementStore
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastCenter.self) private var toast
@@ -83,6 +84,29 @@ struct AccountView: View {
             Text(profile?.username ?? session.displayName ?? "Lumen 用户")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.lumenInk)
+
+            Button {
+                PaywallCenter.shared.present(.accountUpgrade)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: entitlements.isUnlimited ? "crown.fill" : "person.crop.circle")
+                        .font(.caption2)
+                    Text(entitlements.badgeTitle)
+                        .font(.caption2.weight(.bold))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule().fill(
+                        entitlements.isUnlimited
+                            ? Color.lumenAmber.opacity(0.16)
+                            : Color.lumenAccentSoft
+                    )
+                )
+                .foregroundStyle(entitlements.isUnlimited ? Color.lumenAmber : Color.lumenAccent)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("当前版本 \(entitlements.badgeTitle)")
 
             Text(session.loginMethod ?? "未知")
                 .font(.caption)

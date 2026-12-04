@@ -247,6 +247,10 @@
 			isa = PBXBuildFile;
 			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
 		};
+		6E7A896B5C05FE5A123CCE70 /* LumenUnlimited.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8A0E7D159BF2AC8B1D50C408 /* LumenUnlimited.swift */;
+		};
 		D2B9451C0653B1B0333748E5 /* CloudSyncService.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */;
@@ -711,6 +715,12 @@
 			path = "SkillAssistantView.swift";
 			sourceTree = "<group>";
 		};
+		8A0E7D159BF2AC8B1D50C408 /* LumenUnlimited.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LumenUnlimited.swift";
+			sourceTree = "<group>";
+		};
 		BF2E302B9DFF3DCE14C4BBB5 /* CloudSyncService.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1100,6 +1110,15 @@
 			path = "StudyTools";
 			sourceTree = "<group>";
 		};
+		6B56592E47079AA1E268D442 /* Subscription */ = {
+			isa = PBXGroup;
+			children = (
+				8A0E7D159BF2AC8B1D50C408,
+			);
+			name = Subscription;
+			path = "Subscription";
+			sourceTree = "<group>";
+		};
 		F4615D2D4F542A859811D9FB /* Sync */ = {
 			isa = PBXGroup;
 			children = (
@@ -1151,6 +1170,7 @@
 				B7BA6C2AE06725C984780CF4,
 				BD612EA5C49DA60018B2850A,
 				8E704D4A894C09A546AB6FE7,
+				6B56592E47079AA1E268D442,
 				F4615D2D4F542A859811D9FB,
 				467B9BF601B1E6B6A5C41EA6,
 				5A01E8F9C572A893B6730D5D,
@@ -1434,6 +1454,7 @@
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
 				0DB7D6B87B0C573EFDA01C8E,
+				6E7A896B5C05FE5A123CCE70,
 				D2B9451C0653B1B0333748E5,
 				536EEF4432C70C9A221D7AD1,
 				0094B21A6DC981A4A4C1FB69,

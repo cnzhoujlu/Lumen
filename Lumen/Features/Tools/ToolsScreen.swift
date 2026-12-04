@@ -105,14 +105,16 @@ struct ToolsScreen: View {
                         detail: "学分加权与成绩管理",
                         symbol: "graduationcap.fill",
                         accentKey: "violet",
-                        route: .gpaCalculator
+                        route: .gpaCalculator,
+                        premium: true
                     )
                     ToolTile(
                         title: "Lumen 账本",
                         detail: "生活费规划与记账",
                         symbol: "yensign.circle",
                         accentKey: "amber",
-                        route: .ledger
+                        route: .ledger,
+                        premium: true
                     )
                     ToolTile(
                         title: "专注模式",
@@ -133,14 +135,16 @@ struct ToolsScreen: View {
                         detail: "影视记录 · 评分 · 统计",
                         symbol: "film.stack",
                         accentKey: "amber",
-                        route: .cinelife
+                        route: .cinelife,
+                        premium: true
                     )
                     ToolTile(
                         title: "Skill 助手",
                         detail: "发现、复制与管理 AI Skill",
                         symbol: "sparkles",
                         accentKey: "mint",
-                        route: .skillAssistant
+                        route: .skillAssistant,
+                        premium: true
                     )
                 }
 
@@ -182,10 +186,33 @@ private struct ToolTile: View {
     let symbol: String
     let accentKey: String
     let route: Route
+    var premium: Bool = false
+
+    @EnvironmentObject private var entitlements: EntitlementStore
+
+    private var locked: Bool { premium && !entitlements.isUnlimited }
 
     var body: some View {
-        NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+        Group {
+            if locked {
+                Button {
+                    PaywallCenter.shared.present(.premiumTools)
+                } label: {
+                    tileContent
+                }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink(value: route) {
+                    tileContent
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var tileContent: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            HStack {
                 Image(systemName: symbol)
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Color.lumenAccentDeep(accentKey))
@@ -194,25 +221,30 @@ private struct ToolTile: View {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(Color.lumenAccentSoft(accentKey))
                     )
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(Color.lumenInk)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
+                Spacer()
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.lumenAmber)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(LumenSpacing.lg)
-            .background(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .fill(Color.lumenSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-            )
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Color.lumenInk)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(LumenSpacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .fill(Color.lumenSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .strokeBorder(locked ? Color.lumenAmber.opacity(0.35) : Color.lumenHairline, lineWidth: 0.5)
+        )
     }
 }
 

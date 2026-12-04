@@ -70,6 +70,7 @@ private struct SettingsForm: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
     @Environment(AuthStore.self) private var auth
+    @EnvironmentObject private var entitlements: EntitlementStore
 
     @Bindable var prefs: AppPreferences
     let semester: Semester?
@@ -86,6 +87,32 @@ private struct SettingsForm: View {
 
     var body: some View {
         Form {
+            Section {
+                Button {
+                    PaywallCenter.shared.present(.accountUpgrade)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: entitlements.isUnlimited ? "crown.fill" : "sparkles")
+                            .foregroundStyle(entitlements.isUnlimited ? Color.lumenAmber : Color.lumenAccent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Lumen Unlimited")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.lumenInk)
+                            Text(entitlements.badgeDetail)
+                                .font(.caption2)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        Spacer()
+                        Text(entitlements.badgeTitle)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(entitlements.isUnlimited ? Color.lumenAmber : Color.lumenAccent)
+                    }
+                }
+                .buttonStyle(.plain)
+            } header: {
+                Text("订阅")
+            }
+
             Section {
                 NavigationLink(value: Route.courseSettings) {
                     LabeledContent("课程设置", value: "\(counts.courses) 门课程")
@@ -231,13 +258,23 @@ private struct SettingsForm: View {
             }
 
             Section {
-                Toggle("允许 GPA 云同步", isOn: $prefs.gpaSyncEnabled)
-                Toggle("允许账本云同步", isOn: $prefs.ledgerSyncEnabled)
-                Toggle("允许 Cinelife 云同步", isOn: $prefs.cineSyncEnabled)
+                if entitlements.isUnlimited {
+                    Toggle("允许 GPA 云同步", isOn: $prefs.gpaSyncEnabled)
+                    Toggle("允许账本云同步", isOn: $prefs.ledgerSyncEnabled)
+                    Toggle("允许 Cinelife 云同步", isOn: $prefs.cineSyncEnabled)
+                } else {
+                    lockedSyncRow("GPA 云同步")
+                    lockedSyncRow("账本云同步")
+                    lockedSyncRow("Cinelife 云同步")
+                }
             } header: {
                 Text("学习工具云同步")
             } footer: {
-                Text("默认关闭，GPA、账本与 Cinelife 只保存在本机。开启后会在下一次同步时上传；关闭不会自动删除历史云端副本，可在「云端数据管理」中删除。Cinelife 海报与这个开关本身不会同步。")
+                if entitlements.isUnlimited {
+                    Text("默认关闭，GPA、账本与 Cinelife 只保存在本机。开启后会在下一次同步时上传；关闭不会自动删除历史云端副本，可在「云端数据管理」中删除。Cinelife 海报与这个开关本身不会同步。")
+                } else {
+                    Text("云同步是 Lumen Unlimited 功能。免费版数据仍会自动保存在本机，不卸载就不会丢失。")
+                }
             }
 
             Section {
@@ -342,6 +379,22 @@ private struct SettingsForm: View {
             prefs.updatedAt = .now
             try? context.save()
         }
+    }
+
+    private func lockedSyncRow(_ title: String) -> some View {
+        Button {
+            PaywallCenter.shared.present(.cloudSync)
+        } label: {
+            HStack {
+                Label(title, systemImage: "lock.fill")
+                    .foregroundStyle(Color.lumenInkSecondary)
+                Spacer()
+                Text("Lumen Unlimited")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func loadBackground(_ item: PhotosPickerItem?) {

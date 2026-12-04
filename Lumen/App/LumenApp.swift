@@ -7,6 +7,7 @@ struct LumenApp: App {
     @State private var toast = ToastCenter()
     @State private var navigation = AppNavigation()
     @State private var auth = AuthStore()
+    @StateObject private var entitlements = EntitlementStore.shared
 
     init() {
         let container = LumenSchema.container
@@ -25,6 +26,7 @@ struct LumenApp: App {
             .environment(toast)
             .environment(navigation)
             .environment(auth)
+            .environmentObject(entitlements)
             .modelContainer(container)
             .tint(.lumenAccent)
         }
@@ -64,6 +66,7 @@ struct LocalizedRoot<Content: View>: View {
 struct RootGate: View {
     @Environment(AuthStore.self) private var auth
     @StateObject private var documents = DocumentImportCoordinator.shared
+    @StateObject private var paywall = PaywallCenter.shared
 
     var body: some View {
         Group {
@@ -80,6 +83,10 @@ struct RootGate: View {
         }
         .sheet(item: $documents.pending) { document in
             DocumentImportSheet(document: document)
+        }
+        .sheet(isPresented: $paywall.isPresented) {
+            LumenUnlimitedView(feature: paywall.feature)
+                .presentationDetents([.large])
         }
     }
 }

@@ -76,6 +76,7 @@ final class CloudSyncService {
     func sync(context: ModelContext, userID: String, provider: String = "") async {
         guard !running else { return }
         guard let token = AuthTokenStore.accessToken(), !token.isEmpty else { return }
+        guard EntitlementStore.shared.canUse(.cloudSync) else { return }
 
         // One account per installation: never push local rows into a different
         // CloudBase user. Signing out and back in as the same user still works.
