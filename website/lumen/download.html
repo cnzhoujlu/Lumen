@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0d12">
+<title>Lumen — 把整个学期，装进一个 App</title>
+<meta name="description" content="Lumen 是为大学生打造的学习操作系统：课程表、作业、考试、错题、记忆卡与学习统计，一个 App 全部收好。">
+<link rel="icon" href="app-icon.png">
+<style>
+:root{
+  --ink:#0b0d12;
+  --ink-2:#151823;
+  --paper:#f7f5ef;
+  --paper-2:#efece2;
+  --muted:#7b8090;
+  --line:rgba(11,13,18,.1);
+  --violet:#7c6cf2;
+  --violet-2:#a99cff;
+  --mint:#5fd3b2;
+  --amber:#f3b44d;
+  --coral:#f07d6c;
+  --radius:22px;
+  --shadow:0 30px 70px -35px rgba(11,13,18,.45);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--ink);color:var(--paper);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+.wrap{width:min(1120px,calc(100% - 48px));margin:0 auto}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--violet-2)}
+.muted{color:rgba(247,245,239,.58)}
+.grain::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+}
+/* nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:18px 0;transition:.3s;background:linear-gradient(to bottom,rgba(11,13,18,.85),transparent)}
+.nav.scrolled{background:rgba(11,13,18,.82);backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.06);padding:12px 0}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:18px}
+.brand img{width:32px;height:32px;border-radius:9px;box-shadow:0 6px 18px rgba(124,108,242,.3)}
+.brand span{color:var(--violet-2)}
+.nav-links{display:flex;align-items:center;gap:26px;font-size:14px;color:rgba(247,245,239,.66)}
+.nav-links a:hover{color:#fff}
+.nav-cta{display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:750}
+@media(max-width:760px){.nav-links{display:none}.wrap{width:min(1120px,calc(100% - 32px))}}
+
+/* hero */
+.hero{position:relative;padding:150px 0 80px;min-height:760px;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;pointer-events:none}
+.orb.one{width:620px;height:620px;background:#5b4ed8;left:-220px;top:-180px}
+.orb.two{width:500px;height:500px;background:#2c9e83;right:-120px;top:120px;opacity:.3}
+.orb.three{width:420px;height:420px;background:#b45d3f;left:26%;bottom:-240px;opacity:.22}
+.hero-grid{position:relative;z-index:2;display:grid;grid-template-columns:1.05fr .95fr;gap:50px;align-items:center}
+.hero h1{font-size:clamp(48px,7vw,86px);line-height:.96;letter-spacing:-.055em;margin:20px 0 22px;font-weight:850}
+.hero h1 em{font-style:normal;background:linear-gradient(110deg,#c8c0ff,#7c6cf2 55%,#5fd3b2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:17px;line-height:1.65;color:rgba(247,245,239,.65);max-width:470px;margin:0 0 30px}
+.hero-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;padding:14px 22px;font-size:14px;font-weight:750;border:0;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:var(--paper);color:var(--ink);box-shadow:0 14px 40px -16px rgba(247,245,239,.55)}
+.btn.ghost{border:1px solid rgba(255,255,255,.16);color:var(--paper);background:rgba(255,255,255,.03)}
+.btn.violet{background:linear-gradient(135deg,var(--violet),#5f50d8);color:#fff;box-shadow:0 14px 35px -14px rgba(124,108,242,.65)}
+.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:26px;font-size:12px;color:rgba(247,245,239,.45)}
+.hero-meta span{display:flex;align-items:center;gap:6px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--mint)}
+@media(max-width:940px){.hero-grid{grid-template-columns:1fr;gap:44px}.hero{padding-top:126px}.hero p{max-width:none}}
+
+/* phone */
+.phone-wrap{display:flex;justify-content:center;perspective:1200px}
+.phone{
+  width:300px;height:620px;border-radius:46px;padding:11px;background:linear-gradient(160deg,#2b2d39,#101116 48%,#24222f);
+  box-shadow:0 60px 100px -40px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,255,255,.14);
+  transform:rotateY(-7deg) rotateX(3deg);transition:transform .6s ease;
+}
+.phone:hover{transform:rotateY(-2deg) rotateX(1deg) translateY(-4px)}
+.screen{position:relative;height:100%;border-radius:36px;overflow:hidden;background:linear-gradient(180deg,#fbf8f1,#f1ede3);color:#161821;padding:14px 14px 0}
+.island{width:86px;height:22px;border-radius:12px;background:#090a0e;margin:1px auto 12px}
+.app-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.app-top h3{margin:0;font-size:19px;letter-spacing:-.03em}
+.app-top p{margin:2px 0 0;font-size:9px;color:#8b8e9b}
+.avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#7c6cf2,#5fd3b2);border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.mini-card{border-radius:16px;padding:14px;color:#fff;background:linear-gradient(135deg,#6e5de4,#9387ff 55%,#54c9aa);box-shadow:0 12px 26px -12px rgba(92,77,210,.5);margin-bottom:12px}
+.mini-card .tag{font-size:8px;opacity:.75;letter-spacing:.08em;text-transform:uppercase}
+.mini-card h4{margin:5px 0 3px;font-size:16px;letter-spacing:-.02em}
+.mini-card p{margin:0;font-size:9px;opacity:.8}
+.progress{height:4px;border-radius:99px;background:rgba(255,255,255,.24);margin-top:11px;overflow:hidden}
+.progress i{display:block;width:68%;height:100%;border-radius:99px;background:#fff}
+.panel{background:#fff;border:1px solid rgba(22,24,33,.07);border-radius:15px;padding:11px;margin-bottom:10px;box-shadow:0 10px 22px -20px rgba(0,0,0,.25)}
+.panel-title{display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:800;letter-spacing:.04em;color:#6e7280;margin-bottom:8px;text-transform:uppercase}
+.panel-title b{color:#7c6cf2;font-weight:800}
+.task{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f1eee7}
+.task:first-of-type{border-top:0}
+.check{width:13px;height:13px;border-radius:5px;border:1.5px solid #c9c5ba;flex:none}
+.check.on{background:#5fd3b2;border-color:#5fd3b2;position:relative}
+.check.on::after{content:"";position:absolute;left:4px;top:1.5px;width:4px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.task-text{flex:1;min-width:0}
+.task-text strong{display:block;font-size:9px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-text small{font-size:7.5px;color:#999ca8}
+.pill{font-size:7px;font-weight:800;padding:3px 6px;border-radius:99px;background:#f3eee6;color:#8d7354;white-space:nowrap}
+.pill.hot{background:#ffe8e2;color:#c85a48}
+.cards-mini{display:flex;gap:7px;overflow:hidden}
+.mcard{flex:1;min-width:0;border-radius:11px;padding:9px;color:#fff;background:linear-gradient(140deg,#272a38,#3d4154);min-height:76px;display:flex;flex-direction:column;justify-content:space-between}
+.mcard:nth-child(2){background:linear-gradient(140deg,#e5b45f,#c8873d)}
+.mcard:nth-child(3){background:linear-gradient(140deg,#5b4ed8,#8678f1)}
+.mcard span{font-size:7px;opacity:.65}
+.mcard b{font-size:9px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.app-tabbar{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:space-around;align-items:center;height:44px;border-radius:22px;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border:1px solid rgba(22,24,33,.06);box-shadow:0 12px 22px -16px rgba(0,0,0,.35)}
+.app-tabbar span{font-size:15px;opacity:.38}
+.app-tabbar span:first-child{opacity:1;color:#6e5de4}
+@media(max-width:940px){.phone{width:282px;height:584px}}
+
+/* strip */
+.strip{border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07);padding:22px 0;background:rgba(255,255,255,.015)}
+.strip-inner{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap}
+.strip-item{display:flex;align-items:center;gap:10px;font-size:12px;color:rgba(247,245,239,.54)}
+.strip-item b{color:var(--paper);font-weight:700}
+.icon{width:15px;height:15px;display:inline-block;vertical-align:-2px}
+
+/* sections */
+section{position:relative;z-index:2}
+.section{padding:100px 0}
+.section-head{max-width:660px;margin-bottom:46px}
+.section-head h2{font-size:clamp(30px,4.4vw,52px);line-height:1.03;letter-spacing:-.045em;margin:13px 0 14px;font-weight:820}
+.section-head p{font-size:15px;line-height:1.7;color:rgba(247,245,239,.58);margin:0}
+.light{background:var(--paper);color:var(--ink)}
+.light .section-head p{color:#747782}
+.light .eyebrow{color:#6e5de4}
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.feature{position:relative;padding:24px;border-radius:var(--radius);background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);min-height:190px;overflow:hidden;transition:transform .3s,border-color .3s,background .3s}
+.feature:hover{transform:translateY(-4px);border-color:rgba(169,156,255,.35);background:rgba(255,255,255,.055)}
+.feature .glyph{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;background:rgba(124,108,242,.15);color:var(--violet-2)}
+.feature .glyph svg{width:22px;height:22px}
+.feature h3{font-size:16px;letter-spacing:-.015em;margin:0 0 7px;font-weight:750}
+.feature p{font-size:12.5px;line-height:1.65;color:rgba(247,245,239,.5);margin:0}
+.feature .num{position:absolute;right:18px;top:14px;font-size:11px;font-weight:800;color:rgba(255,255,255,.12);letter-spacing:.08em}
+.feature:nth-child(2) .glyph{background:rgba(95,211,178,.13);color:var(--mint)}
+.feature:nth-child(3) .glyph{background:rgba(243,180,77,.13);color:var(--amber)}
+.feature:nth-child(4) .glyph{background:rgba(240,125,108,.13);color:var(--coral)}
+@media(max-width:900px){.feature-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.feature-grid{grid-template-columns:1fr}.section{padding:74px 0}}
+
+/* magic cards */
+.magic{background:var(--paper);color:var(--ink)}
+.magic-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:center}
+.magic h2{font-size:clamp(34px,5vw,60px);line-height:.98;letter-spacing:-.05em;margin:12px 0 18px}
+.magic p{font-size:15px;line-height:1.75;color:#747782;max-width:420px}
+.magic-list{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px}
+.magic-list li{display:flex;gap:11px;align-items:flex-start;font-size:13.5px;color:#3f414b}
+.magic-list .tick{flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(95,211,178,.18);color:#168d72;font-size:11px;font-weight:900;margin-top:1px}
+.magic-stage{position:relative;min-height:420px;display:flex;align-items:center;justify-content:center}
+.magic-stage::before{content:"";position:absolute;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(124,108,242,.2),rgba(124,108,242,0) 65%)}
+.study-card{position:relative;width:290px;min-height:330px;border-radius:26px;padding:24px;color:#fff;background:linear-gradient(155deg,#252838,#11131b);box-shadow:0 40px 80px -30px rgba(12,14,22,.6);transform:rotate(-4deg);border:1px solid rgba(255,255,255,.12)}
+.study-card:nth-child(2){position:absolute;width:250px;min-height:270px;right:0;bottom:0;background:linear-gradient(155deg,#6e5de4,#4c3fc2);transform:rotate(5deg);opacity:.92}
+.study-card .kicker{font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.5}
+.study-card h3{font-size:26px;line-height:1.08;letter-spacing:-.035em;margin:18px 0 9px}
+.study-card p{font-size:11px;line-height:1.6;color:rgba(255,255,255,.62);margin:0}
+.study-card .formula{margin-top:22px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#d9d2ff;letter-spacing:.02em}
+.study-card .card-foot{position:absolute;left:24px;right:24px;bottom:20px;display:flex;justify-content:space-between;align-items:center;font-size:9px;color:rgba(255,255,255,.45)}
+.dots{display:flex;gap:4px}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.on{background:#5fd3b2}
+@media(max-width:900px){.magic-grid{grid-template-columns:1fr;gap:40px}.magic-stage{min-height:360px}.study-card{width:260px;min-height:300px}.study-card:nth-child(2){width:220px;min-height:240px}}
+
+/* unlimited */
+.unlimited{background:var(--ink-2);border-top:1px solid rgba(255,255,255,.07)}
+.u-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}
+.u-copy{padding:38px;border-radius:26px;background:linear-gradient(145deg,rgba(124,108,242,.22),rgba(95,211,178,.08)),rgba(255,255,255,.03);border:1px solid rgba(169,156,255,.2)}
+.u-copy h2{font-size:clamp(34px,4.4vw,54px);letter-spacing:-.05em;line-height:1;margin:14px 0 16px}
+.u-copy p{font-size:14px;line-height:1.7;color:rgba(247,245,239,.6);margin:0}
+.u-features{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:11px;font-size:12.5px;color:rgba(247,245,239,.73)}
+.u-features li{display:flex;gap:9px;align-items:flex-start}
+.u-features li::before{content:"✓";color:var(--mint);font-weight:900;font-size:11px;margin-top:2px}
+.price-panel{padding:28px;border-radius:26px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column}
+.price-panel h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#747782;margin:0 0 16px}
+.plan{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0;border-top:1px solid #e4e0d5}
+.plan:first-of-type{border-top:0}
+.plan .name{font-weight:750;font-size:14px}
+.plan .note{font-size:10px;color:#9b9da6;margin-top:3px}
+.plan .price{font-size:22px;font-weight:850;letter-spacing:-.04em;white-space:nowrap}
+.plan .price small{font-size:10px;font-weight:600;color:#9b9da6;letter-spacing:0}
+.price-note{font-size:11px;line-height:1.7;color:#777b83;margin-top:14px}
+@media(max-width:900px){.u-grid{grid-template-columns:1fr}.u-copy{padding:28px}}
+
+/* download */
+.download{padding:100px 0 110px;text-align:center;position:relative;overflow:hidden}
+.download::before{content:"";position:absolute;width:680px;height:680px;border-radius:50%;background:radial-gradient(circle,rgba(124,108,242,.24),transparent 65%);left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.download-inner{position:relative;z-index:2;max-width:700px;margin:0 auto}
+.download .icon-large{width:92px;height:92px;border-radius:23px;box-shadow:0 24px 60px -20px rgba(124,108,242,.6);margin-bottom:24px}
+.download h2{font-size:clamp(38px,5.6vw,66px);letter-spacing:-.055em;line-height:1;margin:0 0 16px}
+.download p{font-size:15px;line-height:1.7;color:rgba(247,245,239,.58);max-width:480px;margin:0 auto 28px}
+.download .hero-actions{justify-content:center}
+.download .fine{font-size:11px;color:rgba(247,245,239,.34);margin-top:18px;line-height:1.7}
+.download .fine a{text-decoration:underline;text-underline-offset:3px;color:rgba(247,245,239,.5)}
+/* faq */
+.faq-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+.faq{padding:20px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.faq h3{font-size:13px;margin:0 0 7px;font-weight:750}
+.faq p{font-size:12px;line-height:1.65;color:rgba(247,245,239,.5);margin:0}
+@media(max-width:700px){.faq-grid{grid-template-columns:1fr}}
+/* footer */
+footer{border-top:1px solid rgba(255,255,255,.07);padding:30px 0;color:rgba(247,245,239,.35);font-size:12px}
+.footer-inner{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+.footer-links{display:flex;gap:18px;flex-wrap:wrap}
+.footer-links a:hover{color:rgba(247,245,239,.72)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--paper);color:var(--ink);font-size:13px;font-weight:650;padding:12px 18px;border-radius:999px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;z-index:99}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body class="grain">
+<nav class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="./" aria-label="Lumen 首页"><img src="app-icon.png" alt=""><span>Lumen</span></a>
+    <div class="nav-links">
+      <a href="#features">功能</a>
+      <a href="#magiccards">MagicCards</a>
+      <a href="#unlimited">Lumen Unlimited</a>
+    </div>
+    <a class="nav-cta" href="#download">获取 App <span>↗</span></a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="orb one"></div><div class="orb two"></div><div class="orb three"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">Your college life, one screen</div>
+      <h1>把整个学期，<br>装进一个 <em>Lumen</em>。</h1>
+      <p>课程表、作业、考试、错题、记忆卡和学习统计，不再散落在十个 App 里。Lumen 把大学生活整理成一条清晰的时间线。</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#download">获取 Lumen <span>↗</span></a>
+        <a class="btn ghost" href="#features">先看看功能</a>
+      </div>
+      <div class="hero-meta">
+        <span><i class="dot"></i> iPhone · iPad</span>
+        <span><i class="dot"></i> 本地优先</span>
+        <span><i class="dot"></i> iOS 17+</span>
+      </div>
+    </div>
+    <div class="phone-wrap">
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="island"></div>
+          <div class="app-top">
+            <div><h3>下午好，周同学</h3><p>第 12 周 · 周四</p></div>
+            <div class="avatar"></div>
+          </div>
+          <div class="mini-card">
+            <div class="tag">下一节课 · 14:00</div>
+            <h4>高等数学 A</h4>
+            <p>教学楼 B203 · 陈老师</p>
+            <div class="progress"><i></i></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title"><span>今天要做</span><b>3 / 5</b></div>
+            <div class="task"><span class="check on"></span><div class="task-text"><strong>完成线性代数作业</strong><small>今天 22:00 截止</small></div><span class="pill hot">紧急</span></div>
+            <div class="task"><span class="check"></span><div class="task-text"><strong>复习英语听力 Unit 6</strong><small>明天 · 30 分钟</small></div><span class="pill">学习</span></div>
+            <div class="task"><span class="check"></span><div class="task-text"><strong>提交实验报告</strong><small>周五 18:00 截止</small></div><span class="pill">作业</span></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title"><span>最近记忆卡</span><b>全部</b></div>
+            <div class="cards-mini">
+              <div class="mcard"><span>高数 · 第 4 章</span><b>泰勒展开的余项怎么判断？</b></div>
+              <div class="mcard"><span>英语 · Unit 6</span><b>ambiguous</b></div>
+              <div class="mcard"><span>物理 · 力学</span><b>动量守恒条件</b></div>
+            </div>
+          </div>
+          <div class="app-tabbar"><span>▤</span><span>◔</span><span>◎</span><span>⌕</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="strip">
+  <div class="wrap strip-inner">
+    <div class="strip-item"><span class="dot"></span><span><b>一个时间线</b> 收好所有截止日期</span></div>
+    <div class="strip-item"><span class="dot"></span><span><b>本地优先</b> 不联网也能用</span></div>
+    <div class="strip-item"><span class="dot"></span><span><b>可选云同步</b> 多设备无缝衔接</span></div>
+    <div class="strip-item"><span class="dot"></span><span><b>为 iPad 重新排版</b> 不是拉伸的手机界面</span></div>
+  </div>
+</div>
+
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Everything in one place</div>
+      <h2>大学里真正需要的，<br>其实就这几件事。</h2>
+      <p>Lumen 不制造更多待办，而是把你已经在做的事，整理成一套能坚持的学习系统。</p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature reveal"><span class="num">01</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9h18M8 3v3M16 3v3M7 13h4M7 17h7"/></svg></div><h3>课程表与时间线</h3><p>一周课程、考试和日程自动排进同一条时间线，打开就知道接下来要做什么。</p></article>
+      <article class="feature reveal"><span class="num">02</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11.5 11.2 14 15.5 9.5"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg></div><h3>作业 / 考试 / 通知</h3><p>截止时间、考场、开卷方式和提醒统一管理，再也不会在群里翻找重要消息。</p></article>
+      <article class="feature reveal"><span class="num">03</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M8 7h8M8 11h6"/></svg></div><h3>错题本与识图</h3><p>拍下题目，本地 OCR 自动拆分成错题；标签、答案和复习记录一起保存。</p></article>
+      <article class="feature reveal"><span class="num">04</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="14" height="14" rx="3"/><path d="M8 3h10a3 3 0 0 1 3 3v10"/></svg></div><h3>MagicCards 记忆卡</h3><p>把知识点做成卡片，支持公式、Markdown、附件和自测；记住，也看得见进步。</p></article>
+      <article class="feature reveal"><span class="num">05</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h17"/><path d="M7 15l3-4 3 2 4-6"/></svg></div><h3>学习统计</h3><p>完成率、学习趋势、课程投入和连续记录，用数据看见自己的节奏。</p></article>
+      <article class="feature reveal"><span class="num">06</span><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 0 1-.7-7.94A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 1 1 1 6.86"/><path d="M12 12v7M9 16l3 3 3-3"/></svg></div><h3>可选云同步</h3><p>换设备、换 iPad，数据跟着你走。免费版本地永久保存，Lumen Unlimited 解锁多端同步。</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section magic" id="magiccards">
+  <div class="wrap magic-grid">
+    <div class="reveal">
+      <div class="eyebrow">MagicCards</div>
+      <h2>不是收藏，<br>是真的记住。</h2>
+      <p>每张卡片都可以有公式、图片、PDF 和自测题。用你习惯的方式记录，用间隔复习把它变成长期记忆。</p>
+      <ul class="magic-list">
+        <li><span class="tick">✓</span><span>Markdown、LaTeX 公式与图片附件</span></li>
+        <li><span class="tick">✓</span><span>判断、填空、单选、多选自测</span></li>
+        <li><span class="tick">✓</span><span>自定义掌握度与复习次数</span></li>
+        <li><span class="tick">✓</span><span>从文件或 AI 批量导入卡片</span></li>
+      </ul>
+      <a class="btn violet" href="#download" style="margin-top:28px">试试 MagicCards <span>↗</span></a>
+    </div>
+    <div class="magic-stage reveal" aria-hidden="true">
+      <div class="study-card">
+        <div class="kicker">MATH · CHAPTER 4</div>
+        <h3>泰勒展开</h3>
+        <p>函数在某一点附近用多项式逼近。余项决定近似误差。</p>
+        <div class="formula">f(x) = Σ f⁽ⁿ⁾(a)/n! · (x−a)ⁿ</div>
+        <div class="card-foot"><span>重要度 8 / 10</span><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      </div>
+      <div class="study-card">
+        <div class="kicker">SELF TEST</div>
+        <h3>还记得<br>拉格朗日余项吗？</h3>
+        <p style="margin-top:auto">点击翻面，看看自己是真的会，还是只是看过。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section unlimited" id="unlimited">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Lumen Unlimited</div>
+      <h2>需要更多设备，<br>就解锁 Unlimited。</h2>
+      <p>免费版已经足够日常使用。需要多端同步、云备份和高级工具时，再选择订阅。</p>
+    </div>
+    <div class="u-grid">
+      <div class="u-copy reveal">
+        <div class="eyebrow" style="color:#c8c0ff">Unlimited</div>
+        <h2>把 Lumen<br>带到每一块屏幕。</h2>
+        <p>手机、iPad 和另一台 iPhone 之间保持同步；截图识别、高级工具箱和云端历史一并解锁。</p>
+        <ul class="u-features">
+          <li>最高 6 台设备同时在线</li>
+          <li>多端云同步和云备份</li>
+          <li>从截图和照片识别信息</li>
+          <li>无限期的云端历史数据保存</li>
+          <li>解锁高级版工具箱工具</li>
+          <li>接收后续所有更新版本的高级版工具</li>
+        </ul>
+      </div>
+      <div class="price-panel reveal">
+        <h3>选择订阅方式</h3>
+        <div class="plan"><div><div class="name">月订阅</div><div class="note">随时取消</div></div><div class="price">¥12<small> / 月</small></div></div>
+        <div class="plan"><div><div class="name">年订阅 <span style="font-size:9px;background:#f3b44d33;color:#a06d16;padding:2px 6px;border-radius:99px">推荐</span></div><div class="note">约 ¥8.2 / 月，省 ¥46</div></div><div class="price">¥98<small> / 年</small></div></div>
+        <div class="price-note">没有高级版也能安心用：大部分基础功能永久可用，本地数据不卸载就一直在；云端自动保存 7 天，随时可以导出数据换设备。</div>
+        <a class="btn violet" href="#download" style="margin-top:auto;justify-content:center">在 App 内了解 Unlimited</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section light" id="why">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Built for real student life</div>
+      <h2>不用改变习惯，<br>也能坚持下来。</h2>
+      <p>不追求功能堆叠，而是把每天都会用到的动作做得更短、更顺。</p>
+    </div>
+    <div class="faq-grid">
+      <div class="faq reveal"><h3>数据会丢吗？</h3><p>本地数据不卸载就会一直在。需要换设备时，可以导出数据再导入；Lumen Unlimited 还提供多端云同步。</p></div>
+      <div class="faq reveal"><h3>必须联网吗？</h3><p>不需要。课程、作业、错题和记忆卡都以本地优先的方式工作；云同步是可选能力。</p></div>
+      <div class="faq reveal"><h3>iPad 能用吗？</h3><p>可以。iPad 使用专门的多栏布局，课程库和详情可以同时显示，不是简单的手机界面放大。</p></div>
+      <div class="faq reveal"><h3>适合谁？</h3><p>适合想把课程、截止日期和复习真正管理起来的大学生。刚开始只需要记下下一节课和下一份作业。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="download" id="download">
+  <div class="wrap download-inner">
+    <img class="icon-large" src="app-icon.png" alt="Lumen App Icon">
+    <div class="eyebrow">Start your semester</div>
+    <h2>下一节课，<br>从 Lumen 开始。</h2>
+    <p>把散落的消息、截图和待办收进来。一个学期后，你会感谢现在开始整理的自己。</p>
+    <div class="hero-actions">
+      <button class="btn primary" id="storeButton" type="button">在 App Store 下载 <span>↗</span></button>
+      <button class="btn ghost" id="testflightButton" type="button">申请 TestFlight</button>
+    </div>
+    <div class="fine">iPhone · iPad · iOS 17 或更高版本<br>App Store 链接即将上线；如需提前体验，可以申请 TestFlight。</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div>© 2026 Lumen · Made for students, by a student.</div>
+    <div class="footer-links"><a href="./">Lumen Skill</a><a href="#features">功能</a><a href="#unlimited">Unlimited</a><a href="#download">获取 App</a></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite">App Store 链接即将上线，请先申请 TestFlight。</div>
+
+<script>
+  const nav=document.getElementById('nav');
+  addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>12),{passive:true});
+
+  // Replace with the public App Store URL when the listing is live.
+  const APP_STORE_URL='';
+  const store=document.getElementById('storeButton');
+  const toast=document.getElementById('toast');
+  const showToast=(message)=>{
+    toast.textContent=message;
+    toast.classList.add('show');
+    clearTimeout(store._t);
+    store._t=setTimeout(()=>toast.classList.remove('show'),2600);
+  };
+  store.addEventListener('click',()=>{
+    if(APP_STORE_URL){location.href=APP_STORE_URL;return}
+    showToast('App Store 链接即将上线，请先申请 TestFlight。');
+  });
+  document.getElementById('testflightButton').addEventListener('click',()=>{
+    showToast('TestFlight 申请入口即将开放，请稍后再来。');
+  });
+
+  const io=new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})
+  },{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
