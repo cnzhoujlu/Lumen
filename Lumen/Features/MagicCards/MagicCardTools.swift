@@ -404,6 +404,19 @@ struct MagicSelfTestView: View {
                     .buttonStyle(.plain)
                     .animation(.snappy, value: revealed)
 
+                    if let question = card.questions.first {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(question.prompt).font(.subheadline.weight(.semibold))
+                            if !question.options.isEmpty {
+                                Text(question.options.joined(separator: " · "))
+                                    .font(.caption)
+                                    .foregroundStyle(Color.lumenInkSecondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .lumenCard()
+                    }
+
                     HStack(spacing: LumenSpacing.md) {
                         Button {
                             answer(card, known: false)
