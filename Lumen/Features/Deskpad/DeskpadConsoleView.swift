@@ -36,6 +36,7 @@ struct DeskpadConsoleView: View {
     @State private var timerRunning = false
     @State private var dragOffsets: [String: CGSize] = [:]
     @State private var page = 0
+    @State private var pageDragOffset: CGFloat = 0
     @State private var isEditing = false
     @State private var selectedConfigID: String?
     @State private var showSizeEditor = false
@@ -55,12 +56,35 @@ struct DeskpadConsoleView: View {
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .gesture(
-                    DragGesture(minimumDistance: 30)
-                        .onEnded { value in
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { value in
                             guard !isEditing else { return }
-                            guard abs(value.translation.width) > abs(value.translation.height),
-                                  abs(value.translation.width) > 70 else { return }
-                            changePage(page + (value.translation.width < 0 ? 1 : -1))
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            let raw = value.translation.width
+                            let atLeadingEdge = page == 0 && raw > 0
+                            let atTrailingEdge = page == 2 && raw < 0
+                            pageDragOffset = (atLeadingEdge || atTrailingEdge) ? raw * 0.28 : raw
+                        }
+                        .onEnded { value in
+                            guard !isEditing else {
+                                pageDragOffset = 0
+                                return
+                            }
+                            guard abs(value.translation.width) > abs(value.translation.height) else {
+                                withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.86)) {
+                                    pageDragOffset = 0
+                                }
+                                return
+                            }
+                            let width = UIScreen.main.bounds.width
+                            let threshold = max(70, width * 0.16)
+                            var target = page
+                            if value.translation.width < -threshold, page < 2 { target += 1 }
+                            if value.translation.width > threshold, page > 0 { target -= 1 }
+                            withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.86)) {
+                                page = target
+                                pageDragOffset = 0
+                            }
                         }
                 )
             DeskpadAmbientBackground(style: backgroundEffect)
@@ -418,8 +442,7 @@ struct DeskpadConsoleView: View {
                 }
             }
             .frame(width: proxy.size.width * 3, alignment: .leading)
-            .offset(x: -CGFloat(page) * proxy.size.width)
-            .animation(.easeInOut(duration: 0.28), value: page)
+            .offset(x: -CGFloat(page) * proxy.size.width + pageDragOffset)
         }
         .clipped()
         .frame(maxHeight: .infinity)
@@ -1376,6 +1399,7 @@ struct DeskpadConsoleView: View {
         guard target != page else { return }
         withAnimation(.easeInOut(duration: 0.28)) {
             page = target
+            pageDragOffset = 0
             dragOffsets.removeAll()
         }
     }
