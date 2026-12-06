@@ -1,54 +1,83 @@
 import SwiftUI
 import UIKit
+import SwiftData
 
 struct DeskpadConsoleView: View {
     @ObservedObject var client: DeskpadClient
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     @StateObject private var layout = DeskpadLayoutStore.shared
     @StateObject private var quick = DeskpadQuickStore.shared
+    @StateObject private var presets = DeskpadPresetStore.shared
 
+    @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
+    @Query(sort: \Exam.date) private var exams: [Exam]
+    @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
+
+    @State private var showSidebar = false
+    @State private var showAddModule = false
     @State private var showLayoutEditor = false
     @State private var showQuickEditor = false
+    @State private var showSavePreset = false
+    @State private var showShortcutLibrary = false
+    @State private var showAudioDetail = false
+    @State private var presetName = ""
     @State private var clipboardDraft = ""
     @State private var snippets: [String] = []
     @State private var toast: String?
     @State private var toastTask: Task<Void, Never>?
+    @State private var pendingPower: String?
+    @State private var timerEnd: Date?
+    @State private var timerRemaining: Int = 25 * 60
+    @State private var timerRunning = false
 
     private var isPad: Bool { horizontalSizeClass == .regular }
+    private var columnCount: Int { isPad ? 6 : 4 }
+
+    private var visibleModules: [DeskpadModuleConfig] {
+        layout.visible.filter { config in
+            config.id != .presentation || client.presentationAvailable || config.variant == "force"
+        }
+    }
 
     private var columns: [GridItem] {
-        let count = isPad ? 3 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: LumenSpacing.md), count: count)
+        Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: columnCount)
     }
 
     var body: some View {
-        ZStack {
-            LumenBackground()
-                .ignoresSafeArea()
+        ZStack(alignment: .leading) {
+            LumenBackground().ignoresSafeArea()
             VStack(spacing: 0) {
                 header
-                if isPad {
-                    HStack(spacing: LumenSpacing.lg) {
-                        sidebar
-                        grid
-                    }
-                    .padding(.horizontal, LumenSpacing.lg)
-                } else {
-                    grid
-                        .padding(.horizontal, LumenSpacing.md)
-                }
+                grid
+            }
+            if showSidebar {
+                Color.black.opacity(0.18)
+                    .ignoresSafeArea()
+                    .onTapGesture { withAnimation(.snappy) { showSidebar = false } }
+                sidebar
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .zIndex(2)
             }
         }
         .statusBarHidden()
         .onAppear {
             UIDevice.current.setValue(UIInterfaceOrientation.landscapeRight.rawValue, forKey: "orientation")
             client.refreshVolume()
+            client.refreshAudio()
+            client.refreshMedia()
+            client.refreshFocusedApp()
             loadSnippets()
         }
         .onDisappear {
             UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
+            timerRunning = false
+        }
+        .sheet(isPresented: $showAddModule) {
+            DeskpadAddModuleSheet(layout: layout)
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showLayoutEditor) {
             DeskpadLayoutEditor(layout: layout)
@@ -58,6 +87,26 @@ struct DeskpadConsoleView: View {
             DeskpadQuickEditor(store: quick)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $showSavePreset) {
+            DeskpadPresetNameSheet(name: $presetName) {
+                presets.save(name: presetName, modules: layout.modules)
+                presetName = ""
+                showSavePreset = false
+                showToast("预设已保存")
+            }
+            .presentationDetents([.height(220)])
+        }
+        .sheet(isPresented: $showShortcutLibrary) {
+            DeskpadShortcutLibrary { keys in
+                client.shortcut(keys)
+                showToast("已发送")
+            }
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showAudioDetail) {
+            DeskpadAudioDetailView(client: client)
+                .presentationDetents([.medium, .large])
+        }
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast)
@@ -65,23 +114,35 @@ struct DeskpadConsoleView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(Capsule().fill(Color.lumenInk.opacity(0.86)))
-                    .padding(.bottom, 18)
+                    .background(Capsule().fill(Color.lumenInk.opacity(0.88)))
+                    .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
     }
 
+    // MARK: Header
+
     private var header: some View {
-        HStack(spacing: LumenSpacing.md) {
+        HStack(spacing: LumenSpacing.sm) {
+            Button {
+                haptic()
+                withAnimation(.snappy) { showSidebar.toggle() }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Color.lumenSurface))
+            }
+            .buttonStyle(DeskpadPressStyle())
+
             Button {
                 haptic()
                 dismiss()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .bold))
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.lumenSurface))
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 34, height: 34)
             }
             .buttonStyle(DeskpadPressStyle())
 
@@ -97,398 +158,757 @@ struct DeskpadConsoleView: View {
                         .foregroundStyle(Color.lumenInkTertiary)
                 }
             }
+            .lineLimit(1)
 
             Spacer()
 
-            HStack(spacing: 8) {
-                Button {
-                    haptic()
-                    showLayoutEditor = true
-                } label: {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color.lumenSurface))
-                }
-                .buttonStyle(DeskpadPressStyle())
-
-                Button {
-                    haptic()
+            HStack(spacing: 7) {
+                headerButton("plus", label: "添加模块") { showAddModule = true }
+                headerButton("slider.horizontal.3", label: "编辑布局") { showLayoutEditor = true }
+                headerButton("rectangle.portrait.and.arrow.right", label: "断开") {
                     client.disconnect()
                     dismiss()
-                } label: {
-                    Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color.lumenSurface))
                 }
-                .buttonStyle(DeskpadPressStyle())
             }
-            .foregroundStyle(Color.lumenInkSecondary)
         }
-        .padding(.horizontal, LumenSpacing.lg)
-        .padding(.vertical, LumenSpacing.sm)
+        .padding(.horizontal, LumenSpacing.md)
+        .padding(.vertical, 8)
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.md) {
-            Text("场景")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Color.lumenInkTertiary)
-                .textCase(.uppercase)
-                .tracking(1.2)
-            sceneButton("全部模块", symbol: "square.grid.2x2.fill", selected: true)
-            sceneButton("演示模式", symbol: "play.rectangle.fill", selected: false) {
-                showToast("演示场景即将可用")
-            }
-            sceneButton("剪辑模式", symbol: "scissors", selected: false) {
-                showToast("剪辑场景即将可用")
-            }
-
-            Divider().opacity(0.4)
-
-            Text("当前设备")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Color.lumenInkTertiary)
-                .textCase(.uppercase)
-                .tracking(1.2)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(client.pairing?.displayHost ?? "—")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.lumenInk)
-                Text(client.capabilities.isEmpty ? "正在读取能力…" : "\(client.capabilities.count) 项桌面能力")
-                    .font(.caption2)
-                    .foregroundStyle(Color.lumenInkTertiary)
-            }
-
-            Spacer(minLength: 0)
-            Button {
-                haptic()
-                showLayoutEditor = true
-            } label: {
-                Label("自定义模块", systemImage: "square.grid.2x2")
-                    .font(.caption.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 38)
-            }
-            .buttonStyle(.bordered)
-            .tint(Color.lumenAccent)
-        }
-        .frame(width: 190, alignment: .leading)
-        .padding(.top, 8)
-    }
-
-    private func sceneButton(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void = {}) -> some View {
+    private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button {
             haptic()
             action()
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: symbol).font(.caption)
-                Text(title).font(.caption.weight(.semibold))
-                Spacer()
-                if selected { Image(systemName: "checkmark").font(.caption2) }
-            }
-            .foregroundStyle(selected ? Color.lumenAccent : Color.lumenInkSecondary)
-            .padding(.horizontal, 10)
-            .frame(minHeight: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 9)
-                    .fill(selected ? Color.lumenAccentSoft : Color.clear)
-            )
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color.lumenSurface))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DeskpadPressStyle())
+        .foregroundStyle(Color.lumenInkSecondary)
+        .accessibilityLabel(label)
     }
+
+    // MARK: Floating sidebar
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.md) {
+            HStack {
+                Text("Deskpad")
+                    .font(.headline.weight(.bold))
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { showSidebar = false }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.lumenInkTertiary)
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("预设方案")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.lumenInkTertiary)
+                        .textCase(.uppercase)
+                        .tracking(1.2)
+
+                    Button {
+                        haptic()
+                        presets.apply(DeskpadPreset(name: "当前布局", modules: layout.modules), to: layout)
+                        showSidebar = false
+                    } label: {
+                        sidebarRow("当前布局", symbol: "square.grid.2x2", detail: "\(layout.visible.count) 个模块")
+                    }
+                    .buttonStyle(.plain)
+
+                    ForEach(presets.presets) { preset in
+                        HStack {
+                            Button {
+                                haptic()
+                                presets.apply(preset, to: layout)
+                                showSidebar = false
+                                showToast("已加载 \(preset.name)")
+                            } label: {
+                                sidebarRow(preset.name, symbol: "square.stack.3d.up", detail: "\(preset.modules.filter(\.enabled).count) 个模块")
+                            }
+                            .buttonStyle(.plain)
+                            Button {
+                                presets.delete(preset)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.lumenInkTertiary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    Button {
+                        haptic()
+                        presetName = ""
+                        showSavePreset = true
+                    } label: {
+                        Label("保存当前为预设", systemImage: "plus.circle")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.lumenAccent)
+
+                    Button {
+                        haptic()
+                        layout.modules = []
+                        showSidebar = false
+                        showToast("已新建空白布局")
+                    } label: {
+                        Label("新建空白布局", systemImage: "square.dashed")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.lumenInkSecondary)
+
+                    Divider().opacity(0.4)
+
+                    Text("布局")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.lumenInkTertiary)
+                        .textCase(.uppercase)
+                        .tracking(1.2)
+                    Button { haptic(); showAddModule = true } label: {
+                        sidebarRow("添加模块", symbol: "plus.square.dashed", detail: "\(DeskpadModule.allCases.count) 个可用")
+                    }
+                    .buttonStyle(.plain)
+                    Button { haptic(); showLayoutEditor = true } label: {
+                        sidebarRow("排序与尺寸", symbol: "arrow.up.arrow.down", detail: "自由拖动")
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider().opacity(0.4)
+                    Text("当前设备")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.lumenInkTertiary)
+                        .textCase(.uppercase)
+                        .tracking(1.2)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(client.pairing?.displayHost ?? "—")
+                            .font(.caption.weight(.semibold))
+                        Text(client.capabilities.isEmpty ? "正在读取能力…" : "\(client.capabilities.count) 项能力")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                }
+                .padding(.bottom, 20)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(18)
+        .frame(width: 260)
+        .frame(maxHeight: .infinity)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .padding(.leading, 12)
+        .padding(.vertical, 12)
+    }
+
+    private func sidebarRow(_ title: String, symbol: String, detail: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenAccent)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.lumenAccentSoft))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                Text(detail).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+
+    // MARK: Grid
 
     private var grid: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: LumenSpacing.md) {
-                ForEach(layout.visible) { config in
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(visibleModules) { config in
                     moduleCard(config)
-                        .gridCellColumns(config.wide && isPad ? 2 : 1)
+                        .gridCellColumns(min(config.size.columns, columnCount))
+                        .onDrag {
+                            NSItemProvider(object: config.id.rawValue as NSString)
+                        }
+                        .onDrop(of: [.text], delegate: DeskpadModuleDropDelegate(target: config, layout: layout))
                 }
             }
-            .padding(.vertical, LumenSpacing.sm)
-            .padding(.bottom, 24)
+            .padding(.horizontal, LumenSpacing.md)
+            .padding(.bottom, 20)
+            .padding(.top, 2)
         }
         .scrollIndicators(.hidden)
     }
 
     @ViewBuilder
     private func moduleCard(_ config: DeskpadModuleConfig) -> some View {
-        let module = config.module
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        let module = config.id
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
                 Image(systemName: module.symbol)
-                    .font(.caption.weight(.bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(module.tint)
                 Text(module.title)
-                    .font(.caption.weight(.bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Color.lumenInkSecondary)
-                Spacer()
-                if client.status.isConnected {
-                    Circle().fill(Color.lumenMint).frame(width: 4, height: 4)
+                Spacer(minLength: 0)
+                if module == .connection {
+                    Circle().fill(client.status.isConnected ? Color.lumenMint : Color.lumenCoral)
+                        .frame(width: 4, height: 4)
+                }
+                if module == .volume {
+                    Button {
+                        haptic()
+                        showAudioDetail = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            moduleContent(module)
+            moduleContent(module, config: config)
         }
-        .padding(14)
+        .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color.lumenSurface)
-                .shadow(color: .black.opacity(0.04), radius: 10, y: 4)
+                .shadow(color: .black.opacity(0.035), radius: 8, y: 3)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
         )
     }
 
     @ViewBuilder
-    private func moduleContent(_ module: DeskpadModule) -> some View {
+    private func moduleContent(_ module: DeskpadModule, config: DeskpadModuleConfig) -> some View {
         switch module {
-        case .connection:
-            VStack(alignment: .leading, spacing: 6) {
-                Text(client.pairing?.displayHost ?? "—")
-                    .font(.subheadline.weight(.semibold))
+        case .connection: connectionContent
+        case .volume: volumeContent(size: config.size)
+        case .media: mediaContent
+        case .clipboard: clipboardContent
+        case .launch: launchContent
+        case .shortcuts: shortcutsContent
+        case .system: systemContent
+        case .presentation: presentationContent
+        case .clock: clockContent
+        case .timer: timerContent
+        case .agenda: agendaContent
+        case .assignments: assignmentsContent
+        case .exams: examsContent
+        }
+    }
+
+    // MARK: Connection
+
+    private var connectionContent: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(client.computerName.isEmpty ? client.serverName : client.computerName)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.lumenInk)
-                Text(client.status.isConnected ? "局域网连接正常" : "请重新连接电脑")
+                    .lineLimit(1)
+                Text(client.computerModel.isEmpty ? client.pairing?.displayHost ?? "—" : client.computerModel)
                     .font(.caption2)
                     .foregroundStyle(Color.lumenInkTertiary)
-                Button {
-                    haptic()
-                    Task { await client.reconnect() }
-                } label: {
-                    Text("重新检查")
-                        .font(.caption.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 30)
+                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    Text("端口 \(client.pairing?.port ?? 0)")
+                    Text("开机 \(client.bootTimeLabel)")
                 }
-                .buttonStyle(.bordered)
-                .tint(Color.lumenAccent)
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .foregroundStyle(Color.lumenInkTertiary)
+                Text(context.date.formatted(date: .abbreviated, time: .standard))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Color.lumenAccent)
             }
+        }
+    }
 
-        case .volume:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: client.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenViolet)
-                    Slider(value: Binding(
-                        get: { client.volume },
-                        set: { client.setVolume($0) }
-                    ), in: 0...100)
+    // MARK: Volume
+
+    @ViewBuilder
+    private func volumeContent(size: DeskpadModuleSize) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Image(systemName: client.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenViolet)
+                Slider(value: Binding(get: { client.volume }, set: { client.setVolume($0) }), in: 0...100)
                     .tint(Color.lumenViolet)
-                    Text("\(Int(client.volume))")
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(Color.lumenInkSecondary)
-                        .frame(width: 28)
-                }
-                Button {
-                    haptic()
-                    client.toggleMute()
-                } label: {
-                    Label(client.muted ? "取消静音" : "静音", systemImage: client.muted ? "speaker.wave.2" : "speaker.slash")
-                        .font(.caption2.weight(.semibold))
+                Text("\(Int(client.volume))")
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .frame(width: 24)
+                Button { client.toggleMute() } label: {
+                    Image(systemName: client.muted ? "speaker.wave.2" : "speaker.slash")
+                        .font(.caption2)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.lumenViolet)
             }
 
-        case .media:
-            HStack(spacing: 10) {
-                mediaButton("backward.fill") { client.media("previous") }
-                mediaButton(client.isPlaying ? "pause.fill" : "play.fill", prominent: true) { client.media("playPause") }
-                mediaButton("forward.fill") { client.media("next") }
-            }
-            .frame(maxWidth: .infinity)
-
-        case .clipboard:
-            VStack(alignment: .leading, spacing: 8) {
-                TextEditor(text: $clipboardDraft)
-                    .font(.caption)
-                    .frame(minHeight: 62, maxHeight: 90)
-                    .scrollContentBackground(.hidden)
-                    .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.lumenSurfaceAlt))
-                HStack(spacing: 7) {
-                    smallAction("读取电脑", symbol: "arrow.down.to.line") {
-                        Task {
-                            if let text = await client.requestClipboard() {
-                                clipboardDraft = text
-                                showToast("已读取电脑剪切板")
-                            }
-                        }
+            if size != .small {
+                Menu {
+                    ForEach(client.audioDevices) { device in
+                        Button(device.name) { client.selectAudioDevice(device.id) }
                     }
-                    smallAction("发送到电脑", symbol: "arrow.up.to.line") {
-                        client.setClipboard(clipboardDraft)
-                        showToast("已发送到电脑")
-                    }
-                    smallAction("保存", symbol: "pin") { saveSnippet() }
-                }
-                if !snippets.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 6) {
-                            ForEach(snippets.prefix(8), id: \.self) { snippet in
-                                Button {
-                                    haptic()
-                                    clipboardDraft = snippet
-                                    client.setClipboard(snippet)
-                                } label: {
-                                    Text(snippet)
-                                        .font(.caption2)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 8)
-                                        .frame(height: 26)
-                                        .background(Capsule().fill(Color.lumenAmber.opacity(0.12)))
-                                        .foregroundStyle(Color.lumenAmber)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .scrollIndicators(.hidden)
-                }
-            }
-
-        case .launch:
-            VStack(alignment: .leading, spacing: 8) {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
-                    ForEach(quick.items.prefix(6)) { item in
-                        Button {
-                            haptic()
-                            client.launch(item.target)
-                        } label: {
-                            VStack(spacing: 4) {
-                                Image(systemName: item.symbol).font(.system(size: 15, weight: .semibold))
-                                Text(item.title).font(.caption2).lineLimit(1)
-                            }
-                            .foregroundStyle(Color.lumenInk)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color.lumenSurfaceAlt))
-                        }
-                        .buttonStyle(DeskpadPressStyle())
-                    }
-                }
-                Button {
-                    haptic()
-                    showQuickEditor = true
                 } label: {
-                    Label("编辑快捷启动", systemImage: "plus")
-                        .font(.caption2.weight(.semibold))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.lumenAccent)
-            }
-
-        case .shortcuts:
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
-                shortcutButton("复制", keys: "ctrl+c")
-                shortcutButton("粘贴", keys: "ctrl+v")
-                shortcutButton("撤销", keys: "ctrl+z")
-                shortcutButton("保存", keys: "ctrl+s")
-                shortcutButton("切换", keys: "alt+tab")
-                shortcutButton("Esc", keys: "escape")
-            }
-
-        case .window:
-            HStack(spacing: 7) {
-                commandButton("切换窗口", symbol: "arrow.left.arrow.right") {
-                    client.shortcut("alt+tab")
-                }
-                commandButton("最小化", symbol: "minus.square") {
-                    client.window("minimize")
-                }
-                commandButton("显示桌面", symbol: "rectangle.on.rectangle") {
-                    client.system("showDesktop")
+                    HStack(spacing: 3) {
+                        Image(systemName: "hifispeaker")
+                        Text(client.outputDevice)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
                 }
             }
 
-        case .presentation:
-            HStack(spacing: 7) {
-                commandButton("上一页", symbol: "chevron.left") {
-                    client.shortcut("pageup")
-                }
-                commandButton("下一页", symbol: "chevron.right") {
-                    client.shortcut("pagedown")
-                }
-                commandButton("黑屏", symbol: "rectangle.slash") {
-                    client.shortcut("b")
+            if size == .medium || size == .wide || size == .large {
+                let apps = size == .large ? client.audioSessions : Array(client.audioSessions.prefix(3))
+                if apps.isEmpty {
+                    Text("没有检测到正在发声的应用")
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkTertiary)
+                } else {
+                    ForEach(apps) { app in
+                        HStack(spacing: 5) {
+                            Text(app.name)
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(Color.lumenInkSecondary)
+                                .lineLimit(1)
+                                .frame(width: 62, alignment: .leading)
+                            Slider(value: Binding(get: { app.volume }, set: { client.setAppVolume(app.id, volume: $0) }), in: 0...100)
+                                .tint(app.color)
+                            Text("\(Int(app.volume))")
+                                .font(.system(size: 8, design: .monospaced))
+                                .foregroundStyle(Color.lumenInkTertiary)
+                                .frame(width: 18)
+                        }
+                    }
                 }
             }
 
-        case .system:
-            HStack(spacing: 7) {
-                systemButton("锁屏", symbol: "lock.fill", action: "lock")
-                systemButton("截图", symbol: "camera.fill", action: "screenshot")
-                systemButton("桌面", symbol: "rectangle.on.rectangle", action: "showDesktop")
+            if size == .small {
+                Menu {
+                    ForEach(client.audioDevices) { device in
+                        Button(device.name) { client.selectAudioDevice(device.id) }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "hifispeaker")
+                        Text(client.outputDevice).lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                }
             }
         }
     }
 
-    private func mediaButton(_ symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button {
+    // MARK: Media
+
+    private var mediaContent: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if client.nowPlayingTitle.isEmpty {
+                Text("没有检测到正在播放的媒体")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkTertiary)
+            } else {
+                Text(client.nowPlayingTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenInk)
+                    .lineLimit(1)
+                if !client.nowPlayingArtist.isEmpty {
+                    Text(client.nowPlayingArtist)
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkTertiary)
+                        .lineLimit(1)
+                }
+                ProgressView(value: client.mediaProgress, total: max(client.mediaDuration, 1))
+                    .tint(Color.lumenAccent)
+                HStack {
+                    Text(timeLabel(client.mediaProgress))
+                    Spacer()
+                    Text(timeLabel(client.mediaDuration))
+                }
+                .font(.system(size: 8, design: .monospaced))
+                .foregroundStyle(Color.lumenInkTertiary)
+            }
+            HStack(spacing: 9) {
+                mediaButton("backward.fill") { client.media("previous") }
+                mediaButton(client.isPlaying ? "pause.fill" : "play.fill", prominent: true) { client.media("playPause") }
+                mediaButton("forward.fill") { client.media("next") }
+                Spacer()
+                Button { client.refreshMedia() } label: {
+                    Image(systemName: "arrow.clockwise").font(.caption2)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.lumenInkTertiary)
+            }
+        }
+    }
+
+    // MARK: Clipboard
+
+    private var clipboardContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextEditor(text: $clipboardDraft)
+                .font(.system(size: 10))
+                .frame(minHeight: 52, maxHeight: 90)
+                .scrollContentBackground(.hidden)
+                .padding(5)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.lumenSurfaceAlt))
+            HStack(spacing: 5) {
+                smallAction("读取", symbol: "arrow.down.to.line") {
+                    Task {
+                        if let text = await client.requestClipboard() {
+                            clipboardDraft = text
+                            showToast("已读取电脑剪切板")
+                        }
+                    }
+                }
+                smallAction("发送", symbol: "arrow.up.to.line") {
+                    client.setClipboard(clipboardDraft)
+                    showToast("已发送到电脑")
+                }
+                smallAction("保存", symbol: "pin") { saveSnippet() }
+            }
+            if !snippets.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 5) {
+                        ForEach(snippets.prefix(8), id: \.self) { snippet in
+                            Button {
+                                final class Box { var value = "" }
+                                let box = Box(); box.value = snippet
+                                clipboardDraft = box.value
+                                client.setClipboard(box.value)
+                            } label: {
+                                Text(snippet).font(.caption2).lineLimit(1)
+                                    .padding(.horizontal, 7).frame(height: 24)
+                                    .background(Capsule().fill(Color.lumenAmber.opacity(0.12)))
+                                    .foregroundStyle(Color.lumenAmber)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    // MARK: Quick launch
+
+    private var launchContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
+                ForEach(quick.items.prefix(8)) { item in
+                    Button {
+                        haptic()
+                        client.launch(item.target)
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: item.isLarge ? 18 : 13, weight: .semibold))
+                            Text(item.title)
+                                .font(.system(size: 8, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: item.isLarge ? 56 : 42)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9)
+                                .fill(Color.lumenAccent(item.colorKey))
+                        )
+                    }
+                    .buttonStyle(DeskpadPressStyle())
+                    .gridCellColumns(item.isLarge ? 2 : 1)
+                }
+            }
+            .gridCellColumns(1)
+            Button { haptic(); showQuickEditor = true } label: {
+                Label("编辑方块", systemImage: "plus")
+                    .font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.lumenAccent)
+        }
+    }
+
+    // MARK: Shortcuts
+
+    private var shortcutsContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(client.focusedApp.isEmpty ? "当前应用：未读取" : "当前应用：\(client.focusedApp)")
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkTertiary)
+                .lineLimit(1)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
+                shortcutButton("复制", keys: "ctrl+c", symbol: "doc.on.doc")
+                shortcutButton("粘贴", keys: "ctrl+v", symbol: "doc.on.clipboard")
+                shortcutButton("撤销", keys: "ctrl+z", symbol: "arrow.uturn.backward")
+                shortcutButton("保存", keys: "ctrl+s", symbol: "square.and.arrow.down")
+                shortcutButton("切换", keys: "alt+tab", symbol: "arrow.left.arrow.right")
+                shortcutButton("Esc", keys: "escape", symbol: "xmark.circle")
+            }
+            Button { haptic(); showShortcutLibrary = true } label: {
+                Label("更多快捷键", systemImage: "ellipsis.circle")
+                    .font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.lumenAccent)
+        }
+    }
+
+    // MARK: System / window
+
+    private var systemContent: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 5) {
+                systemButton("切换窗口", symbol: "arrow.left.arrow.right") { client.shortcut("alt+tab") }
+                systemButton("最小化", symbol: "minus.square") { client.window("minimize") }
+                systemButton("显示桌面", symbol: "rectangle.on.rectangle") { client.system("showDesktop") }
+            }
+            HStack(spacing: 5) {
+                systemButton("截屏", symbol: "camera.fill") { client.system("screenshot") }
+                systemButton("锁屏", symbol: "lock.fill") { client.system("lock") }
+                systemButton("休眠", symbol: "moon.zzz.fill") { client.system("sleep") }
+            }
+            HStack(spacing: 5) {
+                powerButton("关机", symbol: "power", action: "shutdown", tint: Color.lumenCoral)
+                powerButton("重启", symbol: "arrow.clockwise", action: "restart", tint: Color.lumenAmber)
+            }
+        }
+    }
+
+    private func powerButton(_ title: String, symbol: String, action: String, tint: Color) -> some View {
+        let pending = pendingPower == action
+        return Button {
             haptic()
-            action()
+            if pending {
+                client.system(action)
+                pendingPower = nil
+                showToast("已发送\(title)指令")
+            } else {
+                pendingPower = action
+                showToast("再按一次确认\(title)")
+            }
         } label: {
+            Label(pending ? "确认\(title)" : title, systemImage: symbol)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(pending ? .white : tint)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .background(RoundedRectangle(cornerRadius: 8).fill(pending ? tint : tint.opacity(0.1)))
+        }
+        .buttonStyle(DeskpadPressStyle())
+    }
+
+    // MARK: Presentation
+
+    private var presentationContent: some View {
+        HStack(spacing: 5) {
+            presentationButton("上一页", symbol: "chevron.left") { client.shortcut("pageup") }
+            presentationButton("下一页", symbol: "chevron.right") { client.shortcut("pagedown") }
+            presentationButton("黑屏", symbol: "rectangle.slash") { client.shortcut("b") }
+        }
+    }
+
+    // MARK: Clock / timer
+
+    private var clockContent: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            VStack(alignment: .leading, spacing: 1) {
+                Text(context.date.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(Color.lumenInk)
+                Text(context.date.formatted(.dateTime.weekday(.wide).month().day()))
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+        }
+    }
+
+    private var timerContent: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = timerEnd.map { max(0, Int($0.timeIntervalSince(context.date))) } ?? timerRemaining
+            VStack(alignment: .leading, spacing: 5) {
+                Text(timeLabel(Double(remaining)))
+                    .font(.system(size: 21, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(timerEnd == nil ? Color.lumenInk : Color.lumenCoral)
+                HStack(spacing: 5) {
+                    timerButton(timerRunning ? "pause.fill" : "play.fill") {
+                        if timerRunning {
+                            timerRunning = false
+                            timerEnd = nil
+                        } else {
+                            timerEnd = Date().addingTimeInterval(TimeInterval(max(timerRemaining, 1)))
+                            timerRunning = true
+                        }
+                    }
+                    timerButton("arrow.counterclockwise") {
+                        timerRunning = false
+                        timerEnd = nil
+                        timerRemaining = 25 * 60
+                    }
+                    Button("25m") { timerRemaining = 25 * 60; timerEnd = Date().addingTimeInterval(1500); timerRunning = true }
+                        .font(.caption2)
+                    Button("5m") { timerRemaining = 5 * 60; timerEnd = Date().addingTimeInterval(300); timerRunning = true }
+                        .font(.caption2)
+                }
+            }
+        }
+    }
+
+    // MARK: Agenda / assignments / exams
+
+    private var agendaContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            let upcoming = schedules.filter { $0.date >= Calendar.current.startOfDay(for: .now) }.prefix(3)
+            if upcoming.isEmpty {
+                Text("今天没有日程").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            } else {
+                ForEach(Array(upcoming)) { item in
+                    HStack(spacing: 5) {
+                        Circle().fill(Color.lumenAccent).frame(width: 4, height: 4)
+                        Text(item.title).font(.caption2).lineLimit(1)
+                        Spacer()
+                        Text(item.date.formatted(.dateTime.hour().minute())).font(.system(size: 8, design: .monospaced))
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var assignmentsContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            let pending = assignments.filter { !$0.done }.prefix(3)
+            if pending.isEmpty {
+                Text("没有未完成作业").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            } else {
+                ForEach(Array(pending)) { item in
+                    HStack(spacing: 5) {
+                        Image(systemName: "circle").font(.system(size: 8)).foregroundStyle(Color.lumenAmber)
+                        Text(item.title).font(.caption2).lineLimit(1)
+                        Spacer()
+                        Text(item.dueDate.formatted(.dateTime.month().day())).font(.system(size: 8, design: .monospaced))
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var examsContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            let upcoming = exams.filter { $0.date >= Calendar.current.startOfDay(for: .now) }.prefix(3)
+            if upcoming.isEmpty {
+                Text("近期没有考试").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            } else {
+                ForEach(Array(upcoming)) { item in
+                    HStack(spacing: 5) {
+                        Image(systemName: "graduationcap.fill").font(.system(size: 8)).foregroundStyle(Color.lumenMint)
+                        Text(item.title).font(.caption2).lineLimit(1)
+                        Spacer()
+                        Text(item.date.formatted(.dateTime.month().day())).font(.system(size: 8, design: .monospaced))
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Helpers
+
+    private func mediaButton(_ symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button { haptic(); action() } label: {
             Image(systemName: symbol)
-                .font(.system(size: prominent ? 17 : 14, weight: .bold))
+                .font(.system(size: prominent ? 14 : 11, weight: .bold))
                 .foregroundStyle(prominent ? .white : Color.lumenInk)
-                .frame(width: prominent ? 46 : 38, height: prominent ? 46 : 38)
-                .background(
-                    Circle().fill(prominent ? Color.lumenAccent : Color.lumenSurfaceAlt)
-                )
+                .frame(width: prominent ? 34 : 28, height: prominent ? 34 : 28)
+                .background(Circle().fill(prominent ? Color.lumenAccent : Color.lumenSurfaceAlt))
         }
         .buttonStyle(DeskpadPressStyle())
     }
 
     private func smallAction(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button {
-            haptic()
-            action()
-        } label: {
+        Button { haptic(); action() } label: {
             Label(title, systemImage: symbol)
-                .font(.caption2.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 28)
+                .font(.system(size: 8, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 25)
         }
         .buttonStyle(.bordered)
         .tint(Color.lumenAccent)
     }
 
-    private func shortcutButton(_ title: String, keys: String) -> some View {
-        Button {
-            haptic()
-            client.shortcut(keys)
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.lumenInk)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.lumenSurfaceAlt))
-        }
-        .buttonStyle(DeskpadPressStyle())
-    }
-
-    private func systemButton(_ title: String, symbol: String, action: String) -> some View {
-        commandButton(title, symbol: symbol) {
-            client.system(action)
-            showToast("\(title)指令已发送")
-        }
-    }
-
-    private func commandButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button {
-            haptic()
-            action()
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.caption.weight(.semibold))
-                Text(title).font(.caption2)
+    private func shortcutButton(_ title: String, keys: String, symbol: String) -> some View {
+        Button { haptic(); client.shortcut(keys) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                Text(title).font(.system(size: 8, weight: .semibold))
             }
             .foregroundStyle(Color.lumenInk)
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .background(RoundedRectangle(cornerRadius: 9).fill(Color.lumenSurfaceAlt))
+            .frame(maxWidth: .infinity, minHeight: 35)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.lumenSurfaceAlt))
         }
         .buttonStyle(DeskpadPressStyle())
+    }
+
+    private func systemButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button { haptic(); action() } label: {
+            VStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                Text(title).font(.system(size: 8, weight: .medium)).lineLimit(1)
+            }
+            .foregroundStyle(Color.lumenInk)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.lumenSurfaceAlt))
+        }
+        .buttonStyle(DeskpadPressStyle())
+    }
+
+    private func presentationButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button { haptic(); action() } label: {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 8, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.bordered)
+        .tint(Color.lumenAmber)
+    }
+
+    private func timerButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button { haptic(); action() } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Color.lumenSurfaceAlt))
+        }
+        .buttonStyle(DeskpadPressStyle())
+    }
+
+    private func timeLabel(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func saveSnippet() {
@@ -519,6 +939,41 @@ struct DeskpadConsoleView: View {
     }
 }
 
+// MARK: - Add module
+
+private struct DeskpadAddModuleSheet: View {
+    @ObservedObject var layout: DeskpadLayoutStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(DeskpadModule.allCases) { module in
+                let exists = layout.modules.contains(where: { $0.id == module })
+                Button {
+                    if exists { layout.remove(module) } else { layout.add(module) }
+                } label: {
+                    HStack {
+                        Image(systemName: module.symbol)
+                            .foregroundStyle(module.tint)
+                            .frame(width: 26)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(module.title).foregroundStyle(Color.lumenInk)
+                            Text(module.subtitle).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                        }
+                        Spacer()
+                        Image(systemName: exists ? "checkmark.circle.fill" : "plus.circle")
+                            .foregroundStyle(exists ? Color.lumenAccent : Color.lumenInkTertiary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .navigationTitle("添加模块")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } } }
+        }
+    }
+}
+
 // MARK: - Layout editor
 
 private struct DeskpadLayoutEditor: View {
@@ -530,37 +985,221 @@ private struct DeskpadLayoutEditor: View {
             List {
                 Section {
                     ForEach($layout.modules) { $config in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Toggle(isOn: $config.enabled) {
-                                Label(config.module.title, systemImage: config.module.symbol)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Image(systemName: config.id.symbol).foregroundStyle(config.id.tint)
+                                Text(config.id.title).font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Toggle("", isOn: $config.enabled).labelsHidden()
                             }
-                            if config.enabled {
-                                Toggle("宽卡片", isOn: $config.wide)
-                                    .font(.caption)
-                                    .foregroundStyle(Color.lumenInkSecondary)
+                            Picker("大小", selection: $config.size) {
+                                ForEach(DeskpadModuleSize.allCases) { size in
+                                    Text(size.title).tag(size)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            if config.id == .presentation {
+                                Toggle("没有 PPT 时也固定显示", isOn: $config.forcePresentation)
+                                .font(.caption)
                             }
                         }
                     }
-                    .onMove { source, destination in
-                        layout.modules.move(fromOffsets: source, toOffset: destination)
-                    }
+                    .onMove { layout.modules.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("长按右侧拖动排序。宽卡片适合剪切板、快速打开等需要更多空间的模块。")
+                    Text("拖动排序。模块也可以直接在控制台上长按拖动。")
                 }
             }
-            .navigationTitle("自定义控制台")
+            .navigationTitle("模块与尺寸")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
             }
         }
     }
 }
 
-// MARK: - Quick launch editor
+// MARK: - Save preset
+
+private struct DeskpadPresetNameSheet: View {
+    @Binding var name: String
+    let onSave: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("预设名称") {
+                    TextField("例如：剪辑、演示、夜间", text: $name)
+                }
+            }
+            .navigationTitle("保存预设")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存", action: onSave).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Shortcut library
+
+private struct DeskpadShortcutLibrary: View {
+    let onSend: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private let shortcuts: [(String, String, String)] = [
+        ("复制", "ctrl+c", "doc.on.doc"), ("粘贴", "ctrl+v", "doc.on.clipboard"),
+        ("剪切", "ctrl+x", "scissors"), ("撤销", "ctrl+z", "arrow.uturn.backward"),
+        ("重做", "ctrl+y", "arrow.uturn.forward"), ("全选", "ctrl+a", "selection.pin.in.out"),
+        ("保存", "ctrl+s", "square.and.arrow.down"), ("查找", "ctrl+f", "magnifyingglass"),
+        ("切换应用", "alt+tab", "arrow.left.arrow.right"), ("关闭窗口", "alt+f4", "xmark.rectangle"),
+        ("任务管理器", "ctrl+shift+escape", "gauge"), ("锁屏", "win+l", "lock")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List(Array(shortcuts.enumerated()), id: \.offset) { pair in
+                let item = pair.element
+                Button { onSend(item.1); dismiss() } label: {
+                    Label(item.0, systemImage: item.2)
+                        .foregroundStyle(Color.lumenInk)
+                }
+            }
+            .navigationTitle("快捷键库")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+        }
+    }
+}
+
+// MARK: - Audio detail
+
+private struct DeskpadAudioDetailView: View {
+    @ObservedObject var client: DeskpadClient
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var groups = DeskpadAudioGroupStore.shared
+    @State private var showNewGroup = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("输出") {
+                    LabeledContent("设备", value: client.outputDevice)
+                    LabeledContent("全局音量", value: "\(Int(client.volume))%")
+                }
+                Section("应用音量") {
+                    if client.audioSessions.isEmpty {
+                        Text("没有检测到应用音频").foregroundStyle(Color.lumenInkTertiary)
+                    } else {
+                        ForEach(client.audioSessions) { app in
+                            HStack {
+                                Text(app.name).lineLimit(1)
+                                Slider(value: Binding(
+                                    get: { app.volume },
+                                    set: { client.setAppVolume(app.id, volume: $0) }
+                                ), in: 0...100)
+                                .tint(app.color)
+                                Text("\(Int(app.volume))%").foregroundStyle(Color.lumenInkTertiary).frame(width: 34)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    ForEach(groups.groups) { group in
+                        let members = client.audioSessions.filter { group.members.contains($0.id) }
+                        let average = members.isEmpty ? 50.0 : members.map(\.volume).reduce(0, +) / Double(members.count)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(group.name).font(.caption.weight(.semibold))
+                                Text("\(members.count) 个应用").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                            }
+                            Slider(value: Binding(
+                                get: { average },
+                                set: { value in
+                                    for app in members { client.setAppVolume(app.id, volume: value) }
+                                }
+                            ), in: 0...100)
+                            .tint(Color.lumenAccent)
+                        }
+                    }
+                    .onDelete { indexes in
+                        for index in indexes { groups.delete(groups.groups[index]) }
+                    }
+                    Button {
+                        showNewGroup = true
+                    } label: {
+                        Label("新建应用组", systemImage: "plus.circle")
+                    }
+                } header: {
+                    Text("应用组")
+                }
+            }
+            .navigationTitle("音频详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+            }
+            .sheet(isPresented: $showNewGroup) {
+                DeskpadAudioGroupEditor(client: client) { name, members in
+                    groups.saveGroup(name: name, members: members)
+                    showNewGroup = false
+                }
+                .presentationDetents([.medium])
+            }
+        }
+    }
+}
+
+private struct DeskpadAudioGroupEditor: View {
+    @ObservedObject var client: DeskpadClient
+    let onCreate: (String, [String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var selected: Set<String> = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("名称") {
+                    TextField("例如：浏览器 + 音乐", text: $name)
+                }
+                Section("选择应用") {
+                    if client.audioSessions.isEmpty {
+                        Text("没有检测到应用音频").foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    ForEach(client.audioSessions) { app in
+                        Button {
+                            if selected.contains(app.id) { selected.remove(app.id) } else { selected.insert(app.id) }
+                        } label: {
+                            HStack {
+                                Text(app.name)
+                                Spacer()
+                                Image(systemName: selected.contains(app.id) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(selected.contains(app.id) ? Color.lumenAccent : Color.lumenInkTertiary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .navigationTitle("新建应用组")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("创建") { onCreate(name, Array(selected)); dismiss() }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || selected.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Quick editor
 
 private struct DeskpadQuickEditor: View {
     @ObservedObject var store: DeskpadQuickStore
@@ -568,43 +1207,81 @@ private struct DeskpadQuickEditor: View {
     @State private var newTitle = ""
     @State private var newTarget = ""
     @State private var newSymbol = "arrow.up.forward.app"
+    @State private var newColor = "violet"
+    @State private var newLarge = false
 
     var body: some View {
         NavigationStack {
             List {
-                Section("已添加") {
+                Section("方块") {
                     ForEach($store.items) { $item in
                         VStack(alignment: .leading, spacing: 5) {
-                            TextField("名称", text: $item.title)
+                            HStack {
+                                TextField("名称", text: $item.title)
+                                TextField("SF Symbol", text: $item.symbol).frame(width: 80)
+                            }
                             TextField("应用路径或网址", text: $item.target)
                                 .font(.caption)
-                                .foregroundStyle(Color.lumenInkSecondary)
+                            HStack {
+                                Picker("颜色", selection: $item.colorKey) {
+                                    ForEach(["blue", "violet", "mint", "amber", "coral"], id: \.self) { key in
+                                        Text(key).tag(key)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                Toggle("大号", isOn: $item.isLarge)
+                            }
+                            .font(.caption)
                         }
                     }
                     .onDelete { store.items.remove(atOffsets: $0) }
                 }
-                Section("添加") {
+                Section("添加方块") {
                     TextField("名称", text: $newTitle)
-                    TextField("例如 C:\\Program Files\\App\\App.exe 或 https://…", text: $newTarget)
+                    TextField("路径或网址", text: $newTarget)
                     TextField("SF Symbol", text: $newSymbol)
-                    Button("添加到快捷启动") {
+                    Picker("颜色", selection: $newColor) {
+                        ForEach(["blue", "violet", "mint", "amber", "coral"], id: \.self) { key in
+                            Text(key).tag(key)
+                        }
+                    }
+                    Toggle("大号方块", isOn: $newLarge)
+                    Button("添加") {
                         let title = newTitle.trimmingCharacters(in: .whitespaces)
                         let target = newTarget.trimmingCharacters(in: .whitespaces)
                         guard !title.isEmpty, !target.isEmpty else { return }
-                        store.items.append(DeskpadQuickItem(title: title, target: target, symbol: newSymbol.isEmpty ? "arrow.up.forward.app" : newSymbol))
-                        newTitle = ""
-                        newTarget = ""
-                        newSymbol = "arrow.up.forward.app"
+                        store.items.append(DeskpadQuickItem(title: title, target: target, symbol: newSymbol.isEmpty ? "arrow.up.forward.app" : newSymbol, colorKey: newColor, isLarge: newLarge))
+                        newTitle = ""; newTarget = ""; newSymbol = "arrow.up.forward.app"; newLarge = false
                     }
                 }
             }
-            .navigationTitle("快捷启动")
+            .navigationTitle("快速打开")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
+            }
+        }
+    }
+}
+
+// MARK: - Drag & drop
+
+private struct DeskpadModuleDropDelegate: DropDelegate {
+    let target: DeskpadModuleConfig
+    let layout: DeskpadLayoutStore
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard let source = info.itemProviders(for: [.text]).first else { return false }
+        source.loadObject(ofClass: NSString.self) { value, _ in
+            guard let raw = value as? String, let module = DeskpadModule(rawValue: raw) else { return }
+            Task { @MainActor in
+                guard let from = layout.modules.firstIndex(where: { $0.id == module }),
+                      let to = layout.modules.firstIndex(where: { $0.id == target.id }) else { return }
+                withAnimation(.snappy) {
+                    layout.modules.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
                 }
             }
         }
+        return true
     }
 }

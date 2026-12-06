@@ -1,9 +1,10 @@
 'use strict';
 
 const { execFile } = require('child_process');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { clipboard, shell } = require('electron');
+const { clipboard, shell, desktopCapturer } = require('electron');
 
 const state = {
   volume: 50,
@@ -32,6 +33,12 @@ using System.Runtime.InteropServices;
 public static class DeskpadKeys {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   public static void Tap(byte key) { keybd_event(key, 0, 0, UIntPtr.Zero); keybd_event(key, 0, 2, UIntPtr.Zero); }
+  public static void Chord(int[] modifiers, byte key) {
+    foreach (int modifier in modifiers) keybd_event((byte)modifier, 0, 0, UIntPtr.Zero);
+    keybd_event(key, 0, 0, UIntPtr.Zero);
+    keybd_event(key, 0, 2, UIntPtr.Zero);
+    for (int i = modifiers.Length - 1; i >= 0; i--) keybd_event((byte)modifiers[i], 0, 2, UIntPtr.Zero);
+  }
 }
 "@
 `;
@@ -46,40 +53,45 @@ async function volumeStep(direction) {
   await runPowerShell(`${KEY_SCRIPT}; 1..${count} | ForEach-Object { [DeskpadKeys]::Tap(${key}) }`);
 }
 
-const NAMED_KEYS = {
-  enter: '{ENTER}',
-  escape: '{ESC}',
-  esc: '{ESC}',
-  tab: '{TAB}',
-  space: ' ',
-  backspace: '{BACKSPACE}',
-  delete: '{DELETE}',
-  up: '{UP}',
-  down: '{DOWN}',
-  left: '{LEFT}',
-  right: '{RIGHT}',
-  home: '{HOME}',
-  end: '{END}',
-  pageup: '{PGUP}',
-  pagedown: '{PGDN}'
+const VK = {
+  ctrl: 0x11,
+  control: 0x11,
+  alt: 0x12,
+  shift: 0x10,
+  win: 0x5B,
+  enter: 0x0D,
+  return: 0x0D,
+  escape: 0x1B,
+  esc: 0x1B,
+  tab: 0x09,
+  space: 0x20,
+  backspace: 0x08,
+  delete: 0x2E,
+  up: 0x26,
+  down: 0x28,
+  left: 0x25,
+  right: 0x27,
+  home: 0x24,
+  end: 0x23,
+  pageup: 0x21,
+  pagedown: 0x22
 };
 
-function sendKeysFromSpec(spec) {
-  const parts = String(spec || '').split('+').map((part) => part.trim().toLowerCase()).filter(Boolean);
-  const key = parts.pop();
-  if (!key) throw new Error('empty-shortcut');
-  let prefix = '';
-  if (parts.includes('ctrl') || parts.includes('control')) prefix += '^';
-  if (parts.includes('alt')) prefix += '%';
-  if (parts.includes('shift')) prefix += '+';
-  const keyToken = NAMED_KEYS[key] || key.slice(0, 1);
-  return prefix + keyToken;
+function keyCode(token) {
+  const value = String(token || '').toLowerCase();
+  if (VK[value]) return VK[value];
+  if (/^[a-z]$/.test(value)) return value.toUpperCase().charCodeAt(0);
+  if (/^[0-9]$/.test(value)) return value.charCodeAt(0);
+  if (/^f([1-9]|1[0-2])$/.test(value)) return 0x70 + Number(value.slice(1)) - 1;
+  return null;
 }
 
 async function shortcut(spec) {
-  const keys = sendKeysFromSpec(spec);
-  const escaped = keys.replace(/'/g, "''");
-  await runPowerShell(`$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys('${escaped}')`);
+  const parts = String(spec || '').split('+').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  const key = keyCode(parts.pop());
+  if (key == null) throw new Error('unknown-key');
+  const modifiers = parts.map((part) => VK[part]).filter((value) => typeof value === 'number');
+  await runPowerShell(`${KEY_SCRIPT}; [DeskpadKeys]::Chord(@(${modifiers.join(',')}), ${key})`);
 }
 
 async function media(action) {
@@ -151,23 +163,23 @@ async function system(action) {
       await runPowerShell('rundll32.exe powrprof.dll,SetSuspendState 0,1,0');
       return {};
     case 'screenshot': {
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: 1920, height: 1080 }
+      });
+      if (!sources.length) throw new Error('no-screen');
       const file = path.join(os.tmpdir(), `lumen-deskpad-${Date.now()}.png`);
-      const safe = file.replace(/'/g, "''");
-      await runPowerShell(`
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
-$graphics = [System.Drawing.Graphics]::FromImage($bmp)
-$graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-$bmp.Save('${safe}', [System.Drawing.Imaging.ImageFormat]::Png)
-$graphics.Dispose(); $bmp.Dispose()
-Write-Output '${safe}'
-`);
+      fs.writeFileSync(file, sources[0].thumbnail.toPNG());
       return { path: file };
     }
     case 'showDesktop':
-      await runPowerShell('$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys(\'{LWIN}d\')');
+      await runPowerShell(`${KEY_SCRIPT}; [DeskpadKeys]::Chord(@(0x5B), 0x44)`);
+      return {};
+    case 'shutdown':
+      await runPowerShell('shutdown.exe /s /t 0');
+      return {};
+    case 'restart':
+      await runPowerShell('shutdown.exe /r /t 0');
       return {};
     default:
       throw new Error('unknown-system-action');
@@ -189,8 +201,24 @@ async function windowCommand(action, payload) {
     return { title };
   }
   if (action === 'minimize') {
-    await runPowerShell(`${KEY_SCRIPT}; [DeskpadKeys]::Tap(0x5B); [DeskpadKeys]::Tap(0x4D)`);
+    await runPowerShell(`${KEY_SCRIPT}; [DeskpadKeys]::Chord(@(0x5B), 0x4D)`);
     return {};
+  }
+  if (action === 'focused') {
+    const output = await runPowerShell(`
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class DeskpadWindow {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+  public static string Title() { var b = new StringBuilder(512); GetWindowText(GetForegroundWindow(), b, 512); return b.ToString(); }
+}
+"@
+[DeskpadWindow]::Title()
+`);
+    return { title: output };
   }
   throw new Error('unknown-window-action');
 }
@@ -200,6 +228,27 @@ async function typeText(text) {
   if (!escaped) return {};
   await runPowerShell(`$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys('${escaped}')`);
   return {};
+}
+
+async function focusedTitle() {
+  const result = await windowCommand('focused');
+  return result.title || '';
+}
+
+async function audioSessions() {
+  const output = await runPowerShell(
+    'Get-Process | Where-Object { $_.MainWindowTitle -ne "" } | Select-Object -First 8 Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress'
+  );
+  const parsed = output ? JSON.parse(output) : [];
+  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return {
+    devices: [{ id: 'default', name: '系统默认输出' }],
+    sessions: rows.map((row) => ({
+      id: String(row.Id),
+      name: String(row.ProcessName || row.MainWindowTitle || '应用'),
+      volume: 50
+    }))
+  };
 }
 
 async function execute(command, payload = {}) {
@@ -219,6 +268,20 @@ async function execute(command, payload = {}) {
       return await toggleMute();
     case 'media':
       return await media(payload.action);
+    case 'media.info': {
+      const title = await focusedTitle();
+      return { title, artist: '', progress: 0, duration: 0, playing: state.playing };
+    }
+    case 'audio.sessions':
+      return await audioSessions();
+    case 'audio.setApp':
+      return { id: payload.id, volume: payload.volume };
+    case 'audio.setDevice':
+      return { id: payload.id };
+    case 'audio.group':
+      return { id: payload.id, volume: payload.volume };
+    case 'window.focused':
+      return await windowCommand('focused');
     case 'shortcut':
       await shortcut(payload.keys);
       return { keys: payload.keys };

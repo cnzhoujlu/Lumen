@@ -24,6 +24,19 @@ final class DeskpadClient: ObservableObject {
     @Published private(set) var clipboardText = ""
     @Published private(set) var capabilities: [String] = []
     @Published private(set) var lastError: String?
+    @Published private(set) var computerName = ""
+    @Published private(set) var computerModel = ""
+    @Published private(set) var bootTimeLabel = "—"
+    @Published private(set) var currentTimeLabel = "—"
+    @Published private(set) var audioDevices: [DeskpadAudioDevice] = [DeskpadAudioDevice(id: "default", name: "系统默认输出")]
+    @Published private(set) var outputDevice = "系统默认输出"
+    @Published private(set) var audioSessions: [DeskpadAudioSession] = []
+    @Published private(set) var nowPlayingTitle = ""
+    @Published private(set) var nowPlayingArtist = ""
+    @Published private(set) var mediaProgress = 0.0
+    @Published private(set) var mediaDuration = 0.0
+    @Published private(set) var focusedApp = ""
+    @Published private(set) var presentationAvailable = false
 
     private(set) var pairing: DeskpadPairing?
     private var socket: URLSessionWebSocketTask?
@@ -103,6 +116,73 @@ final class DeskpadClient: ObservableObject {
 
     func refreshVolume() {
         send(command: "volume.get")
+    }
+
+    func refreshAudio() {
+        Task {
+            do {
+                let result = try await request(command: "audio.sessions")
+                if let rows = result["sessions"] as? [[String: Any]] {
+                    audioSessions = rows.compactMap { row in
+                        guard let id = row["id"] as? String,
+                              let name = row["name"] as? String else { return nil }
+                        return DeskpadAudioSession(id: id, name: name, volume: (row["volume"] as? Double) ?? 50)
+                    }
+                }
+                if let devices = result["devices"] as? [[String: Any]] {
+                    let parsed = devices.compactMap { row -> DeskpadAudioDevice? in
+                        guard let id = row["id"] as? String, let name = row["name"] as? String else { return nil }
+                        return DeskpadAudioDevice(id: id, name: name)
+                    }
+                    if !parsed.isEmpty { audioDevices = parsed }
+                }
+            } catch {
+                lastError = (error as? LocalizedError)?.errorDescription ?? "读取音频设备失败"
+            }
+        }
+    }
+
+    func setAppVolume(_ id: String, volume: Double) {
+        if let index = audioSessions.firstIndex(where: { $0.id == id }) {
+            audioSessions[index].volume = volume
+        }
+        send(command: "audio.setApp", payload: ["id": id, "volume": Int(volume)])
+    }
+
+    func selectAudioDevice(_ id: String) {
+        if let device = audioDevices.first(where: { $0.id == id }) {
+            outputDevice = device.name
+        }
+        send(command: "audio.setDevice", payload: ["id": id])
+    }
+
+    func setAudioGroup(_ id: String, volume: Double) {
+        send(command: "audio.group", payload: ["id": id, "volume": Int(volume)])
+    }
+
+    func refreshMedia() {
+        Task {
+            do {
+                let result = try await request(command: "media.info")
+                nowPlayingTitle = result["title"] as? String ?? ""
+                nowPlayingArtist = result["artist"] as? String ?? ""
+                mediaProgress = (result["progress"] as? Double) ?? 0
+                mediaDuration = (result["duration"] as? Double) ?? 0
+            } catch {
+                lastError = (error as? LocalizedError)?.errorDescription ?? "读取播放信息失败"
+            }
+        }
+    }
+
+    func refreshFocusedApp() {
+        Task {
+            do {
+                let result = try await request(command: "window.focused")
+                focusedApp = result["title"] as? String ?? ""
+                let lower = focusedApp.lowercased()
+                presentationAvailable = lower.contains("powerpoint") || lower.contains("keynote") || lower.contains("wps") || lower.contains("演示")
+            } catch {}
+        }
     }
 
     func setVolume(_ value: Double) {
@@ -251,7 +331,15 @@ final class DeskpadClient: ObservableObject {
         case "hello":
             if let server = object["server"] as? [String: Any] {
                 serverName = server["name"] as? String ?? serverName
+                computerName = server["computerName"] as? String ?? ""
+                computerModel = server["computerModel"] as? String ?? ""
                 capabilities = server["capabilities"] as? [String] ?? []
+                if let boot = server["bootTime"] as? Double {
+                    bootTimeLabel = Date(timeIntervalSince1970: boot / 1000).formatted(date: .omitted, time: .shortened)
+                }
+                if let now = server["currentTime"] as? Double {
+                    currentTimeLabel = Date(timeIntervalSince1970: now / 1000).formatted(date: .abbreviated, time: .shortened)
+                }
             }
         case "pong":
             if let sent = object["t"] as? Int {

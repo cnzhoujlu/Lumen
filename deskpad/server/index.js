@@ -148,6 +148,10 @@ class DeskpadServer {
         port: this.port,
         protocol: PROTOCOL,
         platform: process.platform,
+        computerName: os.hostname(),
+        computerModel: (os.cpus()[0] && os.cpus()[0].model) || 'Windows PC',
+        bootTime: Date.now() - Math.round(os.uptime() * 1000),
+        currentTime: Date.now(),
         capabilities: ['volume', 'media', 'clipboard', 'launch', 'shortcut', 'system', 'window', 'text']
       }
     });
