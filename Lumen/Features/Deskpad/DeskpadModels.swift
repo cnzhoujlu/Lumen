@@ -69,6 +69,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     case assignments
     case exams
     case macros
+    case empty
 
     var id: String { rawValue }
 
@@ -95,6 +96,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .assignments: return "作业"
         case .exams: return "考试"
         case .macros: return "宏与自动化"
+        case .empty: return "空"
         }
     }
 
@@ -121,6 +123,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .assignments: return "未完成作业"
         case .exams: return "即将到来的考试"
         case .macros: return "一串操作，一键执行"
+        case .empty: return "留空的位置"
         }
     }
 
@@ -147,6 +150,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .assignments: return "checklist"
         case .exams: return "graduationcap.fill"
         case .macros: return "bolt.fill"
+        case .empty: return "plus"
         }
     }
 
@@ -173,6 +177,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .assignments: return .lumenAmber
         case .exams: return .lumenMint
         case .macros: return .lumenViolet
+        case .empty: return .lumenInkTertiary
         }
     }
 
@@ -283,6 +288,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         case .assignments: return (6, 2)
         case .exams: return (6, 2)
         case .macros: return (8, 2)
+        case .empty: return (6, 3)
         }
     }
 

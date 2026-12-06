@@ -211,7 +211,7 @@ struct DeskpadHomeView: View {
             Text("控制台模块")
                 .font(.headline)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: LumenSpacing.sm) {
-                ForEach(DeskpadModule.allCases.filter { $0 != .connection }) { module in
+                ForEach(DeskpadModule.allCases.filter { $0 != .connection && $0 != .empty }) { module in
                     HStack(spacing: 10) {
                         Image(systemName: module.symbol)
                             .font(.system(size: 15, weight: .semibold))
