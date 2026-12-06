@@ -209,6 +209,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     var height: Int
     var column: Int
     var row: Int
+    var page: Int
     var shortcutID: String?
     var variant: String
     var customTitle: String
@@ -226,6 +227,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         height: Int? = nil,
         column: Int = 0,
         row: Int = 0,
+        page: Int = 0,
         shortcutID: String? = nil,
         variant: String = "",
         customTitle: String = "",
@@ -242,6 +244,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         self.height = height ?? Self.defaultSize(for: kind).1
         self.column = column
         self.row = row
+        self.page = page
         self.shortcutID = shortcutID
         self.variant = variant
         self.customTitle = customTitle
@@ -283,7 +286,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, enabled, width, height, column, row, shortcutID, variant,
+        case id, kind, enabled, width, height, column, row, page, shortcutID, variant,
              customTitle, customSymbol, customColor, shortcutKeys, inputKey, gameExe
     }
 
@@ -304,6 +307,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         height = try container.decodeIfPresent(Int.self, forKey: .height) ?? Self.defaultSize(for: resolvedKind).1
         column = try container.decodeIfPresent(Int.self, forKey: .column) ?? 0
         row = try container.decodeIfPresent(Int.self, forKey: .row) ?? 0
+        page = try container.decodeIfPresent(Int.self, forKey: .page) ?? 0
         shortcutID = try container.decodeIfPresent(String.self, forKey: .shortcutID)
         variant = try container.decodeIfPresent(String.self, forKey: .variant) ?? ""
         customTitle = try container.decodeIfPresent(String.self, forKey: .customTitle) ?? ""
@@ -344,6 +348,10 @@ final class DeskpadLayoutStore: ObservableObject {
         max(4, (modules.map { $0.row + $0.height }.max() ?? 4))
     }
 
+    func rowCount(for page: Int) -> Int {
+        max(4, (modules.filter { $0.page == page }.map { $0.row + $0.height }.max() ?? 4))
+    }
+
     static func defaultModules() -> [DeskpadModuleConfig] {
         let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros, .visualizer, .input]
         var result: [DeskpadModuleConfig] = []
@@ -357,14 +365,14 @@ final class DeskpadLayoutStore: ObservableObject {
         return result
     }
 
-    func add(_ kind: DeskpadModule, shortcutID: String? = nil) {
+    func add(_ kind: DeskpadModule, page: Int = 0, shortcutID: String? = nil) {
         let size = DeskpadModuleConfig.defaultSize(for: kind)
         let occupied = occupiedKeys(excluding: nil)
         let slot = Self.findSlot(width: size.0, height: size.1, occupied: occupied)
-        modules.append(DeskpadModuleConfig(kind: kind, width: size.0, height: size.1, column: slot.0, row: slot.1, shortcutID: shortcutID))
+        modules.append(DeskpadModuleConfig(kind: kind, width: size.0, height: size.1, column: slot.0, row: slot.1, page: page, shortcutID: shortcutID))
     }
 
-    func addShortcut(_ preset: DeskpadShortcutPreset) {
+    func addShortcut(_ preset: DeskpadShortcutPreset, page: Int = 0) {
         let size = DeskpadModuleConfig.defaultSize(for: .shortcut)
         let occupied = occupiedKeys(excluding: nil)
         let slot = Self.findSlot(width: size.0, height: size.1, occupied: occupied)
@@ -374,6 +382,7 @@ final class DeskpadLayoutStore: ObservableObject {
             height: size.1,
             column: slot.0,
             row: slot.1,
+            page: page,
             customTitle: preset.title,
             customSymbol: preset.symbol,
             customColor: preset.color,
