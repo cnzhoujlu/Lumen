@@ -49,6 +49,7 @@ struct DeskpadPairing: Codable, Equatable {
 
 enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     case connection
+    case overview
     case volume
     case media
     case clipboard
@@ -74,6 +75,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     var title: String {
         switch self {
         case .connection: return "连接"
+        case .overview: return "连接与媒体"
         case .volume: return "音量"
         case .media: return "播放"
         case .clipboard: return "剪切板"
@@ -99,6 +101,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     var subtitle: String {
         switch self {
         case .connection: return "电脑、端口与时间"
+        case .overview: return "连接信息、媒体与进度"
         case .volume: return "全局与应用音量"
         case .media: return "当前播放内容"
         case .clipboard: return "双向复制与片段"
@@ -124,6 +127,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .connection: return "antenna.radiowaves.left.and.right"
+        case .overview: return "rectangle.inset.filled.and.person.filled"
         case .volume: return "speaker.wave.2.fill"
         case .media: return "playpause.fill"
         case .clipboard: return "doc.on.clipboard"
@@ -149,6 +153,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     var tint: Color {
         switch self {
         case .connection: return .lumenMint
+        case .overview: return .lumenAccent
         case .volume: return .lumenViolet
         case .media: return .lumenAccent
         case .clipboard: return .lumenAmber
@@ -258,6 +263,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     static func defaultSize(for kind: DeskpadModule) -> (Int, Int) {
         switch kind {
         case .connection: return (6, 2)
+        case .overview: return (6, 4)
         case .volume: return (6, 3)
         case .media: return (6, 2)
         case .clipboard: return (6, 3)
@@ -838,4 +844,139 @@ final class DeskpadQuickStore: ObservableObject {
         guard let data = try? JSONEncoder().encode(items) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
+}
+
+// MARK: - Fixed dashboard zones
+
+enum DeskpadZoneID: String, CaseIterable, Codable, Identifiable {
+    case topLeft
+    case topRight
+    case middleLeft
+    case middleRight
+    case bottomLeft
+    case bottomRight
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .topLeft: return "左上"
+        case .topRight: return "右上"
+        case .middleLeft: return "中左"
+        case .middleRight: return "中右"
+        case .bottomLeft: return "下左"
+        case .bottomRight: return "下右"
+        }
+    }
+}
+
+struct DeskpadZoneConfig: Codable, Identifiable, Equatable {
+    var id: DeskpadZoneID
+    var left: DeskpadModule
+    var right: DeskpadModule?
+}
+
+@MainActor
+final class DeskpadZoneStore: ObservableObject {
+    static let shared = DeskpadZoneStore()
+    @Published var zones: [DeskpadZoneConfig] {
+        didSet { save() }
+    }
+    private let key = "lumen.deskpad.zones.v1"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode([DeskpadZoneConfig].self, from: data),
+           decoded.count == DeskpadZoneID.allCases.count {
+            zones = decoded
+        } else {
+            zones = Self.defaultZones
+        }
+    }
+
+    static let defaultZones: [DeskpadZoneConfig] = [
+        DeskpadZoneConfig(id: .topLeft, left: .overview, right: nil),
+        DeskpadZoneConfig(id: .topRight, left: .volume, right: nil),
+        DeskpadZoneConfig(id: .middleLeft, left: .shortcuts, right: nil),
+        DeskpadZoneConfig(id: .middleRight, left: .system, right: nil),
+        DeskpadZoneConfig(id: .bottomLeft, left: .launch, right: nil),
+        DeskpadZoneConfig(id: .bottomRight, left: .clipboard, right: nil)
+    ]
+
+    func zone(_ id: DeskpadZoneID) -> DeskpadZoneConfig {
+        zones.first(where: { $0.id == id }) ?? Self.defaultZones.first(where: { $0.id == id })!
+    }
+
+    func update(_ id: DeskpadZoneID, left: DeskpadModule, right: DeskpadModule?) {
+        guard let index = zones.firstIndex(where: { $0.id == id }) else { return }
+        zones[index].left = left
+        zones[index].right = right
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(zones) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+// MARK: - Fixed slots
+
+struct DeskpadSystemAction: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let symbol: String
+    let tint: String
+
+    static let all: [DeskpadSystemAction] = [
+        .init(id: "switch", title: "切换窗口", symbol: "arrow.left.arrow.right", tint: "violet"),
+        .init(id: "minimize", title: "最小化", symbol: "minus.square", tint: "blue"),
+        .init(id: "desktop", title: "显示桌面", symbol: "rectangle.on.rectangle", tint: "mint"),
+        .init(id: "screenshot", title: "截屏", symbol: "camera.fill", tint: "amber"),
+        .init(id: "lock", title: "锁屏", symbol: "lock.fill", tint: "coral"),
+        .init(id: "sleep", title: "休眠", symbol: "moon.zzz.fill", tint: "violet"),
+        .init(id: "shutdown", title: "关机", symbol: "power", tint: "coral"),
+        .init(id: "restart", title: "重启", symbol: "arrow.clockwise", tint: "amber")
+    ]
+}
+
+@MainActor
+final class DeskpadShortcutSlotStore: ObservableObject {
+    static let shared = DeskpadShortcutSlotStore()
+    @Published var keys: [String] { didSet { save() } }
+    private let key = "lumen.deskpad.shortcutSlots.v1"
+
+    init() {
+        let saved = UserDefaults.standard.stringArray(forKey: key) ?? []
+        keys = Array((saved + Array(repeating: "", count: 6)).prefix(6))
+    }
+
+    private func save() { UserDefaults.standard.set(keys, forKey: key) }
+}
+
+@MainActor
+final class DeskpadSystemSlotStore: ObservableObject {
+    static let shared = DeskpadSystemSlotStore()
+    @Published var ids: [String] { didSet { save() } }
+    private let key = "lumen.deskpad.systemSlots.v1"
+
+    init() {
+        let saved = UserDefaults.standard.stringArray(forKey: key) ?? []
+        ids = Array((saved + Array(repeating: "", count: 6)).prefix(6))
+    }
+
+    private func save() { UserDefaults.standard.set(ids, forKey: key) }
+}
+
+@MainActor
+final class DeskpadQuickSlotStore: ObservableObject {
+    static let shared = DeskpadQuickSlotStore()
+    @Published var ids: [String] { didSet { save() } }
+    private let key = "lumen.deskpad.quickSlots.v1"
+
+    init() {
+        let saved = UserDefaults.standard.stringArray(forKey: key) ?? []
+        ids = Array((saved + Array(repeating: "", count: 6)).prefix(6))
+    }
+
+    private func save() { UserDefaults.standard.set(ids, forKey: key) }
 }

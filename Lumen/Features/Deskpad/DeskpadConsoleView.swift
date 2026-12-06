@@ -12,6 +12,10 @@ struct DeskpadConsoleView: View {
     @StateObject private var presets = DeskpadPresetStore.shared
     @StateObject private var macros = DeskpadMacroStore.shared
     @StateObject private var games = DeskpadGameStore.shared
+    @StateObject private var zones = DeskpadZoneStore.shared
+    @StateObject private var shortcutSlots = DeskpadShortcutSlotStore.shared
+    @StateObject private var systemSlots = DeskpadSystemSlotStore.shared
+    @StateObject private var quickSlots = DeskpadQuickSlotStore.shared
 
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
     @Query(sort: \Exam.date) private var exams: [Exam]
@@ -35,9 +39,10 @@ struct DeskpadConsoleView: View {
     @State private var timerRemaining: Int = 25 * 60
     @State private var timerRunning = false
     @State private var dragOffsets: [String: CGSize] = [:]
+    @State private var showZoneEditor = false
+    @State private var editingZone: DeskpadZoneID = .topLeft
     @State private var page = 0
     @State private var pageDragOffset: CGFloat = 0
-    @State private var isEditing = false
     @State private var selectedConfigID: String?
     @State private var showSizeEditor = false
     @State private var gameStartedAt: Date?
@@ -47,52 +52,19 @@ struct DeskpadConsoleView: View {
     @State private var gameImportText = ""
     @State private var gamePickerConfigID = ""
     @AppStorage("lumen.deskpad.background") private var backgroundEffect = "aurora"
+    @State private var isEditing = false
 
     private var gridGap: CGFloat { 8 }
 
     var body: some View {
         ZStack(alignment: .leading) {
-            LumenBackground()
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            guard !isEditing else { return }
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                            let raw = value.translation.width
-                            let atLeadingEdge = page == 0 && raw > 0
-                            let atTrailingEdge = page == 2 && raw < 0
-                            pageDragOffset = (atLeadingEdge || atTrailingEdge) ? raw * 0.28 : raw
-                        }
-                        .onEnded { value in
-                            guard !isEditing else {
-                                pageDragOffset = 0
-                                return
-                            }
-                            guard abs(value.translation.width) > abs(value.translation.height) else {
-                                withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.86)) {
-                                    pageDragOffset = 0
-                                }
-                                return
-                            }
-                            let width = UIScreen.main.bounds.width
-                            let threshold = max(70, width * 0.16)
-                            var target = page
-                            if value.translation.width < -threshold, page < 2 { target += 1 }
-                            if value.translation.width > threshold, page > 0 { target -= 1 }
-                            withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.86)) {
-                                page = target
-                                pageDragOffset = 0
-                            }
-                        }
-                )
+            LumenBackground().ignoresSafeArea()
             DeskpadAmbientBackground(style: backgroundEffect)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             VStack(spacing: 0) {
                 header
-                grid
+                fixedDashboard
             }
             if showSidebar {
                 Color.black.opacity(0.18)
@@ -121,8 +93,12 @@ struct DeskpadConsoleView: View {
             timerRunning = false
         }
         .sheet(isPresented: $showAddModule) {
-            DeskpadAddModuleSheet(layout: layout, page: page)
+            DeskpadAddModuleSheet(layout: layout, page: 0)
                 .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showZoneEditor) {
+            DeskpadZoneEditor(zones: zones, zone: editingZone, shortcutSlots: shortcutSlots, systemSlots: systemSlots, quickSlots: quickSlots, quickItems: quick.items)
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $showLayoutEditor) {
             DeskpadLayoutEditor(layout: layout)
@@ -226,28 +202,19 @@ struct DeskpadConsoleView: View {
             }
             .lineLimit(1)
 
-            HStack(spacing: 2) {
-                Button { changePage(page - 1) } label: { Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold)) }
-                    .buttonStyle(.plain)
-                    .disabled(page == 0)
-                Text("\(page + 1)/3")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.lumenInkTertiary)
-                Button { changePage(page + 1) } label: { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)) }
-                    .buttonStyle(.plain)
-                    .disabled(page >= 2)
-            }
-            .foregroundStyle(Color.lumenInkSecondary)
+            Text("默认")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.lumenInkTertiary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.lumenSurfaceAlt))
 
             Spacer()
 
             HStack(spacing: 7) {
                 headerButton(isEditing ? "checkmark" : "pencil", label: isEditing ? "完成编辑" : "编辑") {
                     withAnimation(.snappy) { isEditing.toggle() }
-                    if !isEditing { selectedConfigID = nil }
                 }
-                headerButton("plus", label: "添加模块") { showAddModule = true }
-                headerButton("slider.horizontal.3", label: "编辑布局") { showLayoutEditor = true }
                 headerButton("rectangle.portrait.and.arrow.right", label: "断开") {
                     client.disconnect()
                     dismiss()
@@ -273,6 +240,221 @@ struct DeskpadConsoleView: View {
         .accessibilityLabel(label)
     }
 
+    // MARK: Fixed dashboard
+
+    private var fixedDashboard: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    zoneCard(.topLeft, height: proxy.size.height)
+                    zoneCard(.topRight, height: proxy.size.height)
+                }
+                .frame(maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    zoneCard(.middleLeft, height: proxy.size.height)
+                    zoneCard(.middleRight, height: proxy.size.height)
+                }
+                .frame(maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    zoneCard(.bottomLeft, height: proxy.size.height)
+                    zoneCard(.bottomRight, height: proxy.size.height)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+        }
+    }
+
+    private func zoneCard(_ id: DeskpadZoneID, height: CGFloat) -> some View {
+        let zone = zones.zone(id)
+        return ZStack(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                zoneSide(zone.left, zone: id)
+                if let right = zone.right {
+                    zoneSide(right, zone: id)
+                }
+            }
+            .allowsHitTesting(!isEditing)
+
+            if isEditing {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.lumenAccent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .allowsHitTesting(false)
+                Text("编辑")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.lumenAccent)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.lumenSurface))
+                    .padding(8)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard isEditing else { return }
+            haptic()
+            editingZone = id
+            showZoneEditor = true
+        }
+    }
+
+    @ViewBuilder
+    private func zoneSide(_ module: DeskpadModule, zone: DeskpadZoneID) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if module != .overview && module != .launch {
+                HStack(spacing: 5) {
+                    Image(systemName: module.symbol)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(module.tint)
+                    Text(module.title)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.lumenInkSecondary)
+                    Spacer(minLength: 0)
+                }
+            }
+            zoneContent(module)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(module == .launch ? 0 : 11)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if module == .launch {
+                Color.clear
+            } else {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .fill(Color.lumenSurface)
+                    .shadow(color: .black.opacity(0.035), radius: 8, y: 3)
+            }
+        }
+        .overlay {
+            if module != .launch {
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func zoneContent(_ module: DeskpadModule) -> some View {
+        switch module {
+        case .overview: overviewContent
+        case .shortcuts: fixedShortcutGrid
+        case .system: fixedSystemGrid
+        case .launch: fixedQuickGrid
+        case .volume: ScrollView { volumeContent(width: 6) }.scrollIndicators(.hidden)
+        default:
+            moduleContent(module, config: DeskpadModuleConfig(kind: module, width: 6, height: 3))
+        }
+    }
+
+    private var overviewContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            connectionContent
+            Divider().opacity(0.35)
+            mediaContent
+        }
+    }
+
+    private var fixedShortcutGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 3), spacing: 5) {
+            ForEach(0..<6, id: \.self) { index in
+                let keys = shortcutSlots.keys[index]
+                let preset = DeskpadShortcutPreset.all.first(where: { $0.keys == keys })
+                Button {
+                    guard let preset else { return }
+                    haptic()
+                    client.shortcut(preset.keys)
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: preset?.symbol ?? "plus")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(preset?.title ?? "未设置")
+                            .font(.system(size: 8, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(preset == nil ? Color.lumenInkTertiary : Color.lumenInk)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.lumenSurfaceAlt))
+                }
+                .buttonStyle(DeskpadPressStyle())
+            }
+        }
+    }
+
+    private var fixedSystemGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 3), spacing: 5) {
+            ForEach(0..<6, id: \.self) { index in
+                let action = DeskpadSystemAction.all.first(where: { $0.id == systemSlots.ids[index] })
+                Button {
+                    guard let action else { return }
+                    performSystemAction(action.id)
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: action?.symbol ?? "plus")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(pendingPower == action?.id ? "确认" : (action?.title ?? "未设置"))
+                            .font(.system(size: 8, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(action == nil ? Color.lumenInkTertiary : Color.lumenInk)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.lumenSurfaceAlt))
+                }
+                .buttonStyle(DeskpadPressStyle())
+            }
+        }
+    }
+
+    private var fixedQuickGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+            ForEach(0..<6, id: \.self) { index in
+                let item = quick.items.first(where: { $0.id == quickSlots.ids[index] })
+                Button {
+                    guard let item else { return }
+                    haptic()
+                    client.launch(item.target)
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: item?.symbol ?? "plus")
+                            .font(.system(size: 18, weight: .semibold))
+                        Text(item?.title ?? "未设置")
+                            .font(.system(size: 9, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(item == nil ? Color.lumenInkTertiary : .white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, minHeight: 64)
+                    .background(RoundedRectangle(cornerRadius: 11).fill(item.map { Color.lumenAccent($0.colorKey) } ?? Color.lumenSurfaceAlt))
+                }
+                .buttonStyle(DeskpadPressStyle())
+            }
+        }
+    }
+
+    private func performSystemAction(_ id: String) {
+        haptic()
+        if id == "shutdown" || id == "restart" {
+            if pendingPower == id {
+                client.system(id)
+                pendingPower = nil
+            } else {
+                pendingPower = id
+                showToast("再按一次确认")
+            }
+            return
+        }
+        switch id {
+        case "switch": client.shortcut("alt+tab")
+        case "minimize": client.window("minimize")
+        case "desktop": client.system("showDesktop")
+        case "screenshot": client.system("screenshot")
+        case "lock": client.system("lock")
+        case "sleep": client.system("sleep")
+        default: break
+        }
+    }
+
     // MARK: Floating sidebar
 
     private var sidebar: some View {
@@ -294,81 +476,36 @@ struct DeskpadConsoleView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("预设方案")
+                    Text("默认布局")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.lumenInkTertiary)
                         .textCase(.uppercase)
                         .tracking(1.2)
 
-                    Button {
-                        haptic()
-                        presets.apply(DeskpadPreset(name: "当前布局", modules: layout.modules), to: layout)
-                        showSidebar = false
-                    } label: {
-                        sidebarRow("当前布局", symbol: "square.grid.2x2", detail: "\(layout.visible.count) 个模块")
-                    }
-                    .buttonStyle(.plain)
-
-                    ForEach(presets.presets) { preset in
-                        HStack {
-                            Button {
-                                haptic()
-                                presets.apply(preset, to: layout)
-                                showSidebar = false
-                                showToast("已加载 \(preset.name)")
-                            } label: {
-                                sidebarRow(preset.name, symbol: "square.stack.3d.up", detail: "\(preset.modules.filter(\.enabled).count) 个模块")
-                            }
-                            .buttonStyle(.plain)
-                            Button {
-                                presets.delete(preset)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .font(.caption2)
-                                    .foregroundStyle(Color.lumenInkTertiary)
-                            }
-                            .buttonStyle(.plain)
+                    ForEach(DeskpadZoneID.allCases) { id in
+                        let zone = zones.zone(id)
+                        Button {
+                            haptic()
+                            editingZone = id
+                            showZoneEditor = true
+                            showSidebar = false
+                        } label: {
+                            sidebarRow(
+                                id.title,
+                                symbol: zone.left.symbol,
+                                detail: zone.right == nil ? zone.left.title : "\(zone.left.title) + \(zone.right?.title ?? "")"
+                            )
                         }
+                        .buttonStyle(.plain)
                     }
 
-                    Button {
-                        haptic()
-                        presetName = ""
-                        showSavePreset = true
-                    } label: {
-                        Label("保存当前为预设", systemImage: "plus.circle")
+                    Button { haptic(); isEditing.toggle(); showSidebar = false } label: {
+                        Label(isEditing ? "完成编辑" : "进入编辑模式", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.lumenAccent)
 
-                    Button {
-                        haptic()
-                        layout.modules = []
-                        showSidebar = false
-                        showToast("已新建空白布局")
-                    } label: {
-                        Label("新建空白布局", systemImage: "square.dashed")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.lumenInkSecondary)
-
-                    Divider().opacity(0.4)
-
-                    Text("布局")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.lumenInkTertiary)
-                        .textCase(.uppercase)
-                        .tracking(1.2)
-                    Button { haptic(); showAddModule = true } label: {
-                        sidebarRow("添加模块", symbol: "plus.square.dashed", detail: "\(DeskpadModule.allCases.count) 个可用")
-                    }
-                    .buttonStyle(.plain)
-                    Button { haptic(); showLayoutEditor = true } label: {
-                        sidebarRow("排序与尺寸", symbol: "arrow.up.arrow.down", detail: "自由拖动")
-                    }
-                    .buttonStyle(.plain)
                     Button { haptic(); showQuickEditor = true } label: {
                         sidebarRow("快捷方式库", symbol: "square.grid.2x2", detail: "图标 / 颜色 / 路径")
                     }
@@ -579,6 +716,7 @@ struct DeskpadConsoleView: View {
     private func moduleContent(_ module: DeskpadModule, config: DeskpadModuleConfig) -> some View {
         switch module {
         case .connection: connectionContent
+        case .overview: overviewContent
         case .volume: volumeContent(width: config.width)
         case .media: mediaContent
         case .clipboard: clipboardContent
@@ -2090,5 +2228,138 @@ private struct DeskpadSizeEditor: View {
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+// MARK: - Fixed zone editor
+
+private struct DeskpadZoneEditor: View {
+    @ObservedObject var zones: DeskpadZoneStore
+    let zone: DeskpadZoneID
+    @ObservedObject var shortcutSlots: DeskpadShortcutSlotStore
+    @ObservedObject var systemSlots: DeskpadSystemSlotStore
+    @ObservedObject var quickSlots: DeskpadQuickSlotStore
+    let quickItems: [DeskpadQuickItem]
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var left: DeskpadModule
+    @State private var right: DeskpadModule?
+    @State private var split: Bool
+
+    init(zones: DeskpadZoneStore, zone: DeskpadZoneID, shortcutSlots: DeskpadShortcutSlotStore, systemSlots: DeskpadSystemSlotStore, quickSlots: DeskpadQuickSlotStore, quickItems: [DeskpadQuickItem]) {
+        self.zones = zones
+        self.zone = zone
+        self.shortcutSlots = shortcutSlots
+        self.systemSlots = systemSlots
+        self.quickSlots = quickSlots
+        self.quickItems = quickItems
+        let config = zones.zone(zone)
+        _left = State(initialValue: config.left)
+        _right = State(initialValue: config.right)
+        _split = State(initialValue: config.right != nil)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("布局") {
+                    Toggle("左右分屏（大模块 / 两个小模块）", isOn: $split)
+                    if !split {
+                        Picker("大模块", selection: $left) {
+                            ForEach(DeskpadModule.allCases.filter { $0 != .overview || zone == .topLeft }) { module in
+                                Label(module.title, systemImage: module.symbol).tag(module)
+                            }
+                        }
+                    } else {
+                        Picker("左侧小模块", selection: $left) {
+                            ForEach(DeskpadModule.allCases) { module in
+                                Label(module.title, systemImage: module.symbol).tag(module)
+                            }
+                        }
+                        Picker("右侧小模块", selection: Binding(
+                            get: { right ?? .clock },
+                            set: { right = $0 }
+                        )) {
+                            ForEach(DeskpadModule.allCases) { module in
+                                Label(module.title, systemImage: module.symbol).tag(module)
+                            }
+                        }
+                    }
+                }
+
+                if left == .shortcuts {
+                    shortcutSlotsSection
+                }
+                if left == .system {
+                    systemSlotsSection
+                }
+                if left == .launch {
+                    quickSlotsSection
+                }
+            }
+            .navigationTitle("编辑 \(zone.title)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("应用") {
+                        zones.update(zone, left: left, right: split ? (right ?? .clock) : nil)
+                        dismiss()
+                    }
+                }
+            }
+            .onChange(of: split) { value in
+                if value, right == nil { right = .clock }
+                if !value { right = nil }
+            }
+        }
+    }
+
+    private var shortcutSlotsSection: some View {
+        Section("快捷键六个栏位 · 首次进入请选择") {
+            ForEach(0..<6, id: \.self) { index in
+                Picker("栏位 \(index + 1)", selection: Binding(
+                    get: { shortcutSlots.keys[index] },
+                    set: { shortcutSlots.keys[index] = $0 }
+                )) {
+                    Text("未设置").tag("")
+                    ForEach(DeskpadShortcutPreset.all) { preset in
+                        Text(preset.title).tag(preset.keys)
+                    }
+                }
+            }
+        }
+    }
+
+    private var systemSlotsSection: some View {
+        Section("系统与窗口六个栏位 · 首次进入请选择") {
+            ForEach(0..<6, id: \.self) { index in
+                Picker("栏位 \(index + 1)", selection: Binding(
+                    get: { systemSlots.ids[index] },
+                    set: { systemSlots.ids[index] = $0 }
+                )) {
+                    Text("未设置").tag("")
+                    ForEach(DeskpadSystemAction.all) { action in
+                        Label(action.title, systemImage: action.symbol).tag(action.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private var quickSlotsSection: some View {
+        Section("自定义快捷方式六个栏位 · 首次进入请选择") {
+            ForEach(0..<6, id: \.self) { index in
+                Picker("栏位 \(index + 1)", selection: Binding(
+                    get: { quickSlots.ids[index] },
+                    set: { quickSlots.ids[index] = $0 }
+                )) {
+                    Text("未设置").tag("")
+                    ForEach(quickItems) { item in
+                        Text(item.title).tag(item.id)
+                    }
+                }
+            }
+        }
     }
 }
