@@ -6,7 +6,6 @@ struct DeskpadConsoleView: View {
     @ObservedObject var client: DeskpadClient
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @StateObject private var layout = DeskpadLayoutStore.shared
     @StateObject private var quick = DeskpadQuickStore.shared
@@ -48,17 +47,7 @@ struct DeskpadConsoleView: View {
     @State private var gamePickerConfigID = ""
     @AppStorage("lumen.deskpad.background") private var backgroundEffect = "aurora"
 
-    private var isPad: Bool { horizontalSizeClass == .regular }
-    private var columnCount: Int { 12 }
-    private var rowHeight: CGFloat { isPad ? 92 : 74 }
     private var gridGap: CGFloat { 8 }
-
-    private var visibleModules: [DeskpadModuleConfig] {
-        layout.visible.filter { config in
-            config.page == page &&
-            (config.kind != .presentation || client.presentationAvailable || config.variant == "force")
-        }
-    }
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -421,34 +410,52 @@ struct DeskpadConsoleView: View {
 
     private var grid: some View {
         GeometryReader { proxy in
-            let rows = max(layout.rowCount(for: page), 1)
-            let availableHeight = max(proxy.size.height - 8, 240)
-            let row = min(96, max(44, (availableHeight - gridGap * CGFloat(rows - 1)) / CGFloat(rows)))
-            let cell = max(18, (proxy.size.width - 32 - gridGap * 11) / 12)
-            ZStack(alignment: .topLeading) {
-                ForEach(visibleModules) { config in
-                    let drag = dragOffsets[config.id] ?? .zero
-                    let width = max(cell * CGFloat(config.width) + gridGap * CGFloat(config.width - 1), 72)
-                    let height = max(row * CGFloat(config.height) + gridGap * CGFloat(config.height - 1), 56)
-                    moduleCard(config)
-                        .frame(width: width, height: height, alignment: .topLeading)
-                        .offset(
-                            x: CGFloat(config.column) * (cell + gridGap) + drag.width,
-                            y: CGFloat(config.row) * (row + gridGap) + drag.height
-                        )
-                        .zIndex(drag == .zero ? 1 : 10)
-                        .allowsHitTesting(!isEditing)
-                        .overlay {
-                            if isEditing {
-                                editOverlay(config: config, cell: cell, rowHeight: row)
-                            }
-                        }
+            HStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { index in
+                    pageCanvas(index: index, size: proxy.size)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .allowsHitTesting(index == page)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 16)
+            .frame(width: proxy.size.width * 3, alignment: .leading)
+            .offset(x: -CGFloat(page) * proxy.size.width)
+            .animation(.easeInOut(duration: 0.28), value: page)
         }
+        .clipped()
         .frame(maxHeight: .infinity)
+    }
+
+    private func pageCanvas(index: Int, size: CGSize) -> some View {
+        let configs = layout.visible.filter { config in
+            config.page == index &&
+            (config.kind != .presentation || client.presentationAvailable || config.variant == "force")
+        }
+        let rows = max(layout.rowCount(for: index), 1)
+        let availableHeight = max(size.height - 8, 240)
+        let row = min(96, max(44, (availableHeight - gridGap * CGFloat(rows - 1)) / CGFloat(rows)))
+        let cell = max(18, (size.width - 32 - gridGap * 11) / 12)
+        return ZStack(alignment: .topLeading) {
+            ForEach(configs) { config in
+                let drag = dragOffsets[config.id] ?? .zero
+                let width = max(cell * CGFloat(config.width) + gridGap * CGFloat(config.width - 1), 72)
+                let height = max(row * CGFloat(config.height) + gridGap * CGFloat(config.height - 1), 56)
+                moduleCard(config)
+                    .frame(width: width, height: height, alignment: .topLeading)
+                    .offset(
+                        x: CGFloat(config.column) * (cell + gridGap) + drag.width,
+                        y: CGFloat(config.row) * (row + gridGap) + drag.height
+                    )
+                    .zIndex(drag == .zero ? 1 : 10)
+                    .allowsHitTesting(!isEditing)
+                    .overlay {
+                        if isEditing {
+                            editOverlay(config: config, cell: cell, rowHeight: row)
+                        }
+                    }
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .padding(.horizontal, 16)
     }
 
     private func editOverlay(config: DeskpadModuleConfig, cell: CGFloat, rowHeight: CGFloat) -> some View {
@@ -1367,9 +1374,7 @@ struct DeskpadConsoleView: View {
     private func changePage(_ next: Int) {
         let target = min(max(next, 0), 2)
         guard target != page else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
+        withAnimation(.easeInOut(duration: 0.28)) {
             page = target
             dragOffsets.removeAll()
         }
