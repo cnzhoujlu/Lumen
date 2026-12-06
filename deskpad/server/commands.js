@@ -7,6 +7,8 @@ const path = require('path');
 const { clipboard, shell, desktopCapturer } = require('electron');
 const audio = require('./audio');
 const mediaInfo = require('./media');
+const { monitor: inputMonitor } = require('./input');
+const games = require('./games');
 
 const state = {
   volume: 50,
@@ -289,6 +291,10 @@ async function execute(command, payload = {}) {
       return { id: payload.id, volume: payload.volume };
     case 'window.focused':
       return await windowCommand('focused');
+    case 'input.stats':
+      return inputMonitor.stats;
+    case 'games.status':
+      return await games.status(payload.exe);
     case 'shortcut':
       await shortcut(payload.keys);
       return { keys: payload.keys };

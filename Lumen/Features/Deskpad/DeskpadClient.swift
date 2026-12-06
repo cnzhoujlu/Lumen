@@ -38,6 +38,8 @@ final class DeskpadClient: ObservableObject {
     @Published private(set) var mediaDuration = 0.0
     @Published private(set) var focusedApp = ""
     @Published private(set) var presentationAvailable = false
+    @Published private(set) var inputStats = DeskpadInputStats()
+    @Published private(set) var gameRunning = false
 
     private(set) var pairing: DeskpadPairing?
     private var socket: URLSessionWebSocketTask?
@@ -183,6 +185,39 @@ final class DeskpadClient: ObservableObject {
                 focusedApp = result["title"] as? String ?? ""
                 let lower = focusedApp.lowercased()
                 presentationAvailable = lower.contains("powerpoint") || lower.contains("keynote") || lower.contains("wps") || lower.contains("演示")
+            } catch {}
+        }
+    }
+
+    func refreshInput() {
+        Task {
+            do {
+                let result = try await request(command: "input.stats")
+                var stats = DeskpadInputStats()
+                stats.keys = (result["keys"] as? Int) ?? 0
+                stats.clicks = (result["clicks"] as? Int) ?? 0
+                if let perKey = result["perKey"] as? [String: Int] { stats.perKey = perKey }
+                if let buttons = result["buttons"] as? [String: Int] { stats.buttons = buttons }
+                if let daily = result["daily"] as? [String: [String: Any]] {
+                    for (date, row) in daily {
+                        stats.daily[date] = DeskpadInputDay(
+                            date: date,
+                            keys: (row["keys"] as? Int) ?? 0,
+                            clicks: (row["clicks"] as? Int) ?? 0
+                        )
+                    }
+                }
+                inputStats = stats
+            } catch {}
+        }
+    }
+
+    func refreshGameStatus(exe: String) {
+        guard !exe.isEmpty else { return }
+        Task {
+            do {
+                let result = try await request(command: "games.status", payload: ["exe": exe])
+                gameRunning = result["running"] as? Bool ?? false
             } catch {}
         }
     }

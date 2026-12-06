@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const { DeskpadSocket, acceptKey } = require('./ws');
 const commands = require('./commands');
+const { monitor: inputMonitor } = require('./input');
 
 const PROTOCOL = 1;
 const BASE_PORT = 17890;
@@ -81,6 +82,7 @@ class DeskpadServer {
         });
       });
       if (ok) {
+        inputMonitor.start();
         this.notify();
         return this;
       }
@@ -191,6 +193,7 @@ class DeskpadServer {
 
   stop() {
     this.disconnectAll();
+    inputMonitor.stop();
     if (this.server) this.server.close();
   }
 }

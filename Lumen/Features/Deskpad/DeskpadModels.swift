@@ -54,6 +54,12 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     case clipboard
     case launch
     case shortcuts
+    case shortcut
+    case input
+    case inputKey
+    case inputStats
+    case visualizer
+    case gametime
     case system
     case presentation
     case clock
@@ -73,6 +79,12 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .clipboard: return "剪切板"
         case .launch: return "快捷方式"
         case .shortcuts: return "快捷键"
+        case .shortcut: return "单快捷键"
+        case .input: return "输入监测"
+        case .inputKey: return "单键统计"
+        case .inputStats: return "输入统计"
+        case .visualizer: return "频谱"
+        case .gametime: return "游戏时间"
         case .system: return "系统与窗口"
         case .presentation: return "演示"
         case .clock: return "时钟"
@@ -92,6 +104,12 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .clipboard: return "双向复制与片段"
         case .launch: return "独立快捷方式"
         case .shortcuts: return "当前应用快捷键"
+        case .shortcut: return "一个按键，一个模块"
+        case .input: return "键盘与鼠标活动"
+        case .inputKey: return "指定按键/鼠标按钮"
+        case .inputStats: return "总数与日均"
+        case .visualizer: return "桌面音频频谱"
+        case .gametime: return "自动记录游戏时长"
         case .system: return "窗口、电源与截图"
         case .presentation: return "PPT 翻页"
         case .clock: return "当前时间"
@@ -111,6 +129,12 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .clipboard: return "doc.on.clipboard"
         case .launch: return "square.grid.2x2.fill"
         case .shortcuts: return "keyboard"
+        case .shortcut: return "command"
+        case .input: return "keyboard.badge.ellipsis"
+        case .inputKey: return "hand.tap.fill"
+        case .inputStats: return "chart.bar.fill"
+        case .visualizer: return "waveform.path.ecg"
+        case .gametime: return "gamecontroller.fill"
         case .system: return "desktopcomputer"
         case .presentation: return "play.rectangle.fill"
         case .clock: return "clock.fill"
@@ -130,6 +154,12 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .clipboard: return .lumenAmber
         case .launch: return .lumenMint
         case .shortcuts: return .lumenAccent
+        case .shortcut: return .lumenAccent
+        case .input: return .lumenAmber
+        case .inputKey: return .lumenCoral
+        case .inputStats: return .lumenMint
+        case .visualizer: return .lumenViolet
+        case .gametime: return .lumenCoral
         case .system: return .lumenCoral
         case .presentation: return .lumenAmber
         case .clock: return .lumenViolet
@@ -181,6 +211,11 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     var row: Int
     var shortcutID: String?
     var variant: String
+    var customTitle: String
+    var customSymbol: String
+    var customColor: String
+    var shortcutKeys: String
+    var inputKey: String
 
     init(
         id: String = UUID().uuidString,
@@ -191,7 +226,12 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         column: Int = 0,
         row: Int = 0,
         shortcutID: String? = nil,
-        variant: String = ""
+        variant: String = "",
+        customTitle: String = "",
+        customSymbol: String = "",
+        customColor: String = "violet",
+        shortcutKeys: String = "ctrl+c",
+        inputKey: String = ""
     ) {
         self.id = id
         self.kind = kind
@@ -202,24 +242,35 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         self.row = row
         self.shortcutID = shortcutID
         self.variant = variant
+        self.customTitle = customTitle
+        self.customSymbol = customSymbol
+        self.customColor = customColor
+        self.shortcutKeys = shortcutKeys
+        self.inputKey = inputKey
     }
 
     static func defaultSize(for kind: DeskpadModule) -> (Int, Int) {
         switch kind {
-        case .connection: return (3, 2)
-        case .volume: return (3, 3)
-        case .media: return (3, 2)
-        case .clipboard: return (3, 3)
-        case .launch: return (2, 2)
-        case .shortcuts: return (3, 2)
-        case .system: return (6, 3)
-        case .presentation: return (3, 2)
-        case .clock: return (2, 2)
-        case .timer: return (2, 2)
-        case .agenda: return (3, 2)
-        case .assignments: return (3, 2)
-        case .exams: return (3, 2)
-        case .macros: return (4, 2)
+        case .connection: return (6, 2)
+        case .volume: return (6, 3)
+        case .media: return (6, 2)
+        case .clipboard: return (6, 3)
+        case .launch: return (3, 2)
+        case .shortcuts: return (6, 2)
+        case .shortcut: return (3, 2)
+        case .input: return (8, 3)
+        case .inputKey: return (3, 2)
+        case .inputStats: return (6, 2)
+        case .visualizer: return (12, 2)
+        case .gametime: return (8, 3)
+        case .system: return (12, 3)
+        case .presentation: return (6, 2)
+        case .clock: return (3, 2)
+        case .timer: return (3, 2)
+        case .agenda: return (6, 2)
+        case .assignments: return (6, 2)
+        case .exams: return (6, 2)
+        case .macros: return (8, 2)
         }
     }
 
@@ -229,7 +280,8 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, enabled, width, height, column, row, shortcutID, variant
+        case id, kind, enabled, width, height, column, row, shortcutID, variant,
+             customTitle, customSymbol, customColor, shortcutKeys, inputKey
     }
 
     init(from decoder: Decoder) throws {
@@ -251,6 +303,11 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         row = try container.decodeIfPresent(Int.self, forKey: .row) ?? 0
         shortcutID = try container.decodeIfPresent(String.self, forKey: .shortcutID)
         variant = try container.decodeIfPresent(String.self, forKey: .variant) ?? ""
+        customTitle = try container.decodeIfPresent(String.self, forKey: .customTitle) ?? ""
+        customSymbol = try container.decodeIfPresent(String.self, forKey: .customSymbol) ?? ""
+        customColor = try container.decodeIfPresent(String.self, forKey: .customColor) ?? "violet"
+        shortcutKeys = try container.decodeIfPresent(String.self, forKey: .shortcutKeys) ?? "ctrl+c"
+        inputKey = try container.decodeIfPresent(String.self, forKey: .inputKey) ?? ""
     }
 }
 
@@ -261,8 +318,8 @@ final class DeskpadLayoutStore: ObservableObject {
         didSet { save() }
     }
 
-    private let key = "lumen.deskpad.layout.v3"
-    private let columns = 6
+    private let key = "lumen.deskpad.layout.v4"
+    private let columns = 12
 
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
@@ -284,7 +341,7 @@ final class DeskpadLayoutStore: ObservableObject {
     }
 
     static func defaultModules() -> [DeskpadModuleConfig] {
-        let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros]
+        let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros, .visualizer, .input]
         var result: [DeskpadModuleConfig] = []
         var occupied = Set<Int>()
         for kind in kinds {
@@ -301,6 +358,23 @@ final class DeskpadLayoutStore: ObservableObject {
         let occupied = occupiedKeys(excluding: nil)
         let slot = Self.findSlot(width: size.0, height: size.1, occupied: occupied)
         modules.append(DeskpadModuleConfig(kind: kind, width: size.0, height: size.1, column: slot.0, row: slot.1, shortcutID: shortcutID))
+    }
+
+    func addShortcut(_ preset: DeskpadShortcutPreset) {
+        let size = DeskpadModuleConfig.defaultSize(for: .shortcut)
+        let occupied = occupiedKeys(excluding: nil)
+        let slot = Self.findSlot(width: size.0, height: size.1, occupied: occupied)
+        modules.append(DeskpadModuleConfig(
+            kind: .shortcut,
+            width: size.0,
+            height: size.1,
+            column: slot.0,
+            row: slot.1,
+            customTitle: preset.title,
+            customSymbol: preset.symbol,
+            customColor: preset.color,
+            shortcutKeys: preset.keys
+        ))
     }
 
     func remove(_ id: String) {
@@ -335,6 +409,12 @@ final class DeskpadLayoutStore: ObservableObject {
         modules[index].height = newHeight
         if modules[index].column + newWidth > columns {
             modules[index].column = max(0, columns - newWidth)
+        }
+        let occupied = occupiedKeys(excluding: id)
+        if !fits(column: modules[index].column, row: modules[index].row, width: newWidth, height: newHeight, occupied: occupied) {
+            let slot = Self.findSlot(width: newWidth, height: newHeight, occupied: occupied)
+            modules[index].column = slot.0
+            modules[index].row = slot.1
         }
     }
 
@@ -379,14 +459,14 @@ final class DeskpadLayoutStore: ObservableObject {
     private static func keys(column: Int, row: Int, width: Int, height: Int) -> Set<Int> {
         var result = Set<Int>()
         for r in row..<(row + height) {
-            for c in column..<(column + width) { result.insert(r * 6 + c) }
+            for c in column..<(column + width) { result.insert(r * 12 + c) }
         }
         return result
     }
 
     private static func findSlot(width: Int, height: Int, occupied: Set<Int>) -> (Int, Int) {
         for row in 0..<200 {
-            for column in 0...(6 - width) {
+            for column in 0...(12 - width) {
                 let keys = keys(column: column, row: row, width: width, height: height)
                 if keys.isDisjoint(with: occupied) { return (column, row) }
             }
@@ -397,6 +477,54 @@ final class DeskpadLayoutStore: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(modules) else { return }
         UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+// MARK: - Input stats
+
+struct DeskpadShortcutPreset: Identifiable, Equatable {
+    var id: String { keys }
+    let title: String
+    let keys: String
+    let symbol: String
+    let color: String
+
+    static let all: [DeskpadShortcutPreset] = [
+        .init(title: "复制", keys: "ctrl+c", symbol: "doc.on.doc", color: "violet"),
+        .init(title: "粘贴", keys: "ctrl+v", symbol: "doc.on.clipboard", color: "blue"),
+        .init(title: "剪切", keys: "ctrl+x", symbol: "scissors", color: "amber"),
+        .init(title: "撤销", keys: "ctrl+z", symbol: "arrow.uturn.backward", color: "coral"),
+        .init(title: "重做", keys: "ctrl+y", symbol: "arrow.uturn.forward", color: "mint"),
+        .init(title: "保存", keys: "ctrl+s", symbol: "square.and.arrow.down", color: "violet"),
+        .init(title: "全选", keys: "ctrl+a", symbol: "selection.pin.in.out", color: "blue"),
+        .init(title: "查找", keys: "ctrl+f", symbol: "magnifyingglass", color: "amber"),
+        .init(title: "切换应用", keys: "alt+tab", symbol: "arrow.left.arrow.right", color: "coral"),
+        .init(title: "关闭窗口", keys: "alt+f4", symbol: "xmark.rectangle", color: "coral"),
+        .init(title: "任务管理器", keys: "ctrl+shift+escape", symbol: "gauge", color: "mint"),
+        .init(title: "锁屏", keys: "win+l", symbol: "lock", color: "violet")
+    ]
+}
+
+struct DeskpadInputDay: Codable, Identifiable, Equatable {
+    var id: String { date }
+    let date: String
+    var keys: Int
+    var clicks: Int
+}
+
+struct DeskpadInputStats: Equatable {
+    var keys = 0
+    var clicks = 0
+    var perKey: [String: Int] = [:]
+    var daily: [String: DeskpadInputDay] = [:]
+    var buttons = ["left": 0, "right": 0, "middle": 0]
+
+    var averageKeys: Int {
+        daily.isEmpty ? 0 : daily.values.map(\.keys).reduce(0, +) / daily.count
+    }
+
+    var averageClicks: Int {
+        daily.isEmpty ? 0 : daily.values.map(\.clicks).reduce(0, +) / daily.count
     }
 }
 

@@ -37,10 +37,13 @@ struct DeskpadConsoleView: View {
     @State private var dragOffsets: [String: CGSize] = [:]
     @State private var dragStart: [String: (Int, Int)] = [:]
     @State private var resizeOffsets: [String: CGSize] = [:]
+    @State private var gameStartedAt: Date?
+    @State private var gameTotal: Double = UserDefaults.standard.double(forKey: "lumen.deskpad.game.total")
+    @AppStorage("lumen.deskpad.background") private var backgroundEffect = "aurora"
 
     private var isPad: Bool { horizontalSizeClass == .regular }
-    private var columnCount: Int { 6 }
-    private var rowHeight: CGFloat { isPad ? 104 : 86 }
+    private var columnCount: Int { 12 }
+    private var rowHeight: CGFloat { isPad ? 92 : 74 }
     private var gridGap: CGFloat { 8 }
 
     private var visibleModules: [DeskpadModuleConfig] {
@@ -52,6 +55,9 @@ struct DeskpadConsoleView: View {
     var body: some View {
         ZStack(alignment: .leading) {
             LumenBackground().ignoresSafeArea()
+            DeskpadAmbientBackground(style: backgroundEffect)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             VStack(spacing: 0) {
                 header
                 grid
@@ -72,6 +78,7 @@ struct DeskpadConsoleView: View {
             client.refreshAudio()
             client.refreshMedia()
             client.refreshFocusedApp()
+            client.refreshInput()
             loadSnippets()
             for macro in macros.macros where macro.autoRun {
                 Task { await runMacro(macro) }
@@ -298,6 +305,19 @@ struct DeskpadConsoleView: View {
                     .buttonStyle(.plain)
 
                     Divider().opacity(0.4)
+                    Text("外观")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color.lumenInkTertiary)
+                        .textCase(.uppercase)
+                        .tracking(1.2)
+                    Picker("背景光效", selection: $backgroundEffect) {
+                        Text("极光").tag("aurora")
+                        Text("边缘 RGB").tag("rgb")
+                        Text("关闭").tag("none")
+                    }
+                    .pickerStyle(.segmented)
+
+                    Divider().opacity(0.4)
                     Text("当前设备")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Color.lumenInkTertiary)
@@ -344,7 +364,7 @@ struct DeskpadConsoleView: View {
 
     private var grid: some View {
         GeometryReader { proxy in
-            let cell = (proxy.size.width - gridGap * 5) / 6
+            let cell = (proxy.size.width - gridGap * 11) / 12
             let totalHeight = CGFloat(layout.rowCount) * (rowHeight + gridGap) + 40
             ScrollView {
                 ZStack(alignment: .topLeading) {
@@ -481,6 +501,12 @@ struct DeskpadConsoleView: View {
         case .clipboard: clipboardContent
         case .launch: shortcutContent(config: config)
         case .shortcuts: shortcutsContent
+        case .shortcut: singleShortcutContent(config: config)
+        case .input: inputMonitorContent(rate: config.variant)
+        case .inputKey: inputKeyContent(config: config)
+        case .inputStats: inputStatsContent
+        case .visualizer: visualizerContent(config: config)
+        case .gametime: gameTimeContent(config: config)
         case .system: systemContent
         case .presentation: presentationContent
         case .clock: clockContent
@@ -643,6 +669,7 @@ struct DeskpadConsoleView: View {
                     Task {
                         if let text = await client.requestClipboard() {
                             clipboardDraft = text
+                            rememberSnippet(text)
                             showToast("已读取电脑剪切板")
                         } else if client.clipboardSensitive {
                             clipboardDraft = ""
@@ -661,10 +688,9 @@ struct DeskpadConsoleView: View {
                     HStack(spacing: 5) {
                         ForEach(snippets.prefix(8), id: \.self) { snippet in
                             Button {
-                                final class Box { var value = "" }
-                                let box = Box(); box.value = snippet
-                                clipboardDraft = box.value
-                                client.setClipboard(box.value)
+                                clipboardDraft = snippet
+                                client.setClipboard(snippet)
+                                showToast("已设为电脑剪切板")
                             } label: {
                                 Text(snippet).font(.caption2).lineLimit(1)
                                     .padding(.horizontal, 7).frame(height: 24)
@@ -672,6 +698,16 @@ struct DeskpadConsoleView: View {
                                     .foregroundStyle(Color.lumenAmber)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button {
+                                    clipboardDraft = snippet
+                                    client.setClipboard(snippet)
+                                } label: { Label("设为电脑剪切板", systemImage: "desktopcomputer") }
+                                Button {
+                                    UIPasteboard.general.string = snippet
+                                    showToast("已复制到手机剪切板")
+                                } label: { Label("复制到手机", systemImage: "iphone") }
+                            }
                         }
                     }
                 }
@@ -715,6 +751,192 @@ struct DeskpadConsoleView: View {
             .buttonStyle(.plain)
             .foregroundStyle(Color.lumenAccent)
         }
+    }
+
+    private func singleShortcutContent(config: DeskpadModuleConfig) -> some View {
+        let title = config.customTitle.isEmpty ? config.shortcutKeys.uppercased() : config.customTitle
+        let symbol = config.customSymbol.isEmpty ? "command" : config.customSymbol
+        return Button {
+            haptic()
+            client.shortcut(config.shortcutKeys)
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 25, weight: .semibold))
+                Text(title).font(.caption.weight(.bold)).lineLimit(1)
+                Text(config.shortcutKeys).font(.system(size: 8, design: .monospaced)).opacity(0.8)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 15).fill(Color.lumenAccent(config.customColor)))
+        }
+        .buttonStyle(DeskpadPressStyle())
+    }
+
+    private func inputMonitorContent(rate: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                inputMetric("键盘", value: client.inputStats.keys, symbol: "keyboard")
+                inputMetric("点击", value: client.inputStats.clicks, symbol: "cursorarrow.click")
+            }
+            HStack(spacing: 10) {
+                inputMetric("日均按键", value: client.inputStats.averageKeys, symbol: "calendar")
+                inputMetric("日均点击", value: client.inputStats.averageClicks, symbol: "cursorarrow")
+            }
+            HStack(spacing: 3) {
+                ForEach(Array(topInputKeys.enumerated()), id: \.offset) { pair in
+                    let item = pair.element
+                    Text("\(item.0) \(item.1)")
+                        .font(.system(size: 8, weight: .medium))
+                        .padding(.horizontal, 5).padding(.vertical, 3)
+                        .background(Capsule().fill(Color.lumenAmber.opacity(0.12)))
+                        .foregroundStyle(Color.lumenAmber)
+                }
+            }
+            Button { client.refreshInput() } label: {
+                Label("刷新统计", systemImage: "arrow.clockwise").font(.caption2)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.lumenAccent)
+        }
+        .task(id: rate) {
+            while !Task.isCancelled {
+                client.refreshInput()
+                let seconds = rate == "3" ? 3.0 : 1.0
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            }
+        }
+    }
+
+    private var topInputKeys: [(String, Int)] {
+        client.inputStats.perKey.sorted { $0.value > $1.value }.prefix(3).map { ($0.key, $0.value) }
+    }
+
+    private func inputKeyContent(config: DeskpadModuleConfig) -> some View {
+        let key = config.inputKey.isEmpty ? "A" : config.inputKey
+        let value = client.inputStats.perKey[key] ?? 0
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(key).font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.lumenCoral)
+            Text("\(value) 次").font(.caption.weight(.semibold)).foregroundStyle(Color.lumenInk)
+            Text("累计按键").font(.system(size: 8)).foregroundStyle(Color.lumenInkTertiary)
+        }
+    }
+
+    private var inputStatsContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("\(client.inputStats.keys + client.inputStats.clicks)")
+                    .font(.system(size: 25, weight: .bold, design: .rounded).monospacedDigit())
+                Text("次输入").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            }
+            Text("键盘 \(client.inputStats.keys) · 鼠标 \(client.inputStats.clicks)")
+                .font(.caption2).foregroundStyle(Color.lumenInkSecondary)
+            Text("日均 \(client.inputStats.averageKeys + client.inputStats.averageClicks) 次 · \(client.inputStats.daily.count) 天")
+                .font(.system(size: 8)).foregroundStyle(Color.lumenInkTertiary)
+        }
+    }
+
+    private func inputMetric(_ title: String, value: Int, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(title, systemImage: symbol).font(.system(size: 9, weight: .medium)).foregroundStyle(Color.lumenInkTertiary)
+            Text("\(value)").font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(Color.lumenInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func visualizerContent(config: DeskpadModuleConfig) -> some View {
+        let style = config.variant.isEmpty ? "bars" : config.variant
+        return TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                let amplitude = min(1.0, max(0.18, client.volume / 100))
+                if style == "wave" {
+                    var path = Path()
+                    for x in stride(from: CGFloat(0), through: size.width, by: 3) {
+                        let normalized = Double(x / max(size.width, 1))
+                        let wave = (sin(normalized * 18 + time * 2.4) + sin(normalized * 41 - time * 1.7) + 2) / 4
+                        let y = size.height * (0.5 + CGFloat(wave - 0.5) * 0.8 * amplitude)
+                        if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                    context.stroke(path, with: .color(Color.lumenViolet.opacity(0.9)), lineWidth: 2)
+                } else if style == "ribbon" {
+                    for index in 0..<24 {
+                        let phase = Double(index) * 0.52 + time * 1.9
+                        let wave = (sin(phase) + 1.0) / 2.0
+                        let radius = max(2, size.height * 0.16 * CGFloat(wave) * amplitude)
+                        let x = size.width * CGFloat(index) / 23
+                        let y = size.height * 0.5 + CGFloat(sin(phase * 1.4)) * size.height * 0.22
+                        let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+                        context.fill(Path(ellipseIn: rect), with: .color(Color.lumenMint.opacity(0.55)))
+                    }
+                } else {
+                    let bars = 48
+                    let gap: CGFloat = 2
+                    let barWidth = max(1, (size.width - gap * CGFloat(bars - 1)) / CGFloat(bars))
+                    for index in 0..<bars {
+                        let phase = Double(index) * 0.41 + time * 2.2
+                        let wave = (sin(phase) + sin(phase * 1.7 + 0.8) + 2.0) / 4.0
+                        let height = max(3, size.height * CGFloat(wave) * amplitude)
+                        let rect = CGRect(x: CGFloat(index) * (barWidth + gap), y: size.height - height, width: barWidth, height: height)
+                        context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(Color.lumenViolet.opacity(0.85)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func gameTimeContent(config: DeskpadModuleConfig) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let running = gameStartedAt != nil
+            let elapsed = gameTotal + (gameStartedAt.map { context.date.timeIntervalSince($0) } ?? 0)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(gameLabel(elapsed))
+                    .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(running ? Color.lumenCoral : Color.lumenInk)
+                Text(config.customTitle.isEmpty ? "未设置游戏" : config.customTitle)
+                    .font(.caption2).foregroundStyle(Color.lumenInkTertiary).lineLimit(1)
+                Text(client.gameRunning ? "已检测到游戏运行" : "等待游戏启动")
+                    .font(.system(size: 8))
+                    .foregroundStyle(client.gameRunning ? Color.lumenMint : Color.lumenInkTertiary)
+                HStack(spacing: 5) {
+                    Button(running ? "停止" : "开始") {
+                        if let start = gameStartedAt {
+                            gameTotal += context.date.timeIntervalSince(start)
+                            gameStartedAt = nil
+                        } else {
+                            gameStartedAt = context.date
+                        }
+                        UserDefaults.standard.set(gameTotal, forKey: "lumen.deskpad.game.total")
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(running ? Color.lumenCoral : Color.lumenMint)
+                    Button("清零") { gameStartedAt = nil; gameTotal = 0; UserDefaults.standard.set(0, forKey: "lumen.deskpad.game.total") }
+                        .font(.caption2)
+                }
+            }
+            .task(id: config.customTitle) {
+                while !Task.isCancelled {
+                    client.refreshGameStatus(exe: config.customTitle)
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                }
+            }
+            .onChange(of: client.gameRunning) { running in
+                if running, gameStartedAt == nil {
+                    gameStartedAt = Date()
+                } else if !running, let start = gameStartedAt {
+                    gameTotal += Date().timeIntervalSince(start)
+                    gameStartedAt = nil
+                    UserDefaults.standard.set(gameTotal, forKey: "lumen.deskpad.game.total")
+                }
+            }
+        }
+    }
+
+    private func gameLabel(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
     }
 
     // MARK: Shortcuts
@@ -1029,13 +1251,17 @@ struct DeskpadConsoleView: View {
     }
 
     private func saveSnippet() {
-        let text = clipboardDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        rememberSnippet(clipboardDraft)
+        showToast("片段已保存")
+    }
+
+    private func rememberSnippet(_ value: String) {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         snippets.removeAll { $0 == text }
         snippets.insert(text, at: 0)
-        snippets = Array(snippets.prefix(12))
+        snippets = Array(snippets.prefix(30))
         UserDefaults.standard.set(snippets, forKey: "lumen.deskpad.snippets")
-        showToast("片段已保存")
     }
 
     private func loadSnippets() {
@@ -1113,6 +1339,28 @@ private struct DeskpadAddModuleSheet: View {
                 } footer: {
                     Text("每个快捷方式都是独立模块，添加后可以单独拖动和调整大小。")
                 }
+                Section {
+                    ForEach(DeskpadShortcutPreset.all) { preset in
+                        Button {
+                            layout.addShortcut(preset)
+                        } label: {
+                            HStack {
+                                Image(systemName: preset.symbol)
+                                    .foregroundStyle(Color.lumenAccent(preset.color))
+                                    .frame(width: 26)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(preset.title).foregroundStyle(Color.lumenInk)
+                                    Text(preset.keys.uppercased()).font(.system(size: 9, design: .monospaced)).foregroundStyle(Color.lumenInkTertiary)
+                                }
+                                Spacer()
+                                Image(systemName: "plus.circle").foregroundStyle(Color.lumenAccent)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("预置快捷键 · 每个都是独立模块")
+                }
             }
             .navigationTitle("添加模块")
             .navigationBarTitleDisplayMode(.inline)
@@ -1148,8 +1396,39 @@ private struct DeskpadLayoutEditor: View {
                                     }
                                 }
                             }
+                            if config.kind == .shortcut {
+                                TextField("按钮文字", text: $config.customTitle)
+                                TextField("快捷键，例如 ctrl+c", text: $config.shortcutKeys)
+                                TextField("SF Symbol", text: $config.customSymbol)
+                                Picker("背景色", selection: $config.customColor) {
+                                    ForEach(["blue", "violet", "mint", "amber", "coral"], id: \.self) { key in
+                                        Text(key).tag(key)
+                                    }
+                                }
+                            }
+                            if config.kind == .inputKey {
+                                TextField("按键名，例如 A / 鼠标左键", text: $config.inputKey)
+                            }
+                            if config.kind == .gametime {
+                                TextField("游戏 exe 名称", text: $config.customTitle)
+                            }
+                            if config.kind == .visualizer {
+                                Picker("频谱风格", selection: $config.variant) {
+                                    Text("柱状").tag("bars")
+                                    Text("波形").tag("wave")
+                                    Text("光点").tag("ribbon")
+                                }
+                                .pickerStyle(.segmented)
+                            }
+                            if config.kind == .input || config.kind == .inputKey {
+                                Picker("刷新率", selection: $config.variant) {
+                                    Text("1 秒").tag("1")
+                                    Text("3 秒").tag("3")
+                                }
+                                .pickerStyle(.segmented)
+                            }
                             HStack {
-                                Stepper("宽度 \(config.width)", value: $config.width, in: 1...6)
+                                Stepper("宽度 \(config.width)", value: $config.width, in: 1...12)
                                 Stepper("高度 \(config.height)", value: $config.height, in: 1...4)
                             }
                             .font(.caption)
@@ -1492,6 +1771,32 @@ private struct DeskpadMacroEditor: View {
                         dismiss()
                     }
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Ambient background
+
+private struct DeskpadAmbientBackground: View {
+    let style: String
+
+    var body: some View {
+        if style == "none" {
+            Color.clear
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                let angle = context.date.timeIntervalSinceReferenceDate * (style == "rgb" ? 0.7 : 0.25)
+                AngularGradient(
+                    colors: style == "rgb"
+                        ? [.red, .orange, .green, .cyan, .blue, .purple, .red]
+                        : [Color.lumenViolet, Color.lumenMint, Color.lumenAccent, Color.lumenViolet],
+                    center: .center,
+                    angle: .degrees(angle)
+                )
+                .blur(radius: style == "rgb" ? 70 : 95)
+                .opacity(style == "rgb" ? 0.28 : 0.18)
+                .scaleEffect(1.35)
             }
         }
     }
