@@ -78,6 +78,8 @@ struct RouteDestination: View {
             CinelifeView()
         case .magicCards:
             MagicCardsView()
+        case .deskpad:
+            DeskpadHomeView()
         case .skillAssistant:
             SkillAssistantView()
         case .skillDetail(let skill):

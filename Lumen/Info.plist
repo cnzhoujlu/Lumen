@@ -27,13 +27,20 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.productivity</string>
     <key>NSCameraUsageDescription</key>
-    <string>拍摄或扫描错题、作业截图，用于本地文字识别。</string>
+    <string>拍摄或扫描错题、作业截图，以及 Deskpad 配对二维码，用于本地文字识别或局域网连接。</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>录制语音提醒备注。</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>把生成的错题试卷 PDF 保存到相册或文件。</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>选择照片以识别作业、导入错题图片。</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Deskpad 通过局域网连接你的 Windows 电脑，用于扫码配对与本地控制。</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>UIApplicationSupportsIndirectInputEvents</key>

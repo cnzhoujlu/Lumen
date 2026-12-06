@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumen Deskpad Connect</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">L</div>
+      <div>
+        <strong>Lumen</strong>
+        <span>Deskpad Connect</span>
+      </div>
+    </div>
+    <div class="side-label">连接状态</div>
+    <div class="status-pill" id="statusPill"><i></i><span id="statusText">等待手机连接</span></div>
+    <nav class="side-nav">
+      <button class="nav-item active"><span>⌂</span>连接控制台</button>
+      <button class="nav-item" disabled><span>▦</span>场景与布局</button>
+      <button class="nav-item" disabled><span>⚙</span>权限与设置</button>
+    </nav>
+    <div class="side-foot">
+      <div class="tiny">仅局域网 · 不上传云端</div>
+      <div class="tiny">Protocol 1 · Windows</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div>
+        <div class="eyebrow">LOCAL CONTROL BRIDGE</div>
+        <h1>把手机变成你的桌面控制台。</h1>
+        <p class="sub">用 Lumen iOS App 扫描右侧二维码，连接这台电脑。</p>
+      </div>
+      <div class="win-caption">Lumen Deskpad Connect <span>1.0</span></div>
+    </header>
+
+    <section class="grid">
+      <article class="card hero-card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">PAIR DEVICE</div>
+            <h2>扫描二维码连接</h2>
+          </div>
+          <button class="icon-button" id="refresh" title="刷新配对码">↻</button>
+        </div>
+        <div class="qr-wrap">
+          <div id="qrcode" class="qr"></div>
+          <div class="qr-glow"></div>
+        </div>
+        <div class="pair-url" id="pairUrl">正在启动本地服务…</div>
+        <div class="steps">
+          <div><b>01</b><span>打开 Lumen → 工具箱 → Deskpad</span></div>
+          <div><b>02</b><span>点击「扫描电脑二维码」</span></div>
+          <div><b>03</b><span>扫描后自动检查连接并进入控制台</span></div>
+        </div>
+      </article>
+
+      <div class="right-column">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">THIS COMPUTER</div>
+              <h2>局域网信息</h2>
+            </div>
+            <span class="live-dot"></span>
+          </div>
+          <div class="kv"><span>设备名称</span><strong>Lumen Deskpad Connect</strong></div>
+          <div class="kv"><span>局域网地址</span><strong id="host">—</strong></div>
+          <div class="kv"><span>控制端口</span><strong id="port">—</strong></div>
+          <div class="kv"><span>协议版本</span><strong>Deskpad Protocol 1</strong></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">CONNECTED</div>
+              <h2>已连接设备</h2>
+            </div>
+            <span class="count" id="count">0</span>
+          </div>
+          <div id="devices" class="devices empty">
+            <div class="empty-device">还没有设备连接</div>
+          </div>
+          <button class="danger-link" id="disconnect">断开所有设备</button>
+        </article>
+
+        <article class="card notice">
+          <div class="notice-icon">!</div>
+          <div>
+            <strong>首次使用 Windows 权限</strong>
+            <p>快捷键、窗口控制与截图需要允许 Lumen Deskpad Connect 控制此电脑。音量与媒体键通常无需额外设置。</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="modules-preview">
+      <div class="eyebrow">READY FOR YOUR PHONE</div>
+      <div class="module-row">
+        <div class="module-chip"><b>◐</b>音量</div>
+        <div class="module-chip"><b>⏯</b>播放控制</div>
+        <div class="module-chip"><b>⌘</b>快捷键</div>
+        <div class="module-chip"><b>⧉</b>剪切板</div>
+        <div class="module-chip"><b>↗</b>快速打开</div>
+        <div class="module-chip"><b>⌂</b>系统操作</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="../vendor/qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

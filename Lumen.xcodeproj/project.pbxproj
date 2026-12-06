@@ -95,6 +95,26 @@
 			isa = PBXBuildFile;
 			fileRef = BE3A72EA7D90EE12FA22AC43 /* CourseSettingsView.swift */;
 		};
+		8212E92EE3B1D29CA146E003 /* DeskpadClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 93A06A5386B933A9D2077503 /* DeskpadClient.swift */;
+		};
+		E2331D7F34EB8A6903E71D8F /* DeskpadConsoleView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 816D6D1205E467856AC8C496 /* DeskpadConsoleView.swift */;
+		};
+		B2F09550BADEF722326C6B14 /* DeskpadHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F32CBF81AA944AFA8F5FD9F8 /* DeskpadHomeView.swift */;
+		};
+		A8B67249C02A89BF030E9B88 /* DeskpadModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F0592B59E4990625DA536C25 /* DeskpadModels.swift */;
+		};
+		FD2A60FB71EF1D051B000727 /* DeskpadScannerView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 469C51B8E3977445CC9EBE6E /* DeskpadScannerView.swift */;
+		};
 		003620F4722A57947E4E06E6 /* DeveloperPreviewView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = BB8A31F9A4209F981A15968E /* DeveloperPreviewView.swift */;
@@ -485,6 +505,36 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "CourseSettingsView.swift";
+			sourceTree = "<group>";
+		};
+		93A06A5386B933A9D2077503 /* DeskpadClient.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DeskpadClient.swift";
+			sourceTree = "<group>";
+		};
+		816D6D1205E467856AC8C496 /* DeskpadConsoleView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DeskpadConsoleView.swift";
+			sourceTree = "<group>";
+		};
+		F32CBF81AA944AFA8F5FD9F8 /* DeskpadHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DeskpadHomeView.swift";
+			sourceTree = "<group>";
+		};
+		F0592B59E4990625DA536C25 /* DeskpadModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DeskpadModels.swift";
+			sourceTree = "<group>";
+		};
+		469C51B8E3977445CC9EBE6E /* DeskpadScannerView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "DeskpadScannerView.swift";
 			sourceTree = "<group>";
 		};
 		BB8A31F9A4209F981A15968E /* DeveloperPreviewView.swift */ = {
@@ -937,6 +987,19 @@
 			path = "Courses";
 			sourceTree = "<group>";
 		};
+		1BB763F06014E21859887B6A /* Deskpad */ = {
+			isa = PBXGroup;
+			children = (
+				93A06A5386B933A9D2077503,
+				816D6D1205E467856AC8C496,
+				F32CBF81AA944AFA8F5FD9F8,
+				F0592B59E4990625DA536C25,
+				469C51B8E3977445CC9EBE6E,
+			);
+			name = Deskpad;
+			path = "Deskpad";
+			sourceTree = "<group>";
+		};
 		2253F149C94CCF1171068D41 /* Developer */ = {
 			isa = PBXGroup;
 			children = (
@@ -1153,6 +1216,7 @@
 				C2FF6149F3CCD9457D7222EA,
 				F20EB0C3B11DC2DA3A28A9FB,
 				632309229C86663F63C43631,
+				1BB763F06014E21859887B6A,
 				2253F149C94CCF1171068D41,
 				B4ABA6BE05FBE289CFD53079,
 				9AFD458F4B708DC14A2A55BD,
@@ -1416,6 +1480,11 @@
 				402BB201A52025E63EAC5A52,
 				FD8B744C9B12375AF397C651,
 				9B0C129DEEE4A8009EA4716D,
+				8212E92EE3B1D29CA146E003,
+				E2331D7F34EB8A6903E71D8F,
+				B2F09550BADEF722326C6B14,
+				A8B67249C02A89BF030E9B88,
+				FD2A60FB71EF1D051B000727,
 				003620F4722A57947E4E06E6,
 				B7D1D35AF5B2E79AA349E065,
 				4F7D2824674E3EDD0E4A8670,

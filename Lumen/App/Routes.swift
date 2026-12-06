@@ -56,6 +56,7 @@ enum Route: Hashable {
     case magicCards
     case skillAssistant
     case skillDetail(SkillItem)
+    case deskpad
 
     // Account
     case account

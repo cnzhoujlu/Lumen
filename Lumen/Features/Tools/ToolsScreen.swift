@@ -85,6 +85,48 @@ struct ToolsScreen: View {
                 }
                 .buttonStyle(.plain)
 
+                NavigationLink(value: Route.deskpad) {
+                    HStack(spacing: LumenSpacing.md) {
+                        Image(systemName: "desktopcomputer")
+                            .font(.system(size: 23, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 54, height: 54)
+                            .background(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(LinearGradient(colors: [Color.lumenMint, Color.lumenAccent], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            )
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text("Deskpad")
+                                    .font(.headline)
+                                    .foregroundStyle(Color.lumenInk)
+                                Text("Windows")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.lumenMint.opacity(0.15)))
+                                    .foregroundStyle(Color.lumenMint)
+                            }
+                            Text("扫码把手机变成电脑横屏控制台")
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    .padding(LumenSpacing.lg)
+                    .background(
+                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                            .fill(Color.lumenSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+
                 LazyVGrid(columns: columns, spacing: LumenSpacing.md) {
                     ToolTile(
                         title: "错题本",
