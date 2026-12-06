@@ -5,6 +5,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { clipboard, shell, desktopCapturer } = require('electron');
+const audio = require('./audio');
+const mediaInfo = require('./media');
 
 const state = {
   volume: 50,
@@ -235,20 +237,24 @@ async function focusedTitle() {
   return result.title || '';
 }
 
+function sensitiveApp(title) {
+  return /1password|bitwarden|keepass|lastpass|密码|password|银行|bank|支付|payment|wallet|密钥|keychain/i.test(title);
+}
+
+async function clipboardRead() {
+  const foreground = await focusedTitle();
+  if (sensitiveApp(foreground)) {
+    return {
+      text: '',
+      sensitive: true,
+      reason: `当前前台窗口被识别为敏感应用：${foreground}`
+    };
+  }
+  return { text: clipboard.readText(), sensitive: false };
+}
+
 async function audioSessions() {
-  const output = await runPowerShell(
-    'Get-Process | Where-Object { $_.MainWindowTitle -ne "" } | Select-Object -First 8 Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress'
-  );
-  const parsed = output ? JSON.parse(output) : [];
-  const rows = Array.isArray(parsed) ? parsed : [parsed];
-  return {
-    devices: [{ id: 'default', name: '系统默认输出' }],
-    sessions: rows.map((row) => ({
-      id: String(row.Id),
-      name: String(row.ProcessName || row.MainWindowTitle || '应用'),
-      volume: 50
-    }))
-  };
+  return await audio.sessions();
 }
 
 async function execute(command, payload = {}) {
@@ -256,7 +262,7 @@ async function execute(command, payload = {}) {
     case 'ping':
       return { pong: Date.now() };
     case 'clipboard.read':
-      return { text: clipboard.readText() };
+      return await clipboardRead();
     case 'clipboard.write':
       clipboard.writeText(String(payload.text || ''));
       return { ok: true };
@@ -269,13 +275,14 @@ async function execute(command, payload = {}) {
     case 'media':
       return await media(payload.action);
     case 'media.info': {
-      const title = await focusedTitle();
-      return { title, artist: '', progress: 0, duration: 0, playing: state.playing };
+      const info = await mediaInfo.info();
+      state.playing = Boolean(info.playing);
+      return info;
     }
     case 'audio.sessions':
       return await audioSessions();
     case 'audio.setApp':
-      return { id: payload.id, volume: payload.volume };
+      return await audio.setApp(payload.id, payload.volume);
     case 'audio.setDevice':
       return { id: payload.id };
     case 'audio.group':

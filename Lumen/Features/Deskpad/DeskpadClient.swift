@@ -22,6 +22,7 @@ final class DeskpadClient: ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var isPlaying = false
     @Published private(set) var clipboardText = ""
+    @Published private(set) var clipboardSensitive = false
     @Published private(set) var capabilities: [String] = []
     @Published private(set) var lastError: String?
     @Published private(set) var computerName = ""
@@ -168,6 +169,7 @@ final class DeskpadClient: ObservableObject {
                 nowPlayingArtist = result["artist"] as? String ?? ""
                 mediaProgress = (result["progress"] as? Double) ?? 0
                 mediaDuration = (result["duration"] as? Double) ?? 0
+                if let playing = result["playing"] as? Bool { isPlaying = playing }
             } catch {
                 lastError = (error as? LocalizedError)?.errorDescription ?? "读取播放信息失败"
             }
@@ -225,6 +227,13 @@ final class DeskpadClient: ObservableObject {
     func requestClipboard() async -> String? {
         do {
             let result = try await request(command: "clipboard.read")
+            if result["sensitive"] as? Bool == true {
+                clipboardSensitive = true
+                clipboardText = ""
+                lastError = result["reason"] as? String ?? "检测到敏感应用，已阻止读取剪切板"
+                return nil
+            }
+            clipboardSensitive = false
             if let text = result["text"] as? String {
                 clipboardText = text
                 return text

@@ -11,6 +11,7 @@ struct DeskpadConsoleView: View {
     @StateObject private var layout = DeskpadLayoutStore.shared
     @StateObject private var quick = DeskpadQuickStore.shared
     @StateObject private var presets = DeskpadPresetStore.shared
+    @StateObject private var macros = DeskpadMacroStore.shared
 
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
     @Query(sort: \Exam.date) private var exams: [Exam]
@@ -23,6 +24,7 @@ struct DeskpadConsoleView: View {
     @State private var showSavePreset = false
     @State private var showShortcutLibrary = false
     @State private var showAudioDetail = false
+    @State private var showMacroEditor = false
     @State private var presetName = ""
     @State private var clipboardDraft = ""
     @State private var snippets: [String] = []
@@ -70,6 +72,9 @@ struct DeskpadConsoleView: View {
             client.refreshMedia()
             client.refreshFocusedApp()
             loadSnippets()
+            for macro in macros.macros where macro.autoRun {
+                Task { await runMacro(macro) }
+            }
         }
         .onDisappear {
             UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
@@ -105,6 +110,10 @@ struct DeskpadConsoleView: View {
         }
         .sheet(isPresented: $showAudioDetail) {
             DeskpadAudioDetailView(client: client)
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showMacroEditor) {
+            DeskpadMacroEditor(store: macros)
                 .presentationDetents([.medium, .large])
         }
         .overlay(alignment: .bottom) {
@@ -410,6 +419,7 @@ struct DeskpadConsoleView: View {
         case .agenda: agendaContent
         case .assignments: assignmentsContent
         case .exams: examsContent
+        case .macros: macrosContent
         }
     }
 
@@ -583,6 +593,9 @@ struct DeskpadConsoleView: View {
                         if let text = await client.requestClipboard() {
                             clipboardDraft = text
                             showToast("已读取电脑剪切板")
+                        } else if client.clipboardSensitive {
+                            clipboardDraft = ""
+                            showToast("敏感应用：已阻止读取剪切板")
                         }
                     }
                 }
@@ -837,7 +850,61 @@ struct DeskpadConsoleView: View {
         }
     }
 
-    // MARK: Helpers
+    private var macrosContent: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if macros.macros.isEmpty {
+                Text("还没有宏，创建一串操作后一键执行")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkTertiary)
+            } else {
+                ForEach(macros.macros.prefix(4)) { macro in
+                    HStack(spacing: 5) {
+                        Button {
+                            haptic()
+                            Task { await runMacro(macro) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: macro.autoRun ? "bolt.badge.clock.fill" : "bolt.fill")
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text(macro.name).font(.caption2.weight(.semibold)).lineLimit(1)
+                                Spacer()
+                                Text("\(macro.steps.count) 步").font(.system(size: 8)).foregroundStyle(Color.lumenInkTertiary)
+                            }
+                            .foregroundStyle(Color.lumenInk)
+                            .frame(maxWidth: .infinity, minHeight: 27)
+                            .padding(.horizontal, 7)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.lumenSurfaceAlt))
+                        }
+                        .buttonStyle(DeskpadPressStyle())
+                    }
+                }
+            }
+            Button { haptic(); showMacroEditor = true } label: {
+                Label("编辑宏", systemImage: "plus")
+                    .font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.lumenAccent)
+        }
+    }
+
+    private func runMacro(_ macro: DeskpadMacro) async {
+        for step in macro.steps {
+            switch step.kind {
+            case .shortcut: client.shortcut(step.value)
+            case .launch: client.launch(step.value)
+            case .media: client.media(step.value)
+            case .system: client.system(step.value)
+            case .clipboard: client.setClipboard(step.value)
+            case .delay: break
+            }
+            let delay = max(step.delay, step.kind == .delay ? (Double(step.value) ?? 0) : 0)
+            if delay > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+        }
+        showToast("宏「\(macro.name)」执行完成")
+    }
 
     private func mediaButton(_ symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         Button { haptic(); action() } label: {
@@ -1259,6 +1326,85 @@ private struct DeskpadQuickEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
+            }
+        }
+    }
+}
+
+// MARK: - Macro editor
+
+private struct DeskpadMacroEditor: View {
+    @ObservedObject var store: DeskpadMacroStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var newName = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("新建宏") {
+                    HStack {
+                        TextField("例如：打开浏览器并复制链接", text: $newName)
+                        Button("添加") {
+                            let name = newName.trimmingCharacters(in: .whitespaces)
+                            guard !name.isEmpty else { return }
+                            store.macros.append(DeskpadMacro(name: name, steps: [
+                                DeskpadMacroStep(kind: .shortcut, value: "ctrl+c", delay: 0.3)
+                            ]))
+                            newName = ""
+                        }
+                    }
+                }
+                Section("宏") {
+                    ForEach($store.macros) { $macro in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                TextField("名称", text: $macro.name)
+                                Toggle("连接后自动执行", isOn: $macro.autoRun)
+                                    .labelsHidden()
+                            }
+                            ForEach($macro.steps) { $step in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Picker("动作", selection: $step.kind) {
+                                        ForEach(DeskpadMacroStepKind.allCases) { kind in
+                                            Text(kind.title).tag(kind)
+                                        }
+                                    }
+                                    .pickerStyle(.menu)
+                                    TextField("值：快捷键/路径/播放动作/系统动作", text: $step.value)
+                                        .font(.caption)
+                                    HStack {
+                                        Text("执行后等待").font(.caption2)
+                                        Slider(value: $step.delay, in: 0...5, step: 0.1)
+                                        Text(String(format: "%.1fs", step.delay)).font(.caption2).frame(width: 36)
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .onDelete { indexes in
+                                macro.steps.remove(atOffsets: indexes)
+                            }
+                            Button {
+                                macro.steps.append(DeskpadMacroStep(kind: .shortcut, value: "ctrl+c", delay: 0.3))
+                            } label: {
+                                Label("添加步骤", systemImage: "plus")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.lumenAccent)
+                        }
+                    }
+                    .onDelete { store.macros.remove(atOffsets: $0) }
+                }
+            }
+            .navigationTitle("宏与自动化")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") {
+                        store.save()
+                        dismiss()
+                    }
+                }
             }
         }
     }

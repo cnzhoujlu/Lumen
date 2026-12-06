@@ -61,6 +61,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     case agenda
     case assignments
     case exams
+    case macros
 
     var id: String { rawValue }
 
@@ -79,6 +80,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .agenda: return "日程"
         case .assignments: return "作业"
         case .exams: return "考试"
+        case .macros: return "宏与自动化"
         }
     }
 
@@ -97,6 +99,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .agenda: return "今天与接下来"
         case .assignments: return "未完成作业"
         case .exams: return "即将到来的考试"
+        case .macros: return "一串操作，一键执行"
         }
     }
 
@@ -115,6 +118,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .agenda: return "calendar"
         case .assignments: return "checklist"
         case .exams: return "graduationcap.fill"
+        case .macros: return "bolt.fill"
         }
     }
 
@@ -133,6 +137,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .agenda: return .lumenAccent
         case .assignments: return .lumenAmber
         case .exams: return .lumenMint
+        case .macros: return .lumenViolet
         }
     }
 
@@ -355,6 +360,67 @@ final class DeskpadPresetStore: ObservableObject {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(presets) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+// MARK: - Quick launch
+
+enum DeskpadMacroStepKind: String, Codable, CaseIterable, Identifiable {
+    case shortcut
+    case launch
+    case media
+    case delay
+    case system
+    case clipboard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .shortcut: return "快捷键"
+        case .launch: return "打开"
+        case .media: return "播放"
+        case .delay: return "等待"
+        case .system: return "系统"
+        case .clipboard: return "写入剪切板"
+        }
+    }
+}
+
+struct DeskpadMacroStep: Codable, Identifiable, Equatable {
+    var id = UUID().uuidString
+    var kind: DeskpadMacroStepKind
+    var value: String
+    var delay: Double
+}
+
+struct DeskpadMacro: Codable, Identifiable, Equatable {
+    var id = UUID().uuidString
+    var name: String
+    var steps: [DeskpadMacroStep]
+    var autoRun: Bool = false
+}
+
+@MainActor
+final class DeskpadMacroStore: ObservableObject {
+    static let shared = DeskpadMacroStore()
+    @Published var macros: [DeskpadMacro] {
+        didSet { save() }
+    }
+    private let key = "lumen.deskpad.macros.v1"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode([DeskpadMacro].self, from: data) {
+            macros = decoded
+        } else {
+            macros = []
+        }
+    }
+
+    func save() {
+        guard let data = try? JSONEncoder().encode(macros) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
 }
