@@ -34,18 +34,19 @@ struct DeskpadConsoleView: View {
     @State private var timerEnd: Date?
     @State private var timerRemaining: Int = 25 * 60
     @State private var timerRunning = false
+    @State private var dragOffsets: [String: CGSize] = [:]
+    @State private var dragStart: [String: (Int, Int)] = [:]
+    @State private var resizeOffsets: [String: CGSize] = [:]
 
     private var isPad: Bool { horizontalSizeClass == .regular }
-    private var columnCount: Int { isPad ? 6 : 4 }
+    private var columnCount: Int { 6 }
+    private var rowHeight: CGFloat { isPad ? 104 : 86 }
+    private var gridGap: CGFloat { 8 }
 
     private var visibleModules: [DeskpadModuleConfig] {
         layout.visible.filter { config in
-            config.id != .presentation || client.presentationAvailable || config.variant == "force"
+            config.kind != .presentation || client.presentationAvailable || config.variant == "force"
         }
-    }
-
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: columnCount)
     }
 
     var body: some View {
@@ -342,34 +343,99 @@ struct DeskpadConsoleView: View {
     // MARK: Grid
 
     private var grid: some View {
-        ScrollView {
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(visibleModules) { config in
-                    moduleCard(config)
-                        .gridCellColumns(min(config.size.columns, columnCount))
-                        .onDrag {
-                            NSItemProvider(object: config.id.rawValue as NSString)
-                        }
-                        .onDrop(of: [.text], delegate: DeskpadModuleDropDelegate(target: config, layout: layout))
+        GeometryReader { proxy in
+            let cell = (proxy.size.width - gridGap * 5) / 6
+            let totalHeight = CGFloat(layout.rowCount) * (rowHeight + gridGap) + 40
+            ScrollView {
+                ZStack(alignment: .topLeading) {
+                    ForEach(visibleModules) { config in
+                        let drag = dragOffsets[config.id] ?? .zero
+                        let resize = resizeOffsets[config.id] ?? .zero
+                        let width = max(cell * CGFloat(config.width) + gridGap * CGFloat(config.width - 1) + resize.width, 80)
+                        let height = max(rowHeight * CGFloat(config.height) + gridGap * CGFloat(config.height - 1) + resize.height, 64)
+                        moduleCard(config)
+                            .frame(width: width, height: height, alignment: .topLeading)
+                            .offset(
+                                x: CGFloat(config.column) * (cell + gridGap) + drag.width,
+                                y: CGFloat(config.row) * (rowHeight + gridGap) + drag.height
+                            )
+                            .zIndex(drag == .zero ? 1 : 10)
+                            .overlay(alignment: .topTrailing) {
+                                dragHandle(config: config, cell: cell)
+                            }
+                            .overlay(alignment: .bottomTrailing) {
+                                resizeHandle(config: config, cell: cell)
+                            }
+                    }
                 }
+                .frame(height: totalHeight, alignment: .topLeading)
+                .padding(.horizontal, LumenSpacing.md)
             }
-            .padding(.horizontal, LumenSpacing.md)
-            .padding(.bottom, 20)
-            .padding(.top, 2)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+        .frame(height: CGFloat(layout.rowCount) * (rowHeight + gridGap) + 40)
+    }
+
+    private func dragHandle(config: DeskpadModuleConfig, cell: CGFloat) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(Color.lumenInkTertiary)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        dragOffsets[config.id] = value.translation
+                    }
+                    .onEnded { value in
+                        let stepX = cell + gridGap
+                        let stepY = rowHeight + gridGap
+                        let targetColumn = config.column + Int((value.translation.width / stepX).rounded())
+                        let targetRow = config.row + Int((value.translation.height / stepY).rounded())
+                        withAnimation(.snappy) {
+                            layout.move(config.id, toColumn: max(0, targetColumn), row: max(0, targetRow))
+                            dragOffsets[config.id] = .zero
+                        }
+                        haptic()
+                    }
+            )
+    }
+
+    private func resizeHandle(config: DeskpadModuleConfig, cell: CGFloat) -> some View {
+        Image(systemName: "arrow.down.right")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Color.lumenInkTertiary)
+            .frame(width: 26, height: 26)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        resizeOffsets[config.id] = value.translation
+                    }
+                    .onEnded { value in
+                        let stepX = cell + gridGap
+                        let stepY = rowHeight + gridGap
+                        let newWidth = config.width + Int((value.translation.width / stepX).rounded())
+                        let newHeight = config.height + Int((value.translation.height / stepY).rounded())
+                        withAnimation(.snappy) {
+                            layout.resize(config.id, width: newWidth, height: newHeight)
+                            resizeOffsets[config.id] = .zero
+                        }
+                        haptic()
+                    }
+            )
     }
 
     @ViewBuilder
     private func moduleCard(_ config: DeskpadModuleConfig) -> some View {
-        let module = config.id
+        let module = config.kind
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 Image(systemName: module.symbol)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(module.tint)
                 Text(module.title)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Color.lumenInkSecondary)
                 Spacer(minLength: 0)
                 if module == .connection {
@@ -389,28 +455,31 @@ struct DeskpadConsoleView: View {
                 }
             }
             moduleContent(module, config: config)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(11)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(Color.lumenSurface)
                 .shadow(color: .black.opacity(0.035), radius: 8, y: 3)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .dynamicTypeSize(.large)
     }
 
     @ViewBuilder
     private func moduleContent(_ module: DeskpadModule, config: DeskpadModuleConfig) -> some View {
         switch module {
         case .connection: connectionContent
-        case .volume: volumeContent(size: config.size)
+        case .volume: volumeContent(width: config.width)
         case .media: mediaContent
         case .clipboard: clipboardContent
-        case .launch: launchContent
+        case .launch: shortcutContent(config: config)
         case .shortcuts: shortcutsContent
         case .system: systemContent
         case .presentation: presentationContent
@@ -452,7 +521,9 @@ struct DeskpadConsoleView: View {
     // MARK: Volume
 
     @ViewBuilder
-    private func volumeContent(size: DeskpadModuleSize) -> some View {
+    private func volumeContent(width: Int) -> some View {
+        let compact = width <= 2
+        let detailed = width >= 4
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 5) {
                 Image(systemName: client.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -472,26 +543,23 @@ struct DeskpadConsoleView: View {
                 .foregroundStyle(Color.lumenViolet)
             }
 
-            if size != .small {
-                Menu {
-                    ForEach(client.audioDevices) { device in
-                        Button(device.name) { client.selectAudioDevice(device.id) }
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "hifispeaker")
-                        Text(client.outputDevice)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.up.chevron.down")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(Color.lumenInkSecondary)
+            Menu {
+                ForEach(client.audioDevices) { device in
+                    Button(device.name) { client.selectAudioDevice(device.id) }
                 }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "hifispeaker")
+                    Text(client.outputDevice).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down")
+                }
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkSecondary)
             }
 
-            if size == .medium || size == .wide || size == .large {
-                let apps = size == .large ? client.audioSessions : Array(client.audioSessions.prefix(3))
+            if !compact {
+                let apps = detailed ? client.audioSessions : Array(client.audioSessions.prefix(3))
                 if apps.isEmpty {
                     Text("没有检测到正在发声的应用")
                         .font(.caption2)
@@ -503,7 +571,7 @@ struct DeskpadConsoleView: View {
                                 .font(.system(size: 9, weight: .medium))
                                 .foregroundStyle(Color.lumenInkSecondary)
                                 .lineLimit(1)
-                                .frame(width: 62, alignment: .leading)
+                                .frame(width: 60, alignment: .leading)
                             Slider(value: Binding(get: { app.volume }, set: { client.setAppVolume(app.id, volume: $0) }), in: 0...100)
                                 .tint(app.color)
                             Text("\(Int(app.volume))")
@@ -512,23 +580,6 @@ struct DeskpadConsoleView: View {
                                 .frame(width: 18)
                         }
                     }
-                }
-            }
-
-            if size == .small {
-                Menu {
-                    ForEach(client.audioDevices) { device in
-                        Button(device.name) { client.selectAudioDevice(device.id) }
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "hifispeaker")
-                        Text(client.outputDevice).lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.up.chevron.down")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(Color.lumenInkSecondary)
                 }
             }
         }
@@ -631,35 +682,34 @@ struct DeskpadConsoleView: View {
 
     // MARK: Quick launch
 
-    private var launchContent: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
-                ForEach(quick.items.prefix(8)) { item in
-                    Button {
-                        haptic()
-                        client.launch(item.target)
-                    } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: item.symbol)
-                                .font(.system(size: item.isLarge ? 18 : 13, weight: .semibold))
-                            Text(item.title)
-                                .font(.system(size: 8, weight: .semibold))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: item.isLarge ? 56 : 42)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9)
-                                .fill(Color.lumenAccent(item.colorKey))
-                        )
+    private func shortcutContent(config: DeskpadModuleConfig) -> some View {
+        let item = quick.items.first(where: { $0.id == config.shortcutID }) ?? quick.items.first
+        return VStack(alignment: .leading, spacing: 6) {
+            if let item {
+                Button {
+                    haptic()
+                    client.launch(item.target)
+                } label: {
+                    VStack(spacing: 7) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 25, weight: .semibold))
+                        Text(item.title)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(DeskpadPressStyle())
-                    .gridCellColumns(item.isLarge ? 2 : 1)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(Color.lumenAccent(item.colorKey))
+                    )
                 }
+                .buttonStyle(DeskpadPressStyle())
+            } else {
+                Text("还没有快捷方式").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
             }
-            .gridCellColumns(1)
             Button { haptic(); showQuickEditor = true } label: {
-                Label("编辑方块", systemImage: "plus")
+                Label("编辑快捷方式", systemImage: "plus")
                     .font(.caption2.weight(.semibold))
             }
             .buttonStyle(.plain)
@@ -1010,29 +1060,59 @@ struct DeskpadConsoleView: View {
 
 private struct DeskpadAddModuleSheet: View {
     @ObservedObject var layout: DeskpadLayoutStore
+    @StateObject private var quick = DeskpadQuickStore.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(DeskpadModule.allCases) { module in
-                let exists = layout.modules.contains(where: { $0.id == module })
-                Button {
-                    if exists { layout.remove(module) } else { layout.add(module) }
-                } label: {
-                    HStack {
-                        Image(systemName: module.symbol)
-                            .foregroundStyle(module.tint)
-                            .frame(width: 26)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(module.title).foregroundStyle(Color.lumenInk)
-                            Text(module.subtitle).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            List {
+                Section("模块") {
+                    ForEach(DeskpadModule.allCases.filter { $0 != .launch }) { module in
+                        let existing = layout.modules.first(where: { $0.kind == module })
+                        Button {
+                            if let existing { layout.remove(existing.id) } else { layout.add(module) }
+                        } label: {
+                            HStack {
+                                Image(systemName: module.symbol).foregroundStyle(module.tint).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(module.title).foregroundStyle(Color.lumenInk)
+                                    Text(module.subtitle).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                                }
+                                Spacer()
+                                Image(systemName: existing != nil ? "checkmark.circle.fill" : "plus.circle")
+                                    .foregroundStyle(existing != nil ? Color.lumenAccent : Color.lumenInkTertiary)
+                            }
                         }
-                        Spacer()
-                        Image(systemName: exists ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(exists ? Color.lumenAccent : Color.lumenInkTertiary)
+                        .buttonStyle(.plain)
                     }
                 }
-                .buttonStyle(.plain)
+                Section {
+                    ForEach(quick.items) { item in
+                        Button {
+                            layout.add(.launch, shortcutID: item.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: item.symbol).foregroundStyle(Color.lumenAccent(item.colorKey)).frame(width: 26)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.title).foregroundStyle(Color.lumenInk)
+                                    Text("独立快捷方式模块").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                                }
+                                Spacer()
+                                Image(systemName: "plus.circle").foregroundStyle(Color.lumenAccent)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label("先编辑快捷方式库", systemImage: "square.grid.2x2")
+                    }
+                } header: {
+                    Text("快捷方式 · 可无限添加")
+                } footer: {
+                    Text("每个快捷方式都是独立模块，添加后可以单独拖动和调整大小。")
+                }
             }
             .navigationTitle("添加模块")
             .navigationBarTitleDisplayMode(.inline)
@@ -1045,6 +1125,7 @@ private struct DeskpadAddModuleSheet: View {
 
 private struct DeskpadLayoutEditor: View {
     @ObservedObject var layout: DeskpadLayoutStore
+    @StateObject private var quick = DeskpadQuickStore.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -1054,33 +1135,39 @@ private struct DeskpadLayoutEditor: View {
                     ForEach($layout.modules) { $config in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Image(systemName: config.id.symbol).foregroundStyle(config.id.tint)
-                                Text(config.id.title).font(.subheadline.weight(.semibold))
+                                Image(systemName: config.kind.symbol).foregroundStyle(config.kind.tint)
+                                Text(config.kind.title).font(.subheadline.weight(.semibold))
                                 Spacer()
                                 Toggle("", isOn: $config.enabled).labelsHidden()
                             }
-                            Picker("大小", selection: $config.size) {
-                                ForEach(DeskpadModuleSize.allCases) { size in
-                                    Text(size.title).tag(size)
+                            if config.kind == .launch {
+                                Picker("快捷方式", selection: $config.shortcutID) {
+                                    Text("未选择").tag(String?.none)
+                                    ForEach(quick.items) { item in
+                                        Text(item.title).tag(Optional(item.id))
+                                    }
                                 }
                             }
-                            .pickerStyle(.segmented)
-                            if config.id == .presentation {
+                            HStack {
+                                Stepper("宽度 \(config.width)", value: $config.width, in: 1...6)
+                                Stepper("高度 \(config.height)", value: $config.height, in: 1...4)
+                            }
+                            .font(.caption)
+                            if config.kind == .presentation {
                                 Toggle("没有 PPT 时也固定显示", isOn: $config.forcePresentation)
-                                .font(.caption)
+                                    .font(.caption)
                             }
                         }
                     }
-                    .onMove { layout.modules.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { layout.modules.remove(atOffsets: $0) }
                 } footer: {
-                    Text("拖动排序。模块也可以直接在控制台上长按拖动。")
+                    Text("模块位置可以直接在控制台拖动。这里可以调整精确宽高和删除模块。")
                 }
             }
             .navigationTitle("模块与尺寸")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { EditButton() }
             }
         }
     }
@@ -1407,27 +1494,5 @@ private struct DeskpadMacroEditor: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - Drag & drop
-
-private struct DeskpadModuleDropDelegate: DropDelegate {
-    let target: DeskpadModuleConfig
-    let layout: DeskpadLayoutStore
-
-    func performDrop(info: DropInfo) -> Bool {
-        guard let source = info.itemProviders(for: [.text]).first else { return false }
-        source.loadObject(ofClass: NSString.self) { value, _ in
-            guard let raw = value as? String, let module = DeskpadModule(rawValue: raw) else { return }
-            Task { @MainActor in
-                guard let from = layout.modules.firstIndex(where: { $0.id == module }),
-                      let to = layout.modules.firstIndex(where: { $0.id == target.id }) else { return }
-                withAnimation(.snappy) {
-                    layout.modules.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-                }
-            }
-        }
-        return true
     }
 }

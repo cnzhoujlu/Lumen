@@ -71,7 +71,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .volume: return "音量"
         case .media: return "播放"
         case .clipboard: return "剪切板"
-        case .launch: return "快速打开"
+        case .launch: return "快捷方式"
         case .shortcuts: return "快捷键"
         case .system: return "系统与窗口"
         case .presentation: return "演示"
@@ -90,7 +90,7 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .volume: return "全局与应用音量"
         case .media: return "当前播放内容"
         case .clipboard: return "双向复制与片段"
-        case .launch: return "自定义方块"
+        case .launch: return "独立快捷方式"
         case .shortcuts: return "当前应用快捷键"
         case .system: return "窗口、电源与截图"
         case .presentation: return "PPT 翻页"
@@ -172,21 +172,55 @@ enum DeskpadModuleSize: String, Codable, CaseIterable, Identifiable {
 }
 
 struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
-    var id: DeskpadModule
+    var id: String
+    var kind: DeskpadModule
     var enabled: Bool
-    var sizeRaw: String
+    var width: Int
+    var height: Int
+    var column: Int
+    var row: Int
+    var shortcutID: String?
     var variant: String
 
-    init(id: DeskpadModule, enabled: Bool = true, size: DeskpadModuleSize = .medium, variant: String = "") {
+    init(
+        id: String = UUID().uuidString,
+        kind: DeskpadModule,
+        enabled: Bool = true,
+        width: Int? = nil,
+        height: Int? = nil,
+        column: Int = 0,
+        row: Int = 0,
+        shortcutID: String? = nil,
+        variant: String = ""
+    ) {
         self.id = id
+        self.kind = kind
         self.enabled = enabled
-        self.sizeRaw = size.rawValue
+        self.width = width ?? Self.defaultSize(for: kind).0
+        self.height = height ?? Self.defaultSize(for: kind).1
+        self.column = column
+        self.row = row
+        self.shortcutID = shortcutID
         self.variant = variant
     }
 
-    var size: DeskpadModuleSize {
-        get { DeskpadModuleSize(rawValue: sizeRaw) ?? .medium }
-        set { sizeRaw = newValue.rawValue }
+    static func defaultSize(for kind: DeskpadModule) -> (Int, Int) {
+        switch kind {
+        case .connection: return (3, 2)
+        case .volume: return (3, 3)
+        case .media: return (3, 2)
+        case .clipboard: return (3, 3)
+        case .launch: return (2, 2)
+        case .shortcuts: return (3, 2)
+        case .system: return (6, 3)
+        case .presentation: return (3, 2)
+        case .clock: return (2, 2)
+        case .timer: return (2, 2)
+        case .agenda: return (3, 2)
+        case .assignments: return (3, 2)
+        case .exams: return (3, 2)
+        case .macros: return (4, 2)
+        }
     }
 
     var forcePresentation: Bool {
@@ -195,14 +229,27 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, enabled, sizeRaw, variant
+        case id, kind, enabled, width, height, column, row, shortcutID, variant
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(DeskpadModule.self, forKey: .id)
+        let resolvedKind: DeskpadModule
+        // v2 stored the module enum in `id`; migrate it into an instance id.
+        if let kind = try container.decodeIfPresent(DeskpadModule.self, forKey: .kind) {
+            resolvedKind = kind
+            self.id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        } else {
+            resolvedKind = try container.decode(DeskpadModule.self, forKey: .id)
+            self.id = UUID().uuidString
+        }
+        self.kind = resolvedKind
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-        sizeRaw = try container.decodeIfPresent(String.self, forKey: .sizeRaw) ?? "medium"
+        width = try container.decodeIfPresent(Int.self, forKey: .width) ?? Self.defaultSize(for: resolvedKind).0
+        height = try container.decodeIfPresent(Int.self, forKey: .height) ?? Self.defaultSize(for: resolvedKind).1
+        column = try container.decodeIfPresent(Int.self, forKey: .column) ?? 0
+        row = try container.decodeIfPresent(Int.self, forKey: .row) ?? 0
+        shortcutID = try container.decodeIfPresent(String.self, forKey: .shortcutID)
         variant = try container.decodeIfPresent(String.self, forKey: .variant) ?? ""
     }
 }
@@ -214,43 +261,137 @@ final class DeskpadLayoutStore: ObservableObject {
         didSet { save() }
     }
 
-    private let key = "lumen.deskpad.layout.v2"
+    private let key = "lumen.deskpad.layout.v3"
+    private let columns = 6
 
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let decoded = try? JSONDecoder().decode([DeskpadModuleConfig].self, from: data),
            !decoded.isEmpty {
-            var merged = decoded
-            let existing = Set(decoded.map(\.id))
-            for module in DeskpadModule.allCases where !existing.contains(module) {
-                merged.append(DeskpadModuleConfig(id: module))
-            }
-            modules = merged
+            modules = decoded
         } else {
-            modules = DeskpadModule.allCases.map { module in
-                DeskpadModuleConfig(
-                    id: module,
-                    size: module == .volume ? .medium : (module == .clock || module == .timer ? .small : .medium)
-                )
-            }
+            modules = Self.defaultModules()
         }
+        normalize()
     }
 
     var visible: [DeskpadModuleConfig] {
         modules.filter(\.enabled)
     }
 
-    func add(_ module: DeskpadModule) {
-        guard !modules.contains(where: { $0.id == module }) else { return }
-        modules.append(DeskpadModuleConfig(id: module))
+    var rowCount: Int {
+        max(4, (modules.map { $0.row + $0.height }.max() ?? 4))
     }
 
-    func remove(_ module: DeskpadModule) {
-        modules.removeAll { $0.id == module }
+    static func defaultModules() -> [DeskpadModuleConfig] {
+        let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros]
+        var result: [DeskpadModuleConfig] = []
+        var occupied = Set<Int>()
+        for kind in kinds {
+            let size = DeskpadModuleConfig.defaultSize(for: kind)
+            let slot = findSlot(width: size.0, height: size.1, occupied: occupied)
+            occupied.formUnion(keys(column: slot.0, row: slot.1, width: size.0, height: size.1))
+            result.append(DeskpadModuleConfig(kind: kind, width: size.0, height: size.1, column: slot.0, row: slot.1))
+        }
+        return result
     }
 
-    func reset() {
-        modules = DeskpadModule.allCases.map { DeskpadModuleConfig(id: $0) }
+    func add(_ kind: DeskpadModule, shortcutID: String? = nil) {
+        let size = DeskpadModuleConfig.defaultSize(for: kind)
+        let occupied = occupiedKeys(excluding: nil)
+        let slot = Self.findSlot(width: size.0, height: size.1, occupied: occupied)
+        modules.append(DeskpadModuleConfig(kind: kind, width: size.0, height: size.1, column: slot.0, row: slot.1, shortcutID: shortcutID))
+    }
+
+    func remove(_ id: String) {
+        modules.removeAll { $0.id == id }
+    }
+
+    func move(_ id: String, toColumn column: Int, row: Int) {
+        guard let index = modules.firstIndex(where: { $0.id == id }) else { return }
+        let config = modules[index]
+        let desiredColumn = min(max(column, 0), max(columns - config.width, 0))
+        let desiredRow = max(row, 0)
+        let occupied = occupiedKeys(excluding: id)
+        var targetColumn = desiredColumn
+        var targetRow = desiredRow
+        for _ in 0..<200 {
+            if fits(column: targetColumn, row: targetRow, width: config.width, height: config.height, occupied: occupied) { break }
+            targetColumn += 1
+            if targetColumn + config.width > columns {
+                targetColumn = 0
+                targetRow += 1
+            }
+        }
+        modules[index].column = targetColumn
+        modules[index].row = targetRow
+    }
+
+    func resize(_ id: String, width: Int, height: Int) {
+        guard let index = modules.firstIndex(where: { $0.id == id }) else { return }
+        let newWidth = min(max(width, 1), columns)
+        let newHeight = min(max(height, 1), 4)
+        modules[index].width = newWidth
+        modules[index].height = newHeight
+        if modules[index].column + newWidth > columns {
+            modules[index].column = max(0, columns - newWidth)
+        }
+    }
+
+    func normalize() {
+        var occupied = Set<Int>()
+        for index in modules.indices {
+            let width = min(max(modules[index].width, 1), columns)
+            let height = min(max(modules[index].height, 1), 4)
+            var column = min(max(modules[index].column, 0), max(columns - width, 0))
+            var row = max(modules[index].row, 0)
+            if !fits(column: column, row: row, width: width, height: height, occupied: occupied) {
+                let slot = Self.findSlot(width: width, height: height, occupied: occupied)
+                column = slot.0
+                row = slot.1
+            }
+            modules[index].width = width
+            modules[index].height = height
+            modules[index].column = column
+            modules[index].row = row
+            occupied.formUnion(Self.keys(column: column, row: row, width: width, height: height))
+        }
+    }
+
+    private func occupiedKeys(excluding id: String?) -> Set<Int> {
+        var result = Set<Int>()
+        for config in modules where config.id != id {
+            result.formUnion(Self.keys(column: config.column, row: config.row, width: config.width, height: config.height))
+        }
+        return result
+    }
+
+    private func fits(column: Int, row: Int, width: Int, height: Int, occupied: Set<Int>) -> Bool {
+        guard column >= 0, column + width <= columns else { return false }
+        for r in row..<(row + height) {
+            for c in column..<(column + width) where occupied.contains(r * columns + c) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private static func keys(column: Int, row: Int, width: Int, height: Int) -> Set<Int> {
+        var result = Set<Int>()
+        for r in row..<(row + height) {
+            for c in column..<(column + width) { result.insert(r * 6 + c) }
+        }
+        return result
+    }
+
+    private static func findSlot(width: Int, height: Int, occupied: Set<Int>) -> (Int, Int) {
+        for row in 0..<200 {
+            for column in 0...(6 - width) {
+                let keys = keys(column: column, row: row, width: width, height: height)
+                if keys.isDisjoint(with: occupied) { return (column, row) }
+            }
+        }
+        return (0, 0)
     }
 
     private func save() {
