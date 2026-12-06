@@ -12,6 +12,7 @@ struct DeskpadConsoleView: View {
     @StateObject private var quick = DeskpadQuickStore.shared
     @StateObject private var presets = DeskpadPresetStore.shared
     @StateObject private var macros = DeskpadMacroStore.shared
+    @StateObject private var games = DeskpadGameStore.shared
 
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
     @Query(sort: \Exam.date) private var exams: [Exam]
@@ -38,7 +39,11 @@ struct DeskpadConsoleView: View {
     @State private var dragStart: [String: (Int, Int)] = [:]
     @State private var resizeOffsets: [String: CGSize] = [:]
     @State private var gameStartedAt: Date?
-    @State private var gameTotal: Double = UserDefaults.standard.double(forKey: "lumen.deskpad.game.total")
+    @State private var showGamePicker = false
+    @State private var showGameSessions = false
+    @State private var showGameImport = false
+    @State private var gameImportText = ""
+    @State private var gamePickerConfigID = ""
     @AppStorage("lumen.deskpad.background") private var backgroundEffect = "aurora"
 
     private var isPad: Bool { horizontalSizeClass == .regular }
@@ -122,6 +127,17 @@ struct DeskpadConsoleView: View {
         }
         .sheet(isPresented: $showMacroEditor) {
             DeskpadMacroEditor(store: macros)
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showGamePicker) {
+            DeskpadGamePicker(client: client) { game in
+                layout.setGame(gamePickerConfigID, name: game.name, exe: game.exe)
+                showGamePicker = false
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showGameSessions) {
+            DeskpadGameSessionsView(store: games, gameID: gamePickerConfigID.isEmpty ? "" : (layout.modules.first(where: { $0.id == gamePickerConfigID }).map { $0.gameExe.isEmpty ? $0.customTitle : $0.gameExe } ?? ""))
                 .presentationDetents([.medium, .large])
         }
         .overlay(alignment: .bottom) {
@@ -714,6 +730,15 @@ struct DeskpadConsoleView: View {
                 .scrollIndicators(.hidden)
             }
         }
+        .task {
+            while !Task.isCancelled {
+                if let text = await client.requestClipboard(), !text.isEmpty, !client.clipboardSensitive {
+                    clipboardDraft = text
+                    rememberSnippet(text)
+                }
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+        }
     }
 
     // MARK: Quick launch
@@ -874,13 +899,21 @@ struct DeskpadConsoleView: View {
                     let bars = 48
                     let gap: CGFloat = 2
                     let barWidth = max(1, (size.width - gap * CGFloat(bars - 1)) / CGFloat(bars))
+                    let real = client.spectrum
                     for index in 0..<bars {
                         let phase = Double(index) * 0.41 + time * 2.2
                         let wave = (sin(phase) + sin(phase * 1.7 + 0.8) + 2.0) / 4.0
-                        let height = max(3, size.height * CGFloat(wave) * amplitude)
+                        let source = real.isEmpty ? wave * amplitude : (real[min(index, real.count - 1)] / 255.0)
+                        let height = max(3, size.height * CGFloat(source))
                         let rect = CGRect(x: CGFloat(index) * (barWidth + gap), y: size.height - height, width: barWidth, height: height)
                         context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(Color.lumenViolet.opacity(0.85)))
                     }
+                }
+            }
+            .task {
+                while !Task.isCancelled {
+                    client.refreshSpectrum()
+                    try? await Task.sleep(nanoseconds: 50_000_000)
                 }
             }
         }
@@ -888,8 +921,10 @@ struct DeskpadConsoleView: View {
 
     private func gameTimeContent(config: DeskpadModuleConfig) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
+            let gameID = config.gameExe.isEmpty ? config.customTitle : config.gameExe
             let running = gameStartedAt != nil
-            let elapsed = gameTotal + (gameStartedAt.map { context.date.timeIntervalSince($0) } ?? 0)
+            let stored = games.total(for: gameID)
+            let elapsed = stored + (gameStartedAt.map { context.date.timeIntervalSince($0) } ?? 0)
             VStack(alignment: .leading, spacing: 5) {
                 Text(gameLabel(elapsed))
                     .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
@@ -902,34 +937,64 @@ struct DeskpadConsoleView: View {
                 HStack(spacing: 5) {
                     Button(running ? "停止" : "开始") {
                         if let start = gameStartedAt {
-                            gameTotal += context.date.timeIntervalSince(start)
+                            games.add(gameID: gameID, gameName: config.customTitle, start: start, end: context.date)
                             gameStartedAt = nil
                         } else {
                             gameStartedAt = context.date
                         }
-                        UserDefaults.standard.set(gameTotal, forKey: "lumen.deskpad.game.total")
                     }
                     .font(.caption2.weight(.semibold))
                     .buttonStyle(.borderedProminent)
                     .tint(running ? Color.lumenCoral : Color.lumenMint)
-                    Button("清零") { gameStartedAt = nil; gameTotal = 0; UserDefaults.standard.set(0, forKey: "lumen.deskpad.game.total") }
-                        .font(.caption2)
+                    Button("选择") {
+                        gamePickerConfigID = config.id
+                        showGamePicker = true
+                    }
+                    .font(.caption2)
+                    Button("记录") {
+                        gamePickerConfigID = config.id
+                        showGameSessions = true
+                    }
+                    .font(.caption2)
+                }
+                HStack(spacing: 5) {
+                    Button("导入时长") {
+                        gamePickerConfigID = config.id
+                        gameImportText = ""
+                        showGameImport = true
+                    }
+                    .font(.system(size: 9))
+                    Text("今日 \(gameLabel(games.today(for: gameID)))")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Color.lumenInkTertiary)
                 }
             }
-            .task(id: config.customTitle) {
+            .task(id: gameID) {
                 while !Task.isCancelled {
-                    client.refreshGameStatus(exe: config.customTitle)
+                    client.refreshGameStatus(exe: gameID)
                     try? await Task.sleep(nanoseconds: 5_000_000_000)
                 }
             }
-            .onChange(of: client.gameRunning) { running in
-                if running, gameStartedAt == nil {
+            .onChange(of: client.gameRunning) { isRunning in
+                if isRunning, gameStartedAt == nil {
                     gameStartedAt = Date()
-                } else if !running, let start = gameStartedAt {
-                    gameTotal += Date().timeIntervalSince(start)
+                } else if !isRunning, let start = gameStartedAt {
+                    games.add(gameID: gameID, gameName: config.customTitle, start: start, end: Date())
                     gameStartedAt = nil
-                    UserDefaults.standard.set(gameTotal, forKey: "lumen.deskpad.game.total")
                 }
+            }
+            .alert("导入已有游戏时长", isPresented: $showGameImport) {
+                TextField("小时，例如 12.5", text: $gameImportText)
+                    .keyboardType(.decimalPad)
+                Button("导入") {
+                    if let hours = Double(gameImportText) {
+                        games.importTime(gameID: gameID, gameName: config.customTitle, hours: hours)
+                    }
+                    gameImportText = ""
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("导入到「\(config.customTitle)」的总时长中。")
             }
         }
     }
@@ -1507,6 +1572,11 @@ private struct DeskpadShortcutLibrary: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
         }
     }
+
+    private func formatDuration(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
+    }
 }
 
 // MARK: - Audio detail
@@ -1799,5 +1869,92 @@ private struct DeskpadAmbientBackground: View {
                 .scaleEffect(1.35)
             }
         }
+    }
+}
+
+// MARK: - Game picker
+
+private struct DeskpadGamePicker: View {
+    @ObservedObject var client: DeskpadClient
+    let onSelect: (DeskpadSteamGame) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    private var filtered: [DeskpadSteamGame] {
+        guard !search.isEmpty else { return client.steamGames }
+        return client.steamGames.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(filtered) { game in
+                Button {
+                    onSelect(game)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(game.name).foregroundStyle(Color.lumenInk)
+                        Text(game.exe).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .searchable(text: $search, prompt: "搜索 Steam 游戏")
+            .overlay {
+                if client.steamGames.isEmpty {
+                    VStack(spacing: 8) { Image(systemName: "gamecontroller").font(.largeTitle); Text("没有找到 Steam 游戏"); Text("请确认 Steam 库存在，或关闭后重试").font(.caption) }
+                }
+            }
+            .navigationTitle("Steam 游戏库")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+            .task { client.refreshSteamGames() }
+        }
+    }
+}
+
+private struct DeskpadGameSessionsView: View {
+    @ObservedObject var store: DeskpadGameStore
+    let gameID: String
+    @Environment(\.dismiss) private var dismiss
+
+    private var sessions: [DeskpadGameSession] {
+        store.sessions.filter { $0.gameID == gameID }.sorted { $0.start > $1.start }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("总计") {
+                    LabeledContent("总时长", value: formatDuration(store.total(for: gameID)))
+                    LabeledContent("今日", value: formatDuration(store.today(for: gameID)))
+                    LabeledContent("分段", value: "\(sessions.count) 段")
+                }
+                Section("分段记录") {
+                    if sessions.isEmpty {
+                        Text("还没有游戏记录").foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    ForEach(sessions) { session in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(session.manual ? "手动导入" : "自动记录")
+                                .font(.caption.weight(.semibold))
+                            Text("\(session.start.formatted(date: .abbreviated, time: .shortened)) · \(formatDuration(session.duration))")
+                                .font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                        }
+                    }
+                    .onDelete { indexes in
+                        for index in indexes { store.delete(sessions[index]) }
+                    }
+                }
+            }
+            .navigationTitle("游戏记录")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+        }
+    }
+
+    private func formatDuration(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
     }
 }

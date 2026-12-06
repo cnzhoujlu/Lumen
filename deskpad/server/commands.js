@@ -9,6 +9,8 @@ const audio = require('./audio');
 const mediaInfo = require('./media');
 const { monitor: inputMonitor } = require('./input');
 const games = require('./games');
+const steam = require('./steam');
+const audioCapture = require('../audioCapture');
 
 const state = {
   volume: 50,
@@ -287,6 +289,8 @@ async function execute(command, payload = {}) {
       return await audio.setApp(payload.id, payload.volume);
     case 'audio.setDevice':
       return { id: payload.id };
+    case 'audio.spectrum':
+      return { values: audioCapture.spectrum() };
     case 'audio.group':
       return { id: payload.id, volume: payload.volume };
     case 'window.focused':
@@ -295,6 +299,8 @@ async function execute(command, payload = {}) {
       return inputMonitor.stats;
     case 'games.status':
       return await games.status(payload.exe);
+    case 'games.steam':
+      return steam.scan();
     case 'shortcut':
       await shortcut(payload.keys);
       return { keys: payload.keys };

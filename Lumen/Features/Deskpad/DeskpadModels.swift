@@ -216,6 +216,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
     var customColor: String
     var shortcutKeys: String
     var inputKey: String
+    var gameExe: String
 
     init(
         id: String = UUID().uuidString,
@@ -231,7 +232,8 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         customSymbol: String = "",
         customColor: String = "violet",
         shortcutKeys: String = "ctrl+c",
-        inputKey: String = ""
+        inputKey: String = "",
+        gameExe: String = ""
     ) {
         self.id = id
         self.kind = kind
@@ -247,6 +249,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         self.customColor = customColor
         self.shortcutKeys = shortcutKeys
         self.inputKey = inputKey
+        self.gameExe = gameExe
     }
 
     static func defaultSize(for kind: DeskpadModule) -> (Int, Int) {
@@ -281,7 +284,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, enabled, width, height, column, row, shortcutID, variant,
-             customTitle, customSymbol, customColor, shortcutKeys, inputKey
+             customTitle, customSymbol, customColor, shortcutKeys, inputKey, gameExe
     }
 
     init(from decoder: Decoder) throws {
@@ -308,6 +311,7 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         customColor = try container.decodeIfPresent(String.self, forKey: .customColor) ?? "violet"
         shortcutKeys = try container.decodeIfPresent(String.self, forKey: .shortcutKeys) ?? "ctrl+c"
         inputKey = try container.decodeIfPresent(String.self, forKey: .inputKey) ?? ""
+        gameExe = try container.decodeIfPresent(String.self, forKey: .gameExe) ?? ""
     }
 }
 
@@ -401,8 +405,13 @@ final class DeskpadLayoutStore: ObservableObject {
         modules[index].row = targetRow
     }
 
-    func resize(_ id: String, width: Int, height: Int) {
+    func setGame(_ id: String, name: String, exe: String) {
         guard let index = modules.firstIndex(where: { $0.id == id }) else { return }
+        modules[index].customTitle = name
+        modules[index].gameExe = exe
+    }
+
+    func resize(_ id: String, width: Int, height: Int) {        guard let index = modules.firstIndex(where: { $0.id == id }) else { return }
         let newWidth = min(max(width, 1), columns)
         let newHeight = min(max(height, 1), 4)
         modules[index].width = newWidth
@@ -528,8 +537,74 @@ struct DeskpadInputStats: Equatable {
     }
 }
 
-// MARK: - Audio metadata
+// MARK: - Steam / game time
 
+struct DeskpadSteamGame: Codable, Identifiable, Equatable {
+    let id: String
+    let name: String
+    let exe: String
+    let path: String
+}
+
+struct DeskpadGameSession: Codable, Identifiable, Equatable {
+    var id = UUID().uuidString
+    var gameID: String
+    var gameName: String
+    var start: Date
+    var end: Date
+    var duration: Double
+    var manual: Bool = false
+}
+
+@MainActor
+final class DeskpadGameStore: ObservableObject {
+    static let shared = DeskpadGameStore()
+    @Published var sessions: [DeskpadGameSession] {
+        didSet { save() }
+    }
+    private let key = "lumen.deskpad.game.sessions.v1"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode([DeskpadGameSession].self, from: data) {
+            sessions = decoded
+        } else {
+            sessions = []
+        }
+    }
+
+    func add(gameID: String, gameName: String, start: Date, end: Date, manual: Bool = false) {
+        let duration = max(0, end.timeIntervalSince(start))
+        guard duration >= 1 else { return }
+        sessions.append(DeskpadGameSession(gameID: gameID, gameName: gameName, start: start, end: end, duration: duration, manual: manual))
+    }
+
+    func importTime(gameID: String, gameName: String, hours: Double) {
+        guard hours > 0 else { return }
+        let end = Date()
+        sessions.append(DeskpadGameSession(gameID: gameID, gameName: gameName, start: end.addingTimeInterval(-hours * 3600), end: end, duration: hours * 3600, manual: true))
+    }
+
+    func total(for gameID: String) -> Double {
+        sessions.filter { $0.gameID == gameID }.map(\.duration).reduce(0, +)
+    }
+
+    func today(for gameID: String) -> Double {
+        let calendar = Calendar.current
+        return sessions.filter { $0.gameID == gameID && calendar.isDateInToday($0.start) }.map(\.duration).reduce(0, +)
+    }
+
+    func delete(_ session: DeskpadGameSession) {
+        sessions.removeAll { $0.id == session.id }
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(sessions) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+// MARK: - Audio metadata
 struct DeskpadAudioDevice: Identifiable, Codable, Equatable {
     let id: String
     var name: String

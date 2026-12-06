@@ -1,6 +1,7 @@
 'use strict';
 
 const { execFile } = require('child_process');
+const path = require('path');
 
 function listProcesses() {
   return new Promise((resolve) => {
@@ -19,7 +20,7 @@ function listProcesses() {
 }
 
 async function status(exe) {
-  const target = String(exe || '').trim().toLowerCase().replace(/\.exe$/, '');
+  const target = path.basename(String(exe || '').trim()).toLowerCase().replace(/\.exe$/, '');
   const processes = await listProcesses();
   const match = processes.find((row) => {
     const name = String(row.ProcessName || '').toLowerCase();

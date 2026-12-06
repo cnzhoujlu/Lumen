@@ -3,6 +3,7 @@
 const path = require('path');
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { DeskpadServer } = require('./server');
+const audioCapture = require('./audioCapture');
 
 if (process.platform !== 'win32') {
   console.error('Lumen Deskpad Connect currently targets Windows only.');
@@ -53,6 +54,7 @@ app.whenReady().then(async () => {
     console.error(error);
   }
   createWindow();
+  audioCapture.start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -71,6 +73,7 @@ ipcMain.handle('deskpad:disconnect', () => {
 });
 
 app.on('window-all-closed', () => {
+  audioCapture.stop();
   server?.stop();
   if (process.platform !== 'darwin') app.quit();
 });

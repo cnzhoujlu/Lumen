@@ -40,6 +40,8 @@ final class DeskpadClient: ObservableObject {
     @Published private(set) var presentationAvailable = false
     @Published private(set) var inputStats = DeskpadInputStats()
     @Published private(set) var gameRunning = false
+    @Published private(set) var spectrum: [Double] = []
+    @Published private(set) var steamGames: [DeskpadSteamGame] = []
 
     private(set) var pairing: DeskpadPairing?
     private var socket: URLSessionWebSocketTask?
@@ -218,6 +220,34 @@ final class DeskpadClient: ObservableObject {
             do {
                 let result = try await request(command: "games.status", payload: ["exe": exe])
                 gameRunning = result["running"] as? Bool ?? false
+            } catch {}
+        }
+    }
+
+    func refreshSpectrum() {
+        Task {
+            do {
+                let result = try await request(command: "audio.spectrum")
+                if let values = result["values"] as? [NSNumber] {
+                    spectrum = values.map { $0.doubleValue }
+                } else if let values = result["values"] as? [Double] {
+                    spectrum = values
+                }
+            } catch {}
+        }
+    }
+
+    func refreshSteamGames() {
+        Task {
+            do {
+                let result = try await request(command: "games.steam")
+                guard let rows = result["games"] as? [[String: Any]] else { return }
+                steamGames = rows.compactMap { row in
+                    guard let id = row["id"] as? String,
+                          let name = row["name"] as? String,
+                          let exe = row["exe"] as? String else { return nil }
+                    return DeskpadSteamGame(id: id, name: name, exe: exe, path: row["path"] as? String ?? exe)
+                }
             } catch {}
         }
     }
