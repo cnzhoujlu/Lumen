@@ -437,7 +437,7 @@ struct DeskpadConsoleView: View {
                             .lineLimit(1)
                     }
                     .foregroundStyle(item == nil ? Color.lumenInkTertiary : .white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, minHeight: 64)
+                    .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
                     .background(RoundedRectangle(cornerRadius: 11).fill(item.map { Color.lumenAccent($0.colorKey) } ?? Color.lumenSurfaceAlt))
                 }
                 .buttonStyle(DeskpadPressStyle())
