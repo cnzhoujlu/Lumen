@@ -59,7 +59,6 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     case input
     case inputKey
     case inputStats
-    case visualizer
     case gametime
     case system
     case presentation
@@ -86,7 +85,6 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .input: return "输入监测"
         case .inputKey: return "单键统计"
         case .inputStats: return "输入统计"
-        case .visualizer: return "频谱"
         case .gametime: return "游戏时间"
         case .system: return "系统与窗口"
         case .presentation: return "演示"
@@ -113,7 +111,6 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .input: return "键盘与鼠标活动"
         case .inputKey: return "指定按键/鼠标按钮"
         case .inputStats: return "总数与日均"
-        case .visualizer: return "桌面音频频谱"
         case .gametime: return "自动记录游戏时长"
         case .system: return "窗口、电源与截图"
         case .presentation: return "PPT 翻页"
@@ -140,7 +137,6 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .input: return "keyboard.badge.ellipsis"
         case .inputKey: return "hand.tap.fill"
         case .inputStats: return "chart.bar.fill"
-        case .visualizer: return "waveform.path.ecg"
         case .gametime: return "gamecontroller.fill"
         case .system: return "desktopcomputer"
         case .presentation: return "play.rectangle.fill"
@@ -167,7 +163,6 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
         case .input: return .lumenAmber
         case .inputKey: return .lumenCoral
         case .inputStats: return .lumenMint
-        case .visualizer: return .lumenViolet
         case .gametime: return .lumenCoral
         case .system: return .lumenCoral
         case .presentation: return .lumenAmber
@@ -182,6 +177,34 @@ enum DeskpadModule: String, CaseIterable, Codable, Identifiable {
     }
 
     var supportsVolumeSizes: Bool { self == .volume }
+}
+
+enum DeskpadModuleScale: String, CaseIterable {
+    case small
+    case large
+
+    var label: String { self == .small ? "S" : "L" }
+}
+
+extension DeskpadModule {
+    var supportedScales: Set<DeskpadModuleScale> {
+        switch self {
+        case .overview, .volume, .launch, .shortcuts, .system, .input, .gametime, .macros:
+            return [.large]
+        case .shortcut, .clock, .timer, .inputKey, .inputStats:
+            return [.small]
+        case .empty:
+            return [.small, .large]
+        default:
+            return [.small, .large]
+        }
+    }
+
+    var scaleLabel: String {
+        let scales = supportedScales
+        if scales.count == 2 { return "S/L" }
+        return scales.contains(.small) ? "S" : "L"
+    }
 }
 
 enum DeskpadModuleSize: String, Codable, CaseIterable, Identifiable {
@@ -278,7 +301,6 @@ struct DeskpadModuleConfig: Codable, Identifiable, Equatable {
         case .input: return (8, 3)
         case .inputKey: return (3, 2)
         case .inputStats: return (6, 2)
-        case .visualizer: return (12, 2)
         case .gametime: return (8, 3)
         case .system: return (12, 3)
         case .presentation: return (6, 2)
@@ -365,7 +387,7 @@ final class DeskpadLayoutStore: ObservableObject {
     }
 
     static func defaultModules() -> [DeskpadModuleConfig] {
-        let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros, .visualizer, .input]
+        let kinds: [DeskpadModule] = [.connection, .volume, .media, .clipboard, .launch, .shortcuts, .system, .clock, .timer, .agenda, .assignments, .exams, .macros, .input]
         var result: [DeskpadModuleConfig] = []
         var occupied = Set<Int>()
         for kind in kinds {
@@ -939,9 +961,7 @@ struct DeskpadSystemAction: Identifiable, Equatable {
         .init(id: "desktop", title: "显示桌面", symbol: "rectangle.on.rectangle", tint: "mint"),
         .init(id: "screenshot", title: "截屏", symbol: "camera.fill", tint: "amber"),
         .init(id: "lock", title: "锁屏", symbol: "lock.fill", tint: "coral"),
-        .init(id: "sleep", title: "休眠", symbol: "moon.zzz.fill", tint: "violet"),
-        .init(id: "shutdown", title: "关机", symbol: "power", tint: "coral"),
-        .init(id: "restart", title: "重启", symbol: "arrow.clockwise", tint: "amber")
+        .init(id: "sleep", title: "休眠", symbol: "moon.zzz.fill", tint: "violet")
     ]
 }
 

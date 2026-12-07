@@ -22,7 +22,7 @@ function runPowerShell(script) {
   return new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); $OutputEncoding = [Console]::OutputEncoding; ' + script],
       { windowsHide: true, timeout: 7000, maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error) return reject(new Error((stderr || error.message || '').trim()));

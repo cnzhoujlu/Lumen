@@ -5,6 +5,8 @@ const { execFile } = require('child_process');
 // Windows Core Audio session interop. This is intentionally self-contained so
 // the packaged app does not need a native npm module.
 const AUDIO_SCRIPT = String.raw`
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$OutputEncoding = [Console]::OutputEncoding
 Add-Type -TypeDefinition @"
 using System;
 using System.Diagnostics;

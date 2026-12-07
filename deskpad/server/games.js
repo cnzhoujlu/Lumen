@@ -6,7 +6,7 @@ const path = require('path');
 function listProcesses() {
   return new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
-      'Get-Process | Where-Object { $_.MainWindowTitle -ne "" -or $_.ProcessName -ne "" } | Select-Object ProcessName,Id,MainWindowTitle | ConvertTo-Json -Compress'
+      '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); $OutputEncoding = [Console]::OutputEncoding; Get-Process | Where-Object { $_.MainWindowTitle -ne "" -or $_.ProcessName -ne "" } | Select-Object ProcessName,Id,MainWindowTitle | ConvertTo-Json -Compress'
     ], { windowsHide: true, timeout: 8000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout) => {
       if (error) return resolve([]);
       try {

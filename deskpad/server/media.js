@@ -3,6 +3,8 @@
 const { execFile } = require('child_process');
 
 const SCRIPT = String.raw`
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$OutputEncoding = [Console]::OutputEncoding
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType=WindowsRuntime] | Out-Null
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -41,7 +43,11 @@ function info() {
     }, (error, stdout) => {
       if (error) return resolve({ title: '', artist: '', progress: 0, duration: 0, playing: false });
       try {
-        resolve(JSON.parse(String(stdout || '').trim()));
+        const data = JSON.parse(String(stdout || '').trim());
+        const clean = (value) => String(value || '').replace(/\uFFFD/g, '').trim();
+        data.title = clean(data.title);
+        data.artist = clean(data.artist);
+        resolve(data);
       } catch {
         resolve({ title: '', artist: '', progress: 0, duration: 0, playing: false });
       }
