@@ -10,6 +10,7 @@ enum Route: Hashable {
     // Value screens
     case assignmentList
     case examList
+    case gradebook
     case noticeList
     case agendaList
 
@@ -54,6 +55,7 @@ enum Route: Hashable {
     case pomodoro
     case cinelife
     case magicCards
+    case vocabHome
     case skillAssistant
     case skillDetail(SkillItem)
     case deskpad

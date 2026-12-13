@@ -12,6 +12,8 @@ struct RouteDestination: View {
             AssignmentListView()
         case .examList:
             ExamListView()
+        case .gradebook:
+            GradebookView()
         case .noticeList:
             NoticeListView()
         case .agendaList:
@@ -78,6 +80,8 @@ struct RouteDestination: View {
             CinelifeView()
         case .magicCards:
             MagicCardsView()
+        case .vocabHome:
+            VocabHomeView()
         case .deskpad:
             DeskpadHomeView()
         case .skillAssistant:

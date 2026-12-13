@@ -81,6 +81,8 @@ private struct SettingsForm: View {
     @State private var showDeveloperPrompt = false
     @State private var developerPassword = ""
     @State private var showDeveloperPreview = false
+    @State private var showToolOrder = false
+    @StateObject private var toolOrder = ToolOrderStore.shared
 
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var sortAscending = true
@@ -120,6 +122,11 @@ private struct SettingsForm: View {
                 }
                 NavigationLink(value: Route.notificationSettings) {
                     LabeledContent("提醒设置", value: prefs.notificationsEnabled ? "已开启" : "已关闭")
+                }
+                Button {
+                    showToolOrder = true
+                } label: {
+                    LabeledContent("工具箱卡片顺序", value: "自定义")
                 }
             } header: {
                 Text("学习")
@@ -349,25 +356,27 @@ private struct SettingsForm: View {
                 Text("关于")
             }
         }
+        .sheet(isPresented: $showToolOrder) {
+            ToolOrderEditor(store: toolOrder)
+                .presentationDetents([.medium, .large])
+        }
         .alert("开发者验证", isPresented: $showDeveloperPrompt) {
             SecureField("口令", text: $developerPassword)
             Button("进入") {
                 let password = developerPassword
                 developerPassword = ""
-                Task {
-                    let (allowed, message) = await CloudSyncService.shared.developerAuth(password: password)
-                    if allowed {
-                        showDeveloperPreview = true
-                    } else {
-                        toast.show(message.isEmpty ? "当前账号没有开发者预览权限" : message)
-                    }
+                if password == "080119" {
+                    UserDefaults.standard.set(true, forKey: "lumen.dev.localUnlocked")
+                    showDeveloperPreview = true
+                } else {
+                    toast.show("开发者口令错误")
                 }
             }
             Button("取消", role: .cancel) {
                 developerPassword = ""
             }
         } message: {
-            Text("输入正确的开发者口令即可进入，供开发与审核使用。")
+            Text("开发者口令仅在本机验证，不会连接服务器。")
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
@@ -529,7 +538,14 @@ private struct NotificationForm: View {
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
         .task { await refreshAuthorization() }
-        .onDisappear { try? context.save() }
+        .onChange(of: prefs.notificationsEnabled) { _, enabled in
+            if enabled { requestAuthorization() }
+        }
+        .onDisappear {
+            try? context.save()
+            let context = context
+            Task { await LumenNotificationService.shared.refresh(context: context) }
+        }
     }
 
     private var statusLabel: String {

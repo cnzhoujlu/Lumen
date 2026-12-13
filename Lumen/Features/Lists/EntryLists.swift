@@ -60,6 +60,7 @@ struct AssignmentListView: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
+    @Query(sort: \Semester.startDate, order: .reverse) private var semesters: [Semester]
 
     @State private var query = ""
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
@@ -85,6 +86,23 @@ struct AssignmentListView: View {
         filtered.filter(\.done).sorted { $0.updatedAt > $1.updatedAt }
     }
 
+    private var openGroups: [(String, [Assignment])] {
+        Dictionary(grouping: open) { semesterName(for: $0.dueDate) }
+            .sorted { $0.key < $1.key }
+    }
+
+    private var doneGroups: [(String, [Assignment])] {
+        Dictionary(grouping: done) { semesterName(for: $0.dueDate) }
+            .sorted { $0.key < $1.key }
+    }
+
+    private func semesterName(for date: Date) -> String {
+        semesters.first(where: { semester in
+            let end = Calendar.current.date(byAdding: .weekOfYear, value: semester.totalWeeks, to: semester.startDate) ?? semester.startDate
+            return date >= semester.startDate && date <= end
+        })?.name ?? semesters.active?.name ?? "未分学期"
+    }
+
     var body: some View {
         List {
             Section {
@@ -104,59 +122,24 @@ struct AssignmentListView: View {
                     .listRowBackground(Color.lumenSurface)
                 }
             } else {
-                Section {
-                    ForEach(open) { assignment in
-                        AssignmentListRow(assignment: assignment)
-                            .contentShape(Rectangle())
-                            .onTapGesture { editing = assignment }
-                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                Button { toggle(assignment) } label: {
-                                    Label("完成", systemImage: "checkmark")
-                                }
-                                .tint(.green)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) { delete(assignment) } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                                Button { toggleHome(assignment) } label: {
-                                    Label(assignment.showOnHome ? "隐藏" : "显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
-                                }
-                                .tint(.indigo)
-                            }
-                            .contextMenu {
-                                Button { editing = assignment } label: {
-                                    Label("编辑", systemImage: "square.and.pencil")
-                                }
-                                Button { toggleHome(assignment) } label: {
-                                    Label(assignment.showOnHome ? "不在主页显示" : "在主页显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
-                                }
-                                Button(role: .destructive) { delete(assignment) } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                            }
+                ForEach(Array(openGroups.enumerated()), id: \.offset) { pair in
+                    let group = pair.element
+                    Section {
+                        ForEach(group.1) { assignment in
+                            assignmentRow(assignment)
+                        }
+                    } header: {
+                        Text("\(group.0) · 待完成 · \(group.1.count)")
                     }
-                } header: {
-                    Text("待完成 · \(open.count)")
                 }
 
                 if !done.isEmpty {
-                    Section("已完成 · \(done.count)") {
-                        ForEach(done) { assignment in
-                            AssignmentListRow(assignment: assignment)
-                                .contentShape(Rectangle())
-                                .onTapGesture { editing = assignment }
-                                .swipeActions(edge: .leading) {
-                                    Button { toggle(assignment) } label: {
-                                        Label("恢复", systemImage: "arrow.uturn.backward")
-                                    }
-                                    .tint(.blue)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { delete(assignment) } label: {
-                                        Label("删除", systemImage: "trash")
-                                    }
-                                }
+                    ForEach(Array(doneGroups.enumerated()), id: \.offset) { pair in
+                        let group = pair.element
+                        Section("\(group.0) · 已完成 · \(group.1.count)") {
+                            ForEach(group.1) { assignment in
+                                assignmentRow(assignment)
+                            }
                         }
                     }
                 }
@@ -188,6 +171,9 @@ struct AssignmentListView: View {
                 AssignmentFormView(editing: assignment)
             }
         }
+        .task {
+            await LumenNotificationService.shared.refresh(context: context)
+        }
         .overlay(alignment: .bottom) {
             if !filtered.isEmpty {
                 Text("\(open.count) 项待完成 · \(filtered.count) 条记录")
@@ -199,6 +185,41 @@ struct AssignmentListView: View {
                     .padding(.bottom, LumenSpacing.sm)
             }
         }
+    }
+
+    @ViewBuilder
+    private func assignmentRow(_ assignment: Assignment) -> some View {
+        AssignmentListRow(assignment: assignment)
+            .contentShape(Rectangle())
+            .onTapGesture { editing = assignment }
+            .swipeActions(edge: .leading, allowsFullSwipe: !assignment.done) {
+                Button { toggle(assignment) } label: {
+                    Label(assignment.done ? "恢复" : "完成", systemImage: assignment.done ? "arrow.uturn.backward" : "checkmark")
+                }
+                .tint(assignment.done ? .blue : .green)
+            }
+            .swipeActions(edge: .trailing) {
+                Button(role: .destructive) { delete(assignment) } label: {
+                    Label("删除", systemImage: "trash")
+                }
+                if !assignment.done {
+                    Button { toggleHome(assignment) } label: {
+                        Label(assignment.showOnHome ? "隐藏" : "显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
+                    }
+                    .tint(.indigo)
+                }
+            }
+            .contextMenu {
+                Button { editing = assignment } label: {
+                    Label("编辑", systemImage: "square.and.pencil")
+                }
+                Button { toggleHome(assignment) } label: {
+                    Label(assignment.showOnHome ? "不在主页显示" : "在主页显示", systemImage: assignment.showOnHome ? "eye.slash" : "eye")
+                }
+                Button(role: .destructive) { delete(assignment) } label: {
+                    Label("删除", systemImage: "trash")
+                }
+            }
     }
 
     private func toggle(_ assignment: Assignment) {
@@ -274,6 +295,7 @@ struct ExamListView: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Exam.date) private var exams: [Exam]
+    @Query(sort: \Semester.startDate, order: .reverse) private var semesters: [Semester]
 
     @State private var query = ""
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
@@ -297,6 +319,23 @@ struct ExamListView: View {
     }
     private var finished: [Exam] { filtered.filter(\.done).sorted { $0.date > $1.date } }
 
+    private var openGroups: [(String, [Exam])] {
+        Dictionary(grouping: open) { semesterName(for: $0.date) }
+            .sorted { $0.key < $1.key }
+    }
+
+    private var finishedGroups: [(String, [Exam])] {
+        Dictionary(grouping: finished) { semesterName(for: $0.date) }
+            .sorted { $0.key < $1.key }
+    }
+
+    private func semesterName(for date: Date) -> String {
+        semesters.first(where: { semester in
+            let end = Calendar.current.date(byAdding: .weekOfYear, value: semester.totalWeeks, to: semester.startDate) ?? semester.startDate
+            return date >= semester.startDate && date <= end
+        })?.name ?? semesters.active?.name ?? "未分学期"
+    }
+
     var body: some View {
         List {
             Section {
@@ -316,51 +355,21 @@ struct ExamListView: View {
                     .listRowBackground(Color.lumenSurface)
                 }
             } else {
-                Section("未完成 · \(open.count)") {
-                    ForEach(open) { exam in
-                        ExamListRow(exam: exam)
-                            .contentShape(Rectangle())
-                            .onTapGesture { editing = exam }
-                            .swipeActions(edge: .leading) {
-                                Button { toggle(exam) } label: {
-                                    Label("完成", systemImage: "checkmark")
-                                }
-                                .tint(.green)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) { delete(exam) } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                                Button { toggleHome(exam) } label: {
-                                    Label(exam.showOnHome ? "隐藏" : "显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
-                                }
-                                .tint(.indigo)
-                            }
-                            .contextMenu {
-                                Button { editing = exam } label: {
-                                    Label("编辑", systemImage: "square.and.pencil")
-                                }
-                                Button { toggleHome(exam) } label: {
-                                    Label(exam.showOnHome ? "不在主页显示" : "在主页显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
-                                }
-                                Button(role: .destructive) { delete(exam) } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                            }
+                ForEach(Array(openGroups.enumerated()), id: \.offset) { pair in
+                    let group = pair.element
+                    Section("\(group.0) · 未完成 · \(group.1.count)") {
+                        ForEach(group.1) { exam in
+                            examRow(exam)
+                        }
                     }
                 }
                 if !finished.isEmpty {
-                    Section("已完成 · \(finished.count)") {
-                        ForEach(finished) { exam in
-                            ExamListRow(exam: exam)
-                                .contentShape(Rectangle())
-                                .onTapGesture { editing = exam }
-                                .swipeActions(edge: .leading) {
-                                    Button { toggle(exam) } label: {
-                                        Label("恢复", systemImage: "arrow.uturn.backward")
-                                    }
-                                    .tint(.blue)
-                                }
+                    ForEach(Array(finishedGroups.enumerated()), id: \.offset) { pair in
+                        let group = pair.element
+                        Section("\(group.0) · 已完成 · \(group.1.count)") {
+                            ForEach(group.1) { exam in
+                                examRow(exam)
+                            }
                         }
                     }
                 }
@@ -373,6 +382,13 @@ struct ExamListView: View {
         .navigationTitle("全部考试")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink(value: Route.gradebook) {
+                    Label("成绩本", systemImage: "tablecells")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption.weight(.semibold))
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 EntryListToolbar(
                     query: $query,
@@ -392,6 +408,45 @@ struct ExamListView: View {
                 ExamFormView(editing: exam)
             }
         }
+        .task {
+            ExamLifecycle.markOverdueDone(exams: exams, context: context)
+            await LumenNotificationService.shared.refresh(context: context)
+        }
+    }
+
+    @ViewBuilder
+    private func examRow(_ exam: Exam) -> some View {
+        ExamListRow(exam: exam)
+            .contentShape(Rectangle())
+            .onTapGesture { editing = exam }
+            .swipeActions(edge: .leading, allowsFullSwipe: !exam.done) {
+                Button { toggle(exam) } label: {
+                    Label(exam.done ? "恢复" : "完成", systemImage: exam.done ? "arrow.uturn.backward" : "checkmark")
+                }
+                .tint(exam.done ? .blue : .green)
+            }
+            .swipeActions(edge: .trailing) {
+                Button(role: .destructive) { delete(exam) } label: {
+                    Label("删除", systemImage: "trash")
+                }
+                if !exam.done {
+                    Button { toggleHome(exam) } label: {
+                        Label(exam.showOnHome ? "隐藏" : "显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
+                    }
+                    .tint(.indigo)
+                }
+            }
+            .contextMenu {
+                Button { editing = exam } label: {
+                    Label("编辑", systemImage: "square.and.pencil")
+                }
+                Button { toggleHome(exam) } label: {
+                    Label(exam.showOnHome ? "不在主页显示" : "在主页显示", systemImage: exam.showOnHome ? "eye.slash" : "eye")
+                }
+                Button(role: .destructive) { delete(exam) } label: {
+                    Label("删除", systemImage: "trash")
+                }
+            }
     }
 
     private func toggle(_ exam: Exam) {

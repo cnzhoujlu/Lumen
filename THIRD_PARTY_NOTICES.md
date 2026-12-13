@@ -64,3 +64,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+## ECDICT
+
+The bundled English-Chinese dictionary is derived from ECDICT:
+https://github.com/skywind3000/ECDICT
+
+Copyright (c) 2025 Linwei. Licensed under the MIT License.
+The full license text is stored at `Lumen/Resources/ECDICT-LICENSE.txt`.
+
+The app opens the bundled read-only SQLite database and uses the CSV schema
+documented by the project: `word`, `phonetic`, `definition`, `translation`,
+`pos`, `collins`, `oxford`, `tag`, `bnc`, `frq`, `exchange`, `detail`,
+`audio`. Initial lookup is case-insensitive on `word`; fallback lookup uses
+the normalized `sw` index (strip non-alphanumeric characters and lowercase).

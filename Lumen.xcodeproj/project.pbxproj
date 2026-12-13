@@ -151,6 +151,14 @@
 			isa = PBXBuildFile;
 			fileRef = D9DF435741E561D71741F87F /* EntryLists.swift */;
 		};
+		6252C31785FDD85FDB4E96F6 /* ExamLifecycle.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 207577EFBFEB83FB8E9BAB11 /* ExamLifecycle.swift */;
+		};
+		329253EAFEA5D16B2BDA4B4D /* GradebookView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3F41056743C9AB22AE1C1346 /* GradebookView.swift */;
+		};
 		A4050A64F28B42EA973512FD /* LiveActivityManager.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = C16BD16126A8016026A8C49A /* LiveActivityManager.swift */;
@@ -178,6 +186,10 @@
 		251C575B53DF256854683F60 /* MistakePaperView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = B52DBDD6C961A0D5950C68C4 /* MistakePaperView.swift */;
+		};
+		B61AC6E772C2860AACFA8420 /* LumenNotificationService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = ACC174290141F3FE7C3D5370 /* LumenNotificationService.swift */;
 		};
 		B4EE49608B64EC89EF59A294 /* OCRService.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -287,6 +299,30 @@
 			isa = PBXBuildFile;
 			fileRef = 9DA7A2C4B19B8CC41ADB3068 /* ToolsScreen.swift */;
 		};
+		FCF735E8135FFAEA60FA7735 /* ECDictionary.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9217AB90F8C4997B11F3FF02 /* ECDictionary.swift */;
+		};
+		BEF15FDA50FB0366DFE207C1 /* VocabDeckDetailView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 82EA2375B15D1FFA262DB3C3 /* VocabDeckDetailView.swift */;
+		};
+		84FB67BD5D67AE2824BE41F2 /* VocabDeckEditor.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 958ED39A865E959A33970400 /* VocabDeckEditor.swift */;
+		};
+		2D9A95265DD332BFA35F930E /* VocabHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 34C9DF4C871AC153CA207A70 /* VocabHomeView.swift */;
+		};
+		356A0E8E67AF448A301EE553 /* VocabModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 55A36AE3AB7110065C1DF944 /* VocabModels.swift */;
+		};
+		612AEA2190FE492C2E3BAD38 /* VocabQuizView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F0414FF1D8FF31FF08EC925D /* VocabQuizView.swift */;
+		};
 		AACE65AF09BB36E0790D9F32 /* Enums.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = D1E85304F555B97E14D958F6 /* Enums.swift */;
@@ -330,6 +366,14 @@
 		60EC8D72AACA7D0B13237AE6 /* Localizable.strings in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = 64A56EB63D82794EC9359ED0 /* Localizable.strings */;
+		};
+		127A9B5E8F3BDF0759C6679D /* ECDICT.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = A9F4EE45A455BBE24CB4F7DE /* ECDICT.csv */;
+		};
+		6B62E8E8EE26DA9C2B31FC15 /* libsqlite3.tbd in Frameworks */ = {
+			isa = PBXBuildFile;
+			fileRef = FDD38B240519CF4CF97F50B5 /* libsqlite3.tbd */;
 		};
 		5E225FE2129530F4A85CFD3E /* LumenWidgetsExtension.appex in Embed Foundation Extensions */ = {
 			isa = PBXBuildFile;
@@ -591,6 +635,18 @@
 			path = "EntryLists.swift";
 			sourceTree = "<group>";
 		};
+		207577EFBFEB83FB8E9BAB11 /* ExamLifecycle.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ExamLifecycle.swift";
+			sourceTree = "<group>";
+		};
+		3F41056743C9AB22AE1C1346 /* GradebookView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "GradebookView.swift";
+			sourceTree = "<group>";
+		};
 		C16BD16126A8016026A8C49A /* LiveActivityManager.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -631,6 +687,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "MistakePaperView.swift";
+			sourceTree = "<group>";
+		};
+		ACC174290141F3FE7C3D5370 /* LumenNotificationService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LumenNotificationService.swift";
 			sourceTree = "<group>";
 		};
 		60147A0D70D71ED0E7D27094 /* OCRService.swift */ = {
@@ -795,6 +857,42 @@
 			path = "ToolsScreen.swift";
 			sourceTree = "<group>";
 		};
+		9217AB90F8C4997B11F3FF02 /* ECDictionary.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ECDictionary.swift";
+			sourceTree = "<group>";
+		};
+		82EA2375B15D1FFA262DB3C3 /* VocabDeckDetailView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VocabDeckDetailView.swift";
+			sourceTree = "<group>";
+		};
+		958ED39A865E959A33970400 /* VocabDeckEditor.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VocabDeckEditor.swift";
+			sourceTree = "<group>";
+		};
+		34C9DF4C871AC153CA207A70 /* VocabHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VocabHomeView.swift";
+			sourceTree = "<group>";
+		};
+		55A36AE3AB7110065C1DF944 /* VocabModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VocabModels.swift";
+			sourceTree = "<group>";
+		};
+		F0414FF1D8FF31FF08EC925D /* VocabQuizView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VocabQuizView.swift";
+			sourceTree = "<group>";
+		};
 		D1E85304F555B97E14D958F6 /* Enums.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -877,6 +975,12 @@
 			path = "zh-Hant.lproj/Localizable.strings";
 			sourceTree = "<group>";
 		};
+		A9F4EE45A455BBE24CB4F7DE /* ECDICT.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = file;
+			path = "ECDICT.csv";
+			sourceTree = "<group>";
+		};
 		84337AD8D27FCD69AF2C4FC2 /* LumenApp.app */ = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -898,6 +1002,13 @@
 			path = LumenWidgetsExtension.appex;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		FDD38B240519CF4CF97F50B5 /* libsqlite3.tbd */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.text-based-dylib-definition;
+			name = libsqlite3.tbd;
+			path = usr/lib/libsqlite3.tbd;
+			sourceTree = SDKROOT;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -905,6 +1016,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6B62E8E8EE26DA9C2B31FC15,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1052,6 +1164,8 @@
 			isa = PBXGroup;
 			children = (
 				D9DF435741E561D71741F87F,
+				207577EFBFEB83FB8E9BAB11,
+				3F41056743C9AB22AE1C1346,
 			);
 			name = Lists;
 			path = "Lists";
@@ -1086,6 +1200,15 @@
 			);
 			name = Mistakes;
 			path = "Mistakes";
+			sourceTree = "<group>";
+		};
+		E79DAEC3DD65C4559811C69C /* Notifications */ = {
+			isa = PBXGroup;
+			children = (
+				ACC174290141F3FE7C3D5370,
+			);
+			name = Notifications;
+			path = "Notifications";
 			sourceTree = "<group>";
 		};
 		30CBB6165A81324567FF75C6 /* OCR */ = {
@@ -1210,6 +1333,20 @@
 			path = "Tools";
 			sourceTree = "<group>";
 		};
+		006ABC9D05CCA2B6897999FF /* Vocab */ = {
+			isa = PBXGroup;
+			children = (
+				9217AB90F8C4997B11F3FF02,
+				82EA2375B15D1FFA262DB3C3,
+				958ED39A865E959A33970400,
+				34C9DF4C871AC153CA207A70,
+				55A36AE3AB7110065C1DF944,
+				F0414FF1D8FF31FF08EC925D,
+			);
+			name = Vocab;
+			path = "Vocab";
+			sourceTree = "<group>";
+		};
 		C4E3CDBE0EF740D4312D4D8A /* Features */ = {
 			isa = PBXGroup;
 			children = (
@@ -1226,6 +1363,7 @@
 				1BAA4C47E923D45C4BE40C17,
 				E87D87D56385E0EAEA82E483,
 				34DFD3CD4381005E650558BD,
+				E79DAEC3DD65C4559811C69C,
 				30CBB6165A81324567FF75C6,
 				BD37E2B8FB95405A48CAD337,
 				D1046AE99F40C2A8E9A71282,
@@ -1238,6 +1376,7 @@
 				F4615D2D4F542A859811D9FB,
 				467B9BF601B1E6B6A5C41EA6,
 				5A01E8F9C572A893B6730D5D,
+				006ABC9D05CCA2B6897999FF,
 			);
 			name = Features;
 			path = "Features";
@@ -1267,6 +1406,7 @@
 			children = (
 				E58015A910AD839638CFF5D4,
 				64A56EB63D82794EC9359ED0,
+				A9F4EE45A455BBE24CB4F7DE,
 			);
 			path = "Lumen/Resources";
 			sourceTree = "<group>";
@@ -1434,6 +1574,7 @@
 			files = (
 				483F585DD13B652F6946530B,
 				60EC8D72AACA7D0B13237AE6,
+				127A9B5E8F3BDF0759C6679D,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1494,6 +1635,8 @@
 				12236FB7D208C70B5B698946,
 				956F7679A239590AAB907CFA,
 				2DEE329B8BAAEA3EECA56468,
+				6252C31785FDD85FDB4E96F6,
+				329253EAFEA5D16B2BDA4B4D,
 				A4050A64F28B42EA973512FD,
 				970B00D53B172971526F5E52,
 				316937B636FAA0485389598D,
@@ -1501,6 +1644,7 @@
 				90FEDEE06F902A65F8AF744C,
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
+				B61AC6E772C2860AACFA8420,
 				B4EE49608B64EC89EF59A294,
 				339B1529DFAE3961E79D0DD2,
 				75D6857256195CF347F5D0FB,
@@ -1528,6 +1672,12 @@
 				536EEF4432C70C9A221D7AD1,
 				0094B21A6DC981A4A4C1FB69,
 				E03E668A425980F97B8B1E40,
+				FCF735E8135FFAEA60FA7735,
+				BEF15FDA50FB0366DFE207C1,
+				84FB67BD5D67AE2824BE41F2,
+				2D9A95265DD332BFA35F930E,
+				356A0E8E67AF448A301EE553,
+				612AEA2190FE492C2E3BAD38,
 				AACE65AF09BB36E0790D9F32,
 				7FCDE5E9AB0251E68F562822,
 				872EFE954DBAF71DD27AF8A4,

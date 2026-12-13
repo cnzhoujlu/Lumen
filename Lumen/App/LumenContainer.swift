@@ -10,6 +10,7 @@ enum LumenSchema {
         ScheduleItem.self,
         Assignment.self,
         Exam.self,
+        GradeRecord.self,
         Notice.self,
         StudyResource.self,
         ResourceNote.self,
@@ -20,6 +21,9 @@ enum LumenSchema {
         FocusSessionRecord.self,
         CineEntry.self,
         MagicCard.self,
+        VocabDeck.self,
+        VocabWord.self,
+        VocabSessionRecord.self,
         AppPreferences.self
     ]
 

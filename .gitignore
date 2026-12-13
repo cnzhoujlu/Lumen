@@ -92,3 +92,4 @@ _skills/
 
 # CloudBase CLI credentials (local only)
 .tcbhome/
+website/lumen/ECDICT-full.sqlite

@@ -15,6 +15,16 @@ workflows:
         TEAM_ID: "U5PY3KBVFZ"
 
     scripts:
+      - name: Fetch LFS dictionary
+        script: |
+          set -e
+          if ! command -v git-lfs >/dev/null 2>&1; then
+            brew install git-lfs
+          fi
+          git lfs install
+          git lfs pull
+          test "$(stat -f%z Lumen/Resources/ECDICT.csv)" -gt 100000000
+
       - name: Fetch signing files
         script: |
           set -e

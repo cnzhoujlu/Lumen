@@ -81,12 +81,25 @@ struct MainTabView: View {
             guard !didSeed else { return }
             didSeed = true
             LumenSeeder.seedIfNeeded(context)
+            VocabSeeder.seedIfNeeded(context)
             await syncNow()
             await autoSeedForReviewer()
+            if let allExams = try? context.fetch(FetchDescriptor<Exam>()) {
+                ExamLifecycle.markOverdueDone(exams: allExams, context: context)
+            }
+            await LumenNotificationService.shared.refresh(context: context)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await syncNow() }
+                Task {
+                    await syncNow()
+                    if let allExams = try? context.fetch(FetchDescriptor<Exam>()) {
+                        ExamLifecycle.markOverdueDone(exams: allExams, context: context)
+                    }
+                    await LumenNotificationService.shared.refresh(context: context)
+                }
+            } else if phase == .background {
+                Task { await LumenNotificationService.shared.refresh(context: context) }
             }
         }
         .onChange(of: auth.isSignedIn) { _, signedIn in

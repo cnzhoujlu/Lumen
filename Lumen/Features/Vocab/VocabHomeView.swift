@@ -1,0 +1,375 @@
+import SwiftUI
+import SwiftData
+
+struct VocabHomeView: View {
+    @Environment(\.modelContext) private var context
+    @Query(sort: \VocabDeck.createdAt) private var decks: [VocabDeck]
+    @Query(sort: \VocabWord.term) private var words: [VocabWord]
+    @StateObject private var dictionary = ECDictionary.shared
+
+    @State private var searchText = ""
+    @State private var dictionaryHits: [ECDictionaryEntry] = []
+    @State private var activeLibrary: VocabLibraryKind?
+    @State private var selectedWord: VocabWord?
+    @State private var showDeckEditor = false
+    @State private var showSettings = false
+    @State private var quickStartDeck: VocabDeck?
+
+    private var wordbook: VocabDeck? { decks.first(where: { $0.kind == .wordbook }) }
+    private var customDecks: [VocabDeck] { decks.filter { $0.kind == .custom } }
+    private var examDecks: [VocabDeck] { decks.filter { $0.kind == .exam } }
+    private var scenarioDecks: [VocabDeck] { decks.filter { $0.kind == .scenario } }
+
+    private var searchDecks: [VocabDeck] {
+        guard !searchText.isEmpty else { return [] }
+        return decks.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText)
+                || $0.summary.localizedCaseInsensitiveContains(searchText)
+                || $0.author.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var searchWords: [VocabWord] {
+        guard !searchText.isEmpty else { return [] }
+        var seen = Set<String>()
+        return words
+            .filter {
+                ($0.term.localizedCaseInsensitiveContains(searchText) || $0.meaning.localizedCaseInsensitiveContains(searchText))
+                    && seen.insert($0.term.lowercased()).inserted
+            }
+            .prefix(12)
+            .map { $0 }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                searchField
+
+                if !searchText.isEmpty {
+                    searchResults
+                }
+
+                if searchText.isEmpty {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        featureCard(
+                            title: "我的生词本",
+                            detail: "\(wordbook?.words.count ?? 0) 个生词",
+                            symbol: "bookmark.fill",
+                            colors: [Color.lumenCoral, Color.lumenAmber]
+                        ) { activeLibrary = .wordbook }
+
+                        featureCard(
+                            title: "我的题库",
+                            detail: "\(customDecks.count) 个自建题库",
+                            symbol: "square.stack.3d.up.fill",
+                            colors: [Color.lumenViolet, Color.lumenAccent]
+                        ) { activeLibrary = .custom }
+
+                        featureCard(
+                            title: "考试题库",
+                            detail: "\(examDecks.count) 个内置题库",
+                            symbol: "graduationcap.fill",
+                            colors: [Color.lumenMint, Color.lumenAccent]
+                        ) { activeLibrary = .exam }
+
+                        featureCard(
+                            title: "情景题库",
+                            detail: "\(scenarioDecks.count) 个情景题库",
+                            symbol: "airplane",
+                            colors: [Color.lumenAmber, Color.lumenCoral]
+                        ) { activeLibrary = .scenario }
+
+                        quickStartCard
+                    }
+                }
+
+                SectionHeader(title: "词典")
+                HStack(spacing: 10) {
+                    Image(systemName: "character.book.closed")
+                        .foregroundStyle(Color.lumenAccent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("ECDICT 内置 CSV 词库")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.lumenInk)
+                        Text(dictionary.statusText)
+                            .font(.caption2)
+                            .foregroundStyle(Color.lumenInkTertiary)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                    if dictionary.isBusy {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button("下载完整版") {
+                        Task { await dictionary.downloadFullDictionary() }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .disabled(dictionary.isBusy)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color.lumenSurface))
+
+                SectionHeader(title: "学习记录")
+                if let wordbook, !wordbook.words.isEmpty {
+                    HStack(spacing: 12) {
+                        statPill(value: "\(wordbook.words.count)", label: "生词")
+                        statPill(value: "\(wordbook.studyRounds)", label: "背词轮次")
+                        statPill(value: String(format: "%.0f%%", wordbook.averageAccuracy * 100), label: "正确率")
+                    }
+                } else {
+                    Text("还没有学习记录。选择一个题库，开始第一轮背单词。")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkTertiary)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .background(LumenBackground())
+        .navigationTitle("LumenVocab")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                    .accessibilityLabel("背单词设置")
+            }
+        }
+        .task {
+            VocabSeeder.seedIfNeeded(context)
+            await dictionary.prepare()
+        }
+        .onChange(of: searchText) { _, value in
+            dictionaryHits = value.isEmpty ? [] : ECDictionary.shared.search(value, limit: 8)
+        }
+        .sheet(item: $activeLibrary) { kind in
+            VocabDeckLibraryView(kind: kind)
+        }
+        .sheet(item: $selectedWord) { word in
+            VocabWordDetailView(word: word)
+        }
+        .sheet(isPresented: $showDeckEditor) {
+            VocabDeckEditor()
+        }
+        .sheet(isPresented: $showSettings) {
+            VocabSettingsView()
+        }
+        .sheet(item: $quickStartDeck) { deck in
+            VocabQuizSetupView(deck: deck)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("LumenVocab")
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(Color.lumenInk)
+            Text("单元制 · 模块制 · 让每个单词都被真正记住")
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkSecondary)
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.lumenInkTertiary)
+            TextField("搜索单词、单元或题库", text: $searchText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !searchText.isEmpty {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.lumenInkTertiary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.lumenSurface))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+    }
+
+    private var searchResults: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if searchDecks.isEmpty && searchWords.isEmpty && dictionaryHits.isEmpty {
+                ContentUnavailableView("没有找到", systemImage: "text.magnifyingglass", description: Text("试试其他单词或题库名称"))
+            }
+            if !searchDecks.isEmpty {
+                Text("题库").font(.caption.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
+                ForEach(searchDecks.prefix(6)) { deck in
+                    NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                        deckRow(deck)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !searchWords.isEmpty {
+                Text("单词").font(.caption.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
+                ForEach(searchWords) { word in
+                    Button { selectedWord = word } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(word.term).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                                Text(word.meaning).font(.caption).foregroundStyle(Color.lumenInkSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.lumenInkTertiary)
+                        }
+                        .padding(11)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.lumenSurface))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var quickStartCard: some View {
+        Button {
+            let candidates = examDecks + scenarioDecks + customDecks
+            if let deck = candidates.filter({ !$0.words.isEmpty }).randomElement() {
+                quickStartDeck = deck
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(RoundedRectangle(cornerRadius: 15).fill(Color.lumenInk))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("快速开始").font(.headline).foregroundStyle(Color.lumenInk)
+                    Text("随机选择一个题库，立刻开始一轮").font(.caption).foregroundStyle(Color.lumenInkSecondary)
+                }
+                Spacer()
+                Image(systemName: "arrow.right").foregroundStyle(Color.lumenInkTertiary)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color.lumenSurface))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .gridCellColumns(2)
+    }
+
+    private func featureCard(title: String, detail: String, symbol: String, colors: [Color], action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Color.lumenInk)
+                Text(detail).font(.caption2).foregroundStyle(Color.lumenInkTertiary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(13)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.lumenSurface))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func deckRow(_ deck: VocabDeck) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: deck.kind == .exam ? "graduationcap.fill" : (deck.kind == .scenario ? "airplane" : "square.stack.3d.up.fill"))
+                .foregroundStyle(Color.lumenAccent)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(deck.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                Text("\(deck.words.count) 词 · \(deck.difficulty)").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.lumenInkTertiary)
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.lumenSurface))
+    }
+
+    private func statPill(value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.headline.monospacedDigit()).foregroundStyle(Color.lumenInk)
+            Text(label).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.lumenSurface))
+    }
+}
+
+enum VocabLibraryKind: String, Identifiable {
+    case wordbook, custom, exam, scenario
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .wordbook: return "我的生词本"
+        case .custom: return "我的题库"
+        case .exam: return "考试题库"
+        case .scenario: return "情景题库"
+        }
+    }
+    var kind: VocabDeckKind {
+        switch self {
+        case .wordbook: return .wordbook
+        case .custom: return .custom
+        case .exam: return .exam
+        case .scenario: return .scenario
+        }
+    }
+}
+
+struct VocabDeckLibraryView: View {
+    let kind: VocabLibraryKind
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \VocabDeck.createdAt) private var decks: [VocabDeck]
+    @State private var showEditor = false
+
+    private var filtered: [VocabDeck] {
+        decks.filter { $0.kind == kind.kind }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if filtered.isEmpty {
+                    Section {
+                        LumenEmptyState(title: "还没有题库", message: kind == .custom ? "创建一个自己的题库，把想背的单词收进来。" : "内置题库正在准备中。", systemImage: "square.stack.3d.up")
+                    }
+                } else {
+                    ForEach(filtered) { deck in
+                        NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(deck.name).font(.headline).foregroundStyle(Color.lumenInk)
+                                    Spacer()
+                                    Text(deck.difficulty).font(.caption2).foregroundStyle(Color.lumenAccent)
+                                }
+                                Text(deck.summary).font(.caption).foregroundStyle(Color.lumenInkSecondary).lineLimit(2)
+                                Text("\(deck.words.count) 词 · \(deck.author) · 已背 \(deck.studyRounds) 轮")
+                                    .font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(kind.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+                if kind == .custom {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showEditor = true } label: { Image(systemName: "plus") }
+                    }
+                }
+            }
+            .sheet(isPresented: $showEditor) { VocabDeckEditor() }
+        }
+    }
+}

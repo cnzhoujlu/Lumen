@@ -307,6 +307,36 @@ def main() -> int:
         assets_build.append(localization_build)
         resource_children.append((f"{SOURCE_DIR}/Resources/Localizable.strings", variant_id))
 
+    # Bundled dictionary database.
+    dictionary_path = f"{SOURCE_DIR}/Resources/ECDICT.csv"
+    if os.path.exists(os.path.join(ROOT, dictionary_path)):
+        fid = oid("file:" + dictionary_path)
+        bid = oid("build:" + dictionary_path)
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{fid} /* ECDICT.csv */ = {{",
+                    "\t\t\tisa = PBXFileReference;",
+                    "\t\t\tlastKnownFileType = file;",
+                    '\t\t\tpath = "ECDICT.csv";',
+                    '\t\t\tsourceTree = "<group>";',
+                    "\t\t};",
+                ]
+            )
+        )
+        objects.append(
+            "\n".join(
+                [
+                    f"\t\t{bid} /* ECDICT.csv in Resources */ = {{",
+                    "\t\t\tisa = PBXBuildFile;",
+                    f"\t\t\tfileRef = {fid} /* ECDICT.csv */;",
+                    "\t\t};",
+                ]
+            )
+        )
+        assets_build.append(bid)
+        resource_children.append((dictionary_path, fid))
+
     # Groups: one group per directory, nested.
     group_ids: dict[str, str] = {}
 
@@ -493,6 +523,31 @@ def main() -> int:
             ]
         )
     )
+    sqlite_fid = oid("file:libsqlite3.tbd")
+    sqlite_bid = oid("build:libsqlite3.tbd")
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{sqlite_fid} /* libsqlite3.tbd */ = {{",
+                "\t\t\tisa = PBXFileReference;",
+                "\t\t\tlastKnownFileType = sourcecode.text-based-dylib-definition;",
+                "\t\t\tname = libsqlite3.tbd;",
+                "\t\t\tpath = usr/lib/libsqlite3.tbd;",
+                '\t\t\tsourceTree = SDKROOT;',
+                "\t\t};",
+            ]
+        )
+    )
+    objects.append(
+        "\n".join(
+            [
+                f"\t\t{sqlite_bid} /* libsqlite3.tbd in Frameworks */ = {{",
+                "\t\t\tisa = PBXBuildFile;",
+                f"\t\t\tfileRef = {sqlite_fid} /* libsqlite3.tbd */;",
+                "\t\t};",
+            ]
+        )
+    )
     objects.append(
         "\n".join(
             [
@@ -500,6 +555,7 @@ def main() -> int:
                 "\t\t\tisa = PBXFrameworksBuildPhase;",
                 "\t\t\tbuildActionMask = 2147483647;",
                 "\t\t\tfiles = (",
+                f"\t\t\t\t{sqlite_bid},",
                 "\t\t\t);",
                 "\t\t\trunOnlyForDeploymentPostprocessing = 0;",
                 "\t\t};",

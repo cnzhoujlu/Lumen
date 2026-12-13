@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UIKit
 import Foundation
+import UserNotifications
 
 // MARK: - Developer preview
 //
@@ -29,10 +30,10 @@ struct DeveloperPreviewView: View {
     @State private var seedMistakes = false
     @State private var seedResources = false
     @State private var maskNames = true
-    @State private var isSyncing = false
+    @State private var testKind = 0
+    @State private var testDelay = 5.0
 
     @AppStorage("lumen.dev.logLevel") private var logLevel = "info"
-    @AppStorage("lumen.dev.latency") private var latency = 0.0
 
     var body: some View {
         Form {
@@ -64,11 +65,6 @@ struct DeveloperPreviewView: View {
                     Text("Error").tag("error")
                 }
 
-                Slider(value: $latency, in: 0...2, step: 0.1) {
-                    Text("模拟网络延迟")
-                }
-                LabeledContent("模拟网络延迟", value: String(format: "%.1f 秒", latency))
-
                 Button {
                     clearCache()
                 } label: {
@@ -83,30 +79,7 @@ struct DeveloperPreviewView: View {
             } header: {
                 Text("调试")
             } footer: {
-                Text("延迟会作用于 CloudBase 请求；日志级别仅影响调试输出。")
-            }
-
-            Section {
-                Button {
-                    syncNow()
-                } label: {
-                    HStack {
-                        Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
-                        Spacer()
-                        if isSyncing { ProgressView() }
-                    }
-                }
-                .disabled(isSyncing || auth.session == nil)
-
-                Button {
-                    copyDiagnostics()
-                } label: {
-                    Label("复制诊断信息", systemImage: "doc.on.doc")
-                }
-            } header: {
-                Text("同步与诊断")
-            } footer: {
-                Text("环境 \(CloudbaseConfig.live.envId)")
+                Text("日志级别仅影响本机调试输出。")
             }
 
             Section {
@@ -119,15 +92,6 @@ struct DeveloperPreviewView: View {
                 LabeledContent("资料", value: "\(resources.count)")
             } header: {
                 Text("本地数据")
-            }
-
-            Section {
-                LabeledContent("环境 ID", value: CloudbaseConfig.live.envId)
-                LabeledContent("用户 ID", value: auth.session?.userID ?? "未登录")
-                LabeledContent("设备 ID", value: String(DeviceIdentity.current.prefix(8)) + "…")
-                LabeledContent("登录态", value: AuthTokenStore.accessToken() == nil ? "无 token" : "已持有 token")
-            } header: {
-                Text("运行信息")
             }
 
             Section {
@@ -145,6 +109,35 @@ struct DeveloperPreviewView: View {
                 Text("订阅模拟")
             } footer: {
                 Text("仅用于开发者预览。关闭开关即可恢复真实权益。")
+            }
+
+            Section {
+                Picker("通知形式", selection: $testKind) {
+                    Text("普通通知").tag(0)
+                    Text("作业提醒").tag(1)
+                    Text("考试提醒").tag(2)
+                }
+                Stepper(value: $testDelay, in: 1...3600, step: 1) {
+                    LabeledContent("发送延迟", value: "\(Int(testDelay)) 秒")
+                }
+                HStack(spacing: 8) {
+                    Button("5 秒后") { testDelay = 5 }
+                    Button("30 秒后") { testDelay = 30 }
+                    Button("5 分钟后") { testDelay = 300 }
+                }
+                .font(.caption)
+                Button {
+                    Task {
+                        let ok = await LumenNotificationService.shared.sendTest(kind: testKind, after: testDelay)
+                        toast.show(ok ? "测试通知已安排" : "通知发送失败，请检查系统权限")
+                    }
+                } label: {
+                    Label("发送测试通知", systemImage: "bell.badge")
+                }
+            } header: {
+                Text("通知测试")
+            } footer: {
+                Text("测试通知完全在本机安排；可用来验证权限、横幅、声音与延迟发送。")
             }
 
             Section {
@@ -180,11 +173,6 @@ struct DeveloperPreviewView: View {
         .background(LumenBackground())
         .navigationTitle("开发者预览")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard courses.isEmpty, auth.session != nil else { return }
-            guard await CloudSyncService.shared.isDeveloperAccount() else { return }
-            fillDemoData()
-        }
     }
 
     private func clearCache() {
@@ -251,31 +239,9 @@ struct DeveloperPreviewView: View {
         return "\(first)**"
     }
 
-    private func syncNow() {
-        guard let userID = auth.session?.userID else { return }
-        isSyncing = true
-        Task {
-            await CloudSyncService.shared.sync(
-                context: context,
-                userID: userID,
-                provider: auth.session?.provider.rawValue ?? ""
-            )
-            isSyncing = false
-            if let error = CloudSyncService.shared.lastError {
-                toast.show(error)
-            } else {
-                toast.show("同步完成")
-            }
-        }
-    }
-
     private func copyDiagnostics() {
-        let tokenState = AuthTokenStore.accessToken() == nil ? "none" : "present"
         let text = """
-        env: \(CloudbaseConfig.live.envId)
-        user: \(auth.session?.userID ?? "none")
         device: \(DeviceIdentity.current)
-        token: \(tokenState)
         courses: \(courses.count), assignments: \(assignments.count), exams: \(exams.count)
         notices: \(notices.count), schedules: \(schedules.count)
         """

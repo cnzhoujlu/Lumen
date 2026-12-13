@@ -477,6 +477,10 @@ final class Exam {
         Calendar.current.date(bySettingHour: startMinute / 60, minute: startMinute % 60, second: 0, of: date) ?? date
     }
 
+    var endDateTime: Date {
+        Calendar.current.date(bySettingHour: endMinute / 60, minute: endMinute % 60, second: 0, of: date) ?? startDateTime
+    }
+
     var effectiveCourseName: String { course?.name ?? courseName }
 }
 
@@ -1200,3 +1204,43 @@ final class MagicCard {
     }
 }
 
+// MARK: - Gradebook
+
+@Model
+final class GradeRecord {
+    var id: String = UUID().uuidString
+    var examID: String?
+    var title: String
+    var courseName: String
+    var semesterID: String?
+    var score: Double
+    var maxScore: Double
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        examID: String? = nil,
+        title: String,
+        courseName: String = "",
+        semesterID: String? = nil,
+        score: Double,
+        maxScore: Double = 100,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.examID = examID
+        self.title = title
+        self.courseName = courseName
+        self.semesterID = semesterID
+        self.score = score
+        self.maxScore = maxScore
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var percentage: Double {
+        maxScore > 0 ? score / maxScore * 100 : 0
+    }
+}
