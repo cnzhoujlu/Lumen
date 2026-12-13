@@ -194,7 +194,7 @@ final class ECDictionary: ObservableObject {
 
     private static var supportDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        let directory = base.appendingPathComponent("LumenDictionary", isDirectory: true)
+        var directory = base.appendingPathComponent("LumenDictionary", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
@@ -251,7 +251,7 @@ final class ECDictionary: ObservableObject {
         defer { sqlite3_finalize(statement) }
         for (index, argument) in arguments.enumerated() {
             argument.withCString { pointer in
-                sqlite3_bind_text(statement, Int32(index + 1), pointer, -1, transient)
+                _ = sqlite3_bind_text(statement, Int32(index + 1), pointer, -1, transient)
             }
         }
         var result: [ECDictionaryEntry] = []
@@ -372,7 +372,7 @@ private enum ECDictionaryBuilder {
     }
 
     private static func bind(_ statement: OpaquePointer?, _ index: Int32, _ value: String, _ transient: sqlite3_destructor_type) {
-        value.withCString { sqlite3_bind_text(statement, index, $0, -1, transient) }
+        value.withCString { _ = sqlite3_bind_text(statement, index, $0, -1, transient) }
     }
 
     private static func parseCSVLine(_ line: String) -> [String] {

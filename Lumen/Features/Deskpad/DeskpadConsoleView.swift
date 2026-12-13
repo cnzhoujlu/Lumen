@@ -1204,7 +1204,7 @@ struct DeskpadConsoleView: View {
                     try? await Task.sleep(nanoseconds: 5_000_000_000)
                 }
             }
-            .onChange(of: client.gameRunning) { isRunning in
+            .onChange(of: client.gameRunning) { _, isRunning in
                 if isRunning, gameStartedAt == nil {
                     gameStartedAt = Date()
                 } else if !isRunning, let start = gameStartedAt {
@@ -2361,7 +2361,7 @@ private struct DeskpadZoneEditor: View {
                     }
                 }
             }
-            .onChange(of: split) { value in
+            .onChange(of: split) { _, value in
                 if value, right == nil { right = .clock }
                 if !value { right = nil }
             }
