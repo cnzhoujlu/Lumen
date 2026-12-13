@@ -11,6 +11,7 @@ struct VocabHomeView: View {
     @State private var dictionaryHits: [ECDictionaryEntry] = []
     @State private var activeLibrary: VocabLibraryKind?
     @State private var selectedWord: VocabWord?
+    @State private var selectedDictionaryEntry: ECDictionaryEntry?
     @State private var showDeckEditor = false
     @State private var showSettings = false
     @State private var quickStartDeck: VocabDeck?
@@ -143,13 +144,19 @@ struct VocabHomeView: View {
             await dictionary.prepare()
         }
         .onChange(of: searchText) { _, value in
-            dictionaryHits = value.isEmpty ? [] : ECDictionary.shared.search(value, limit: 8)
+            dictionaryHits = value.isEmpty ? [] : dictionary.search(value, limit: 8)
+        }
+        .onChange(of: dictionary.state) { _, _ in
+            refreshDictionaryHits()
         }
         .sheet(item: $activeLibrary) { kind in
             VocabDeckLibraryView(kind: kind)
         }
         .sheet(item: $selectedWord) { word in
             VocabWordDetailView(word: word)
+        }
+        .sheet(item: $selectedDictionaryEntry) { entry in
+            ECDictionaryEntryView(entry: entry)
         }
         .sheet(isPresented: $showDeckEditor) {
             VocabDeckEditor()
@@ -196,7 +203,23 @@ struct VocabHomeView: View {
     private var searchResults: some View {
         VStack(alignment: .leading, spacing: 10) {
             if searchDecks.isEmpty && searchWords.isEmpty && dictionaryHits.isEmpty {
-                ContentUnavailableView("没有找到", systemImage: "text.magnifyingglass", description: Text("试试其他单词或题库名称"))
+                if let hint = dictionarySearchHint {
+                    HStack(spacing: 9) {
+                        if dictionary.isBusy {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "character.book.closed").foregroundStyle(Color.lumenAccent)
+                        }
+                        Text(hint)
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.lumenSurface))
+                } else {
+                    ContentUnavailableView("没有找到", systemImage: "text.magnifyingglass", description: Text("试试其他单词或题库名称"))
+                }
             }
             if !searchDecks.isEmpty {
                 Text("题库").font(.caption.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
@@ -225,7 +248,58 @@ struct VocabHomeView: View {
                     .buttonStyle(.plain)
                 }
             }
+            if !dictionaryHits.isEmpty {
+                Text("词典 · ECDICT").font(.caption.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
+                ForEach(dictionaryHits) { entry in
+                    Button { selectedDictionaryEntry = entry } label: {
+                        dictionaryRow(entry)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
+    }
+
+    private var dictionarySearchHint: String? {
+        switch dictionary.state {
+        case .preparing(let progress):
+            return "正在建立词典索引 \(Int(progress * 100))%，完成后可搜索全部词条"
+        case .downloading:
+            return "正在下载完整词库…"
+        case .idle:
+            return "词典索引尚未加载"
+        case .unavailable:
+            return "内置词典不可用"
+        case .failed(let message):
+            return message
+        case .ready:
+            return nil
+        }
+    }
+
+    private func refreshDictionaryHits() {
+        dictionaryHits = searchText.isEmpty ? [] : dictionary.search(searchText, limit: 8)
+    }
+
+    private func dictionaryRow(_ entry: ECDictionaryEntry) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(entry.word).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                    if !entry.displayPOS.isEmpty {
+                        Text(entry.displayPOS).font(.caption2).foregroundStyle(Color.lumenAccent)
+                    }
+                }
+                Text(entry.displayMeaning.isEmpty ? "暂无释义" : entry.displayMeaning)
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Image(systemName: "character.book.closed").font(.caption).foregroundStyle(Color.lumenInkTertiary)
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.lumenSurface))
     }
 
     private var quickStartCard: some View {
@@ -371,5 +445,186 @@ struct VocabDeckLibraryView: View {
             }
             .sheet(isPresented: $showEditor) { VocabDeckEditor() }
         }
+    }
+}
+
+struct ECDictionaryEntryView: View {
+    let entry: ECDictionaryEntry
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toast
+    @Query(sort: \VocabDeck.createdAt) private var decks: [VocabDeck]
+    @State private var added = false
+
+    private var wordbook: VocabDeck? { decks.first(where: { $0.kind == .wordbook }) }
+
+    private var containingDecks: [VocabDeck] {
+        decks.filter { deck in
+            deck.kind != .wordbook && deck.words.contains {
+                $0.term.caseInsensitiveCompare(entry.word) == .orderedSame
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    meanings
+                    if !entry.definition.isEmpty { definition }
+                    meta
+                    if !exchangeItems.isEmpty { exchange }
+                    if !containingDecks.isEmpty { deckChips }
+                    addButton
+                }
+                .padding(20)
+            }
+            .background(LumenBackground())
+            .navigationTitle("词典")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+            .onAppear {
+                added = wordbook?.words.contains {
+                    $0.term.caseInsensitiveCompare(entry.word) == .orderedSame
+                } ?? false
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(entry.word)
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(Color.lumenInk)
+                .textSelection(.enabled)
+            HStack(spacing: 10) {
+                if !entry.phonetic.isEmpty {
+                    Text(entry.phonetic).foregroundStyle(Color.lumenInkSecondary)
+                }
+                if !entry.displayPOS.isEmpty {
+                    Text(entry.displayPOS).foregroundStyle(Color.lumenAccent)
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+
+    @ViewBuilder
+    private var meanings: some View {
+        if entry.meanings.isEmpty {
+            Text("ECDICT 暂无中文释义")
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkTertiary)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(entry.meanings.prefix(8).indices), id: \.self) { index in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(index + 1)")
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color.lumenAccent)
+                        Text(entry.meanings[index])
+                            .font(.body)
+                            .foregroundStyle(Color.lumenInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private var definition: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("英文释义")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.lumenInkTertiary)
+            Text(entry.definition)
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.lumenSurface))
+    }
+
+    @ViewBuilder
+    private var meta: some View {
+        let chips = metaChips
+        if !chips.isEmpty {
+            Text(chips.joined(separator: " · "))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenAccent)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var metaChips: [String] {
+        var chips: [String] = entry.tags.map(tagLabel)
+        if entry.collins > 0 { chips.append("柯林斯 \(entry.collins) 星") }
+        if entry.oxford > 0 { chips.append("牛津核心") }
+        return chips
+    }
+
+    private var exchange: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("词形变化")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.lumenInkTertiary)
+            Text(exchangeItems.joined(separator: " · "))
+                .font(.subheadline)
+                .foregroundStyle(Color.lumenInkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.lumenSurface))
+    }
+
+    private var exchangeItems: [String] {
+        let labels = [
+            "p": "过去式", "d": "过去分词", "i": "现在分词",
+            "3": "三单", "r": "比较级", "t": "最高级",
+            "s": "复数", "0": "原型", "1": "原型变化"
+        ]
+        return entry.exchange.split(separator: "/").compactMap { segment in
+            let parts = segment.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { return nil }
+            let label = labels[parts[0]] ?? parts[0]
+            return "\(label) \(parts[1])"
+        }
+    }
+
+    private var deckChips: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("已收录于")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.lumenInkTertiary)
+            Text(containingDecks.map(\.name).joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
+        }
+    }
+
+    private var addButton: some View {
+        Button {
+            VocabSeeder.addToWordbook(entry.asVocabWord(), context: context)
+            added = true
+            toast.show("已加入生词本")
+        } label: {
+            Label(added ? "已在生词本" : "加入生词本", systemImage: added ? "checkmark" : "bookmark")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Color.lumenAccent)
+        .disabled(added)
+    }
+
+    private func tagLabel(_ raw: String) -> String {
+        let map = [
+            "zk": "中考", "gk": "高考", "cet4": "CET-4", "cet6": "CET-6",
+            "ky": "考研", "toefl": "TOEFL", "ielts": "IELTS", "gre": "GRE"
+        ]
+        return map[raw.lowercased()] ?? raw.uppercased()
     }
 }

@@ -76,6 +76,7 @@ final class ECDictionary: ObservableObject {
 
     @Published private(set) var state: State = .idle
     private(set) var activeDatabaseURL: URL?
+    private var isPreparing = false
 
     #if canImport(SQLite3)
     private var database: OpaquePointer?
@@ -108,7 +109,9 @@ final class ECDictionary: ObservableObject {
     }
 
     func prepare() async {
-        guard !isReady else { return }
+        guard !isReady, !isPreparing else { return }
+        isPreparing = true
+        defer { isPreparing = false }
         if openExistingDatabase() {
             state = .ready
             return
@@ -118,7 +121,9 @@ final class ECDictionary: ObservableObject {
             return
         }
         state = .preparing(0)
-        let target = Self.baseDatabaseURL
+        // Build into a scratch file and only publish it once complete, so an
+        // interrupted import can never be mistaken for a usable dictionary.
+        let target = Self.baseBuildURL
         do {
             try await Task.detached(priority: .userInitiated) {
                 try ECDictionaryBuilder.build(csvURL: csvURL, databaseURL: target) { progress in
@@ -127,17 +132,23 @@ final class ECDictionary: ObservableObject {
                     }
                 }
             }.value
+            let destination = Self.baseDatabaseURL
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.moveItem(at: target, to: destination)
             if openExistingDatabase() {
                 state = .ready
             } else {
                 state = .failed("词典索引建立失败")
             }
         } catch {
+            try? FileManager.default.removeItem(at: target)
             state = .failed("词典准备失败：\(error.localizedDescription)")
         }
     }
 
     func downloadFullDictionary() async {
+        guard !isPreparing else { return }
+        if case .downloading = state { return }
         guard let remote = Self.fullDictionaryURL else {
             state = .failed("完整词库地址尚未配置，暂时只能使用内置 CSV 词库")
             return
@@ -203,10 +214,12 @@ final class ECDictionary: ObservableObject {
     }
 
     static var baseDatabaseURL: URL { supportDirectory.appendingPathComponent("ECDICT-base.sqlite") }
+    static var baseBuildURL: URL { supportDirectory.appendingPathComponent("ECDICT-base.building.sqlite") }
     static var fullDatabaseURL: URL { supportDirectory.appendingPathComponent("ECDICT-full.sqlite") }
 
     @discardableResult
     private func openExistingDatabase() -> Bool {
+        try? FileManager.default.removeItem(at: Self.baseBuildURL)
         for url in [Self.fullDatabaseURL, Self.baseDatabaseURL] where FileManager.default.fileExists(atPath: url.path) {
             if openDatabase(at: url) { return true }
         }
@@ -303,8 +316,6 @@ private enum ECDictionaryBuilder {
           collins INTEGER DEFAULT 0, oxford INTEGER DEFAULT 0, tag TEXT,
           bnc INTEGER, frq INTEGER, exchange TEXT, detail TEXT, audio TEXT
         );
-        CREATE INDEX stardict_word ON stardict(word COLLATE NOCASE);
-        CREATE INDEX stardict_sw ON stardict(sw COLLATE NOCASE, word COLLATE NOCASE);
         """, nil, nil, nil)
 
         let handle = try FileHandle(forReadingFrom: csvURL)
@@ -367,6 +378,10 @@ private enum ECDictionaryBuilder {
             buffer = Data(buffer[start...])
         }
         flush()
+        // Build indexes once the bulk insert is finished: maintaining them
+        // row by row makes the first-run import several times slower. The
+        // UNIQUE(word) constraint already provides the NOCASE word index.
+        sqlite3_exec(database, "CREATE INDEX IF NOT EXISTS stardict_sw ON stardict(sw COLLATE NOCASE, word COLLATE NOCASE);", nil, nil, nil)
         sqlite3_exec(database, "ANALYZE", nil, nil, nil)
         progress(1)
     }

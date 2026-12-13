@@ -127,6 +127,9 @@ struct VocabDeckEditor: View {
             .onChange(of: searchText) { _, value in
                 dictionaryHits = value.isEmpty ? [] : ecDictionary.search(value, limit: 8)
             }
+            .onChange(of: ecDictionary.state) { _, _ in
+                dictionaryHits = searchText.isEmpty ? [] : ecDictionary.search(searchText, limit: 8)
+            }
             .task { await ecDictionary.prepare() }
         }
     }
@@ -225,6 +228,9 @@ struct VocabAddWordsView: View {
             }
             .onChange(of: searchText) { _, value in
                 dictionaryHits = value.isEmpty ? [] : ecDictionary.search(value, limit: 8)
+            }
+            .onChange(of: ecDictionary.state) { _, _ in
+                dictionaryHits = searchText.isEmpty ? [] : ecDictionary.search(searchText, limit: 8)
             }
             .task { await ecDictionary.prepare() }
         }
