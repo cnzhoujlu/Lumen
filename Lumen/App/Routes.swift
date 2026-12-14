@@ -56,6 +56,7 @@ enum Route: Hashable {
     case cinelife
     case magicCards
     case vocabHome
+    case calorieHome
     case skillAssistant
     case skillDetail(SkillItem)
     case deskpad

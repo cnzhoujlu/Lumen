@@ -17,9 +17,10 @@ enum LumenFiles {
     static var backgrounds: URL { root.appendingPathComponent("Backgrounds", isDirectory: true) }
     static var cinePosters: URL { root.appendingPathComponent("CinePosters", isDirectory: true) }
     static var magicCards: URL { root.appendingPathComponent("MagicCards", isDirectory: true) }
+    static var caloriePhotos: URL { root.appendingPathComponent("CaloriePhotos", isDirectory: true) }
 
     static func ensureDirectories() {
-        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters, magicCards] {
+        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters, magicCards, caloriePhotos] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -161,6 +162,30 @@ enum LumenFiles {
     static func deleteMagicFile(named fileName: String) {
         guard !fileName.isEmpty else { return }
         try? FileManager.default.removeItem(at: magicURL(fileName))
+    }
+
+    // MARK: Calorie photos
+
+    static func caloriePhotoURL(_ fileName: String) -> URL {
+        caloriePhotos.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveCalorieImage(_ image: UIImage, name: String? = nil) -> String? {
+        ensureDirectories()
+        let fileName = name ?? "calorie-\(UUID().uuidString).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.74) else { return nil }
+        do {
+            try data.write(to: caloriePhotoURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteCalorieImage(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: caloriePhotoURL(fileName))
     }
 
     static func text(for fileName: String) -> String? {

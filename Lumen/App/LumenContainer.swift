@@ -24,6 +24,9 @@ enum LumenSchema {
         VocabDeck.self,
         VocabWord.self,
         VocabSessionRecord.self,
+        CalorieEntry.self,
+        CalorieFavorite.self,
+        CalorieGoalSettings.self,
         AppPreferences.self
     ]
 

@@ -82,6 +82,8 @@ struct RouteDestination: View {
             MagicCardsView()
         case .vocabHome:
             VocabHomeView()
+        case .calorieHome:
+            CalorieHomeView()
         case .deskpad:
             DeskpadHomeView()
         case .skillAssistant:

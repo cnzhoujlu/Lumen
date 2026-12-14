@@ -87,6 +87,26 @@
 			isa = PBXBuildFile;
 			fileRef = D47EF7890D4CA6573DE8C716 /* SensitiveWords.swift */;
 		};
+		E02CCEE0B4B0118FF780D28D /* CalorieEntryEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D553413F6F7624802776D0E8 /* CalorieEntryEditorView.swift */;
+		};
+		4864D883784D25ED468832F0 /* CalorieHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6B52B66AF6F3105A7D25E6D7 /* CalorieHomeView.swift */;
+		};
+		AD4F1D06FFD8E6F79FC8574B /* CalorieLabelParser.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9FE9536780415830DDB0DF99 /* CalorieLabelParser.swift */;
+		};
+		76620E53E592154F643308C5 /* CalorieModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 89E09776F582CE8240E7B654 /* CalorieModels.swift */;
+		};
+		69F1EFAA413F3CE410AFCDC9 /* CalorieSupport.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 303D96C871C0B70347820A32 /* CalorieSupport.swift */;
+		};
 		FD8B744C9B12375AF397C651 /* CourseFormView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7A95781895E8F9775368652D /* CourseFormView.swift */;
@@ -537,6 +557,36 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "SensitiveWords.swift";
+			sourceTree = "<group>";
+		};
+		D553413F6F7624802776D0E8 /* CalorieEntryEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CalorieEntryEditorView.swift";
+			sourceTree = "<group>";
+		};
+		6B52B66AF6F3105A7D25E6D7 /* CalorieHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CalorieHomeView.swift";
+			sourceTree = "<group>";
+		};
+		9FE9536780415830DDB0DF99 /* CalorieLabelParser.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CalorieLabelParser.swift";
+			sourceTree = "<group>";
+		};
+		89E09776F582CE8240E7B654 /* CalorieModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CalorieModels.swift";
+			sourceTree = "<group>";
+		};
+		303D96C871C0B70347820A32 /* CalorieSupport.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "CalorieSupport.swift";
 			sourceTree = "<group>";
 		};
 		7A95781895E8F9775368652D /* CourseFormView.swift */ = {
@@ -1089,6 +1139,19 @@
 			path = "Auth";
 			sourceTree = "<group>";
 		};
+		7CDAAF41C330F11F51DAEBCC /* Calories */ = {
+			isa = PBXGroup;
+			children = (
+				D553413F6F7624802776D0E8,
+				6B52B66AF6F3105A7D25E6D7,
+				9FE9536780415830DDB0DF99,
+				89E09776F582CE8240E7B654,
+				303D96C871C0B70347820A32,
+			);
+			name = Calories;
+			path = "Calories";
+			sourceTree = "<group>";
+		};
 		632309229C86663F63C43631 /* Courses */ = {
 			isa = PBXGroup;
 			children = (
@@ -1352,6 +1415,7 @@
 			children = (
 				C2FF6149F3CCD9457D7222EA,
 				F20EB0C3B11DC2DA3A28A9FB,
+				7CDAAF41C330F11F51DAEBCC,
 				632309229C86663F63C43631,
 				1BB763F06014E21859887B6A,
 				2253F149C94CCF1171068D41,
@@ -1619,6 +1683,11 @@
 				6D52BD154E708730321A50B5,
 				A14FB990C1FBA03262541C78,
 				402BB201A52025E63EAC5A52,
+				E02CCEE0B4B0118FF780D28D,
+				4864D883784D25ED468832F0,
+				AD4F1D06FFD8E6F79FC8574B,
+				76620E53E592154F643308C5,
+				69F1EFAA413F3CE410AFCDC9,
 				FD8B744C9B12375AF397C651,
 				9B0C129DEEE4A8009EA4716D,
 				8212E92EE3B1D29CA146E003,

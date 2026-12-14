@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftData
 
 enum ToolCardID: String, CaseIterable, Identifiable {
-    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill
+    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .pomodoro: return "番茄钟"
         case .cinelife: return "Cinelife"
         case .skill: return "Skill 助手"
+        case .calorie: return "热量监控"
         }
     }
 
@@ -30,6 +31,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .pomodoro: return "25 分钟专注 · 休息循环"
         case .cinelife: return "影视记录 · 评分 · 统计"
         case .skill: return "发现、复制与管理 AI Skill"
+        case .calorie: return "拍照识别营养标签 · 控制热量上限"
         }
     }
 
@@ -43,6 +45,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .pomodoro: return "timer"
         case .cinelife: return "film.stack"
         case .skill: return "sparkles"
+        case .calorie: return "flame.fill"
         }
     }
 
@@ -56,6 +59,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .pomodoro: return "coral"
         case .cinelife: return "amber"
         case .skill: return "mint"
+        case .calorie: return "coral"
         }
     }
 
@@ -69,12 +73,13 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .pomodoro: return .pomodoro
         case .cinelife: return .cinelife
         case .skill: return .skillAssistant
+        case .calorie: return .calorieHome
         }
     }
 
     var premium: Bool {
         switch self {
-        case .gpa, .ledger, .cinelife, .skill: return true
+        case .gpa, .ledger, .cinelife, .skill, .calorie: return true
         default: return false
         }
     }
