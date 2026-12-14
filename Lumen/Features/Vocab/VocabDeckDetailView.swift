@@ -13,18 +13,28 @@ struct VocabDeckDetailView: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text(deck.name).font(.title2.weight(.bold)).foregroundStyle(Color.lumenInk)
-                    Text(deck.summary).font(.subheadline).foregroundStyle(Color.lumenInkSecondary)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top, spacing: 14) {
+                        VocabDeckCover(deck: deck, size: 78, cornerRadius: 20)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(deck.name)
+                                .font(.system(size: 26, weight: .bold))
+                                .foregroundStyle(Color.lumenInk)
+                            Text(deck.summary)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     HStack(spacing: 8) {
                         tag(deck.difficulty)
                         tag("\(deck.words.count) 词")
                         tag(deck.author)
                     }
-                    HStack(spacing: 18) {
-                        metric("\(deck.studyRounds)", "背词轮次")
-                        metric("\(deck.browseCount)", "浏览")
-                        metric(String(format: "%.0f%%", deck.averageAccuracy * 100), "正确率")
+                    HStack(spacing: 6) {
+                        metricCard("\(deck.studyRounds)", "轮次", tint: .lumenAccent)
+                        metricCard("\(deck.browseCount)", "浏览", tint: .lumenViolet)
+                        metricCard(String(format: "%.0f%%", deck.averageAccuracy * 100), "正确率", tint: .lumenMint)
                     }
                     Button {
                         showSetup = true
@@ -46,7 +56,7 @@ struct VocabDeckDetailView: View {
                     Button { selectedWord = word } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(word.term).font(.headline).foregroundStyle(Color.lumenInk)
+                                Text(word.term).font(.title3.weight(.semibold)).foregroundStyle(Color.lumenInk)
                                 if !word.partOfSpeech.isEmpty {
                                     Text(word.partOfSpeech).font(.caption2).foregroundStyle(Color.lumenAccent)
                                 }
@@ -71,6 +81,7 @@ struct VocabDeckDetailView: View {
         .background(LumenBackground())
         .navigationTitle(deck.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if deck.kind == .custom {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -90,6 +101,7 @@ struct VocabDeckDetailView: View {
         }
         .sheet(isPresented: $showSetup) {
             VocabQuizSetupView(deck: deck)
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showAddWords) {
             VocabAddWordsView(deck: deck)
@@ -104,11 +116,15 @@ struct VocabDeckDetailView: View {
             .foregroundStyle(Color.lumenAccent)
     }
 
-    private func metric(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Color.lumenInk)
+    private func metricCard(_ value: String, _ label: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(tint)
             Text(label).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
         }
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background(RoundedRectangle(cornerRadius: 13).fill(tint.opacity(0.09)))
     }
 }
 
@@ -124,7 +140,7 @@ struct VocabWordDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(word.term).font(.system(size: 34, weight: .bold)).foregroundStyle(Color.lumenInk)
+                        Text(word.term).font(.system(size: 44, weight: .bold)).foregroundStyle(Color.lumenInk)
                         HStack(spacing: 8) {
                             if !word.phonetic.isEmpty { Text(word.phonetic).foregroundStyle(Color.lumenInkSecondary) }
                             if !word.partOfSpeech.isEmpty { Text(word.partOfSpeech).foregroundStyle(Color.lumenAccent) }
@@ -147,13 +163,13 @@ struct VocabWordDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 14).fill(Color.lumenSurface))
                     }
-                    HStack(spacing: 12) {
-                        metric("\(word.seenCount)", "出现")
-                        metric("\(word.correctCount)", "正确")
-                        metric("\(word.wrongCount)", "错误")
-                        metric("\(word.forgotCount)", "忘记")
-                        metric("\(word.unmasteredCount)", "未掌握")
-                        metric(String(format: "%.0f%%", word.accuracy * 100), "正确率")
+                    HStack(spacing: 6) {
+                        dataCard("\(word.seenCount)", "出现", tint: .lumenAccent)
+                        dataCard("\(word.correctCount)", "正确", tint: .lumenMint)
+                        dataCard("\(word.wrongCount)", "错误", tint: .lumenCoral)
+                        dataCard("\(word.forgotCount)", "忘记", tint: .lumenAmber)
+                        dataCard("\(word.unmasteredCount)", "未掌握", tint: .lumenViolet)
+                        dataCard(String(format: "%.0f%%", word.accuracy * 100), "正确率", tint: .lumenInk)
                     }
                     Button {
                         VocabSeeder.addToWordbook(word, context: context)
@@ -179,17 +195,25 @@ struct VocabWordDetailView: View {
         }
     }
 
-    private func metric(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.headline.monospacedDigit()).foregroundStyle(Color.lumenInk)
-            Text(label).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+    private func dataCard(_ value: String, _ label: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(Color.lumenInkTertiary)
+                .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .background(RoundedRectangle(cornerRadius: 11).fill(tint.opacity(0.08)))
     }
 }
 
 struct VocabSettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("lumen.vocab.promptLanguage") private var promptLanguage = "chinese"
     @AppStorage("lumen.vocab.showPOS") private var showPOS = true
     @AppStorage("lumen.vocab.showPhonetic") private var showPhonetic = true
     @AppStorage("lumen.vocab.showLetterHint") private var showLetterHint = true
@@ -199,10 +223,6 @@ struct VocabSettingsView: View {
         NavigationStack {
             Form {
                 Section("提示") {
-                    Picker("提示语言", selection: $promptLanguage) {
-                        Text("中文提示 · 输入英文").tag("chinese")
-                        Text("英文提示 · 输入中文").tag("english")
-                    }
                     Toggle("显示词性", isOn: $showPOS)
                     Toggle("显示音标", isOn: $showPhonetic)
                     Toggle("显示字母数横线", isOn: $showLetterHint)

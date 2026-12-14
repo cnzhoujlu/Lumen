@@ -9,10 +9,8 @@ struct VocabHomeView: View {
 
     @State private var searchText = ""
     @State private var dictionaryHits: [ECDictionaryEntry] = []
-    @State private var activeLibrary: VocabLibraryKind?
     @State private var selectedWord: VocabWord?
     @State private var selectedDictionaryEntry: ECDictionaryEntry?
-    @State private var showDeckEditor = false
     @State private var showSettings = false
     @State private var quickStartDeck: VocabDeck?
 
@@ -54,36 +52,47 @@ struct VocabHomeView: View {
 
                 if searchText.isEmpty {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        featureCard(
-                            title: "我的生词本",
-                            detail: "\(wordbook?.words.count ?? 0) 个生词",
-                            symbol: "bookmark.fill",
-                            colors: [Color.lumenCoral, Color.lumenAmber]
-                        ) { activeLibrary = .wordbook }
+                        NavigationLink { VocabDeckLibraryView(kind: .wordbook) } label: {
+                            featureCard(
+                                title: "我的生词本",
+                                detail: "\(wordbook?.words.count ?? 0) 个生词",
+                                symbol: "bookmark.fill",
+                                colors: [Color.lumenCoral, Color.lumenAmber]
+                            )
+                        }
+                        .buttonStyle(.plain)
 
-                        featureCard(
-                            title: "我的题库",
-                            detail: "\(customDecks.count) 个自建题库",
-                            symbol: "square.stack.3d.up.fill",
-                            colors: [Color.lumenViolet, Color.lumenAccent]
-                        ) { activeLibrary = .custom }
+                        NavigationLink { VocabDeckLibraryView(kind: .custom) } label: {
+                            featureCard(
+                                title: "我的题库",
+                                detail: "\(customDecks.count) 个自建题库",
+                                symbol: "square.stack.3d.up.fill",
+                                colors: [Color.lumenViolet, Color.lumenAccent]
+                            )
+                        }
+                        .buttonStyle(.plain)
 
-                        featureCard(
-                            title: "考试题库",
-                            detail: "\(examDecks.count) 个内置题库",
-                            symbol: "graduationcap.fill",
-                            colors: [Color.lumenMint, Color.lumenAccent]
-                        ) { activeLibrary = .exam }
+                        NavigationLink { VocabDeckLibraryView(kind: .exam) } label: {
+                            featureCard(
+                                title: "考试题库",
+                                detail: "\(examDecks.count) 个内置题库",
+                                symbol: "graduationcap.fill",
+                                colors: [Color.lumenMint, Color.lumenAccent]
+                            )
+                        }
+                        .buttonStyle(.plain)
 
-                        featureCard(
-                            title: "情景题库",
-                            detail: "\(scenarioDecks.count) 个情景题库",
-                            symbol: "airplane",
-                            colors: [Color.lumenAmber, Color.lumenCoral]
-                        ) { activeLibrary = .scenario }
-
-                        quickStartCard
+                        NavigationLink { VocabDeckLibraryView(kind: .scenario) } label: {
+                            featureCard(
+                                title: "情景题库",
+                                detail: "\(scenarioDecks.count) 个情景题库",
+                                symbol: "airplane",
+                                colors: [Color.lumenAmber, Color.lumenCoral]
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
+                    quickStartCard
                 }
 
                 SectionHeader(title: "词典")
@@ -133,6 +142,7 @@ struct VocabHomeView: View {
         .background(LumenBackground())
         .navigationTitle("LumenVocab")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
@@ -149,23 +159,18 @@ struct VocabHomeView: View {
         .onChange(of: dictionary.state) { _, _ in
             refreshDictionaryHits()
         }
-        .sheet(item: $activeLibrary) { kind in
-            VocabDeckLibraryView(kind: kind)
-        }
         .sheet(item: $selectedWord) { word in
             VocabWordDetailView(word: word)
         }
         .sheet(item: $selectedDictionaryEntry) { entry in
             ECDictionaryEntryView(entry: entry)
         }
-        .sheet(isPresented: $showDeckEditor) {
-            VocabDeckEditor()
-        }
         .sheet(isPresented: $showSettings) {
             VocabSettingsView()
         }
         .sheet(item: $quickStartDeck) { deck in
             VocabQuizSetupView(deck: deck)
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -236,7 +241,7 @@ struct VocabHomeView: View {
                     Button { selectedWord = word } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(word.term).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                                Text(word.term).font(.title3.weight(.semibold)).foregroundStyle(Color.lumenInk)
                                 Text(word.meaning).font(.caption).foregroundStyle(Color.lumenInkSecondary)
                             }
                             Spacer()
@@ -328,35 +333,30 @@ struct VocabHomeView: View {
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
-        .gridCellColumns(2)
     }
 
-    private func featureCard(title: String, detail: String, symbol: String, colors: [Color], action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
-                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Color.lumenInk)
-                Text(detail).font(.caption2).foregroundStyle(Color.lumenInkTertiary).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(13)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.lumenSurface))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+    private func featureCard(title: String, detail: String, symbol: String, colors: [Color]) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+            Text(title).font(.headline.weight(.bold)).foregroundStyle(Color.lumenInk)
+            Text(detail).font(.caption2).foregroundStyle(Color.lumenInkTertiary).lineLimit(1)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.lumenSurface))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private func deckRow(_ deck: VocabDeck) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: deck.kind == .exam ? "graduationcap.fill" : (deck.kind == .scenario ? "airplane" : "square.stack.3d.up.fill"))
-                .foregroundStyle(Color.lumenAccent)
-                .frame(width: 28)
+        HStack(spacing: 12) {
+            VocabDeckCover(deck: deck, size: 44, cornerRadius: 11)
             VStack(alignment: .leading, spacing: 2) {
-                Text(deck.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lumenInk)
+                Text(deck.name).font(.title3.weight(.semibold)).foregroundStyle(Color.lumenInk)
                 Text("\(deck.words.count) 词 · \(deck.difficulty)").font(.caption2).foregroundStyle(Color.lumenInkTertiary)
             }
             Spacer()
@@ -398,10 +398,14 @@ enum VocabLibraryKind: String, Identifiable {
     }
 }
 
+enum VocabDeckLayout: String, CaseIterable {
+    case cards, list
+}
+
 struct VocabDeckLibraryView: View {
     let kind: VocabLibraryKind
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \VocabDeck.createdAt) private var decks: [VocabDeck]
+    @State private var layout: VocabDeckLayout = .cards
     @State private var showEditor = false
 
     private var filtered: [VocabDeck] {
@@ -409,42 +413,181 @@ struct VocabDeckLibraryView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Picker("展示方式", selection: $layout) {
+                    Text("卡片").tag(VocabDeckLayout.cards)
+                    Text("列表").tag(VocabDeckLayout.list)
+                }
+                .pickerStyle(.segmented)
+
                 if filtered.isEmpty {
-                    Section {
-                        LumenEmptyState(title: "还没有题库", message: kind == .custom ? "创建一个自己的题库，把想背的单词收进来。" : "内置题库正在准备中。", systemImage: "square.stack.3d.up")
+                    LumenEmptyState(
+                        title: "还没有题库",
+                        message: kind == .custom ? "创建一个自己的题库，把想背的单词收进来。" : "内置题库正在准备中。",
+                        systemImage: "square.stack.3d.up"
+                    )
+                    .padding(.top, 30)
+                } else if layout == .cards {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        ForEach(filtered) { deck in
+                            NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                                deckCard(deck)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 } else {
-                    ForEach(filtered) { deck in
-                        NavigationLink { VocabDeckDetailView(deck: deck) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(deck.name).font(.headline).foregroundStyle(Color.lumenInk)
-                                    Spacer()
-                                    Text(deck.difficulty).font(.caption2).foregroundStyle(Color.lumenAccent)
-                                }
-                                Text(deck.summary).font(.caption).foregroundStyle(Color.lumenInkSecondary).lineLimit(2)
-                                Text("\(deck.words.count) 词 · \(deck.author) · 已背 \(deck.studyRounds) 轮")
-                                    .font(.caption2).foregroundStyle(Color.lumenInkTertiary)
+                    LazyVStack(spacing: 10) {
+                        ForEach(filtered) { deck in
+                            NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                                deckListRow(deck)
                             }
-                            .padding(.vertical, 3)
+                            .buttonStyle(.plain)
                         }
                     }
                 }
             }
-            .navigationTitle(kind.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
-                if kind == .custom {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showEditor = true } label: { Image(systemName: "plus") }
-                    }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .background(LumenBackground())
+        .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if kind == .custom {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showEditor = true } label: { Image(systemName: "plus") }
                 }
             }
-            .sheet(isPresented: $showEditor) { VocabDeckEditor() }
         }
+        .sheet(isPresented: $showEditor) { VocabDeckEditor() }
+    }
+
+    private func deckCard(_ deck: VocabDeck) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VocabDeckCover(deck: deck, size: 64, cornerRadius: 16)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(deck.name)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Color.lumenInk)
+                    .lineLimit(1)
+                Text(deck.summary)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 6) {
+                Text("\(deck.words.count) 词")
+                Text("·")
+                Text(deck.difficulty)
+                Spacer(minLength: 0)
+            }
+            .font(.caption2)
+            .foregroundStyle(Color.lumenInkTertiary)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.lumenSurface))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func deckListRow(_ deck: VocabDeck) -> some View {
+        HStack(spacing: 12) {
+            VocabDeckCover(deck: deck, size: 48, cornerRadius: 13)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(deck.name)
+                    .font(.headline)
+                    .foregroundStyle(Color.lumenInk)
+                    .lineLimit(1)
+                Text(deck.summary)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(1)
+                Text("\(deck.words.count) 词 · \(deck.difficulty) · 已背 \(deck.studyRounds) 轮")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenInkTertiary)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 15).fill(Color.lumenSurface))
+        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+        .contentShape(RoundedRectangle(cornerRadius: 15))
+    }
+}
+
+struct VocabDeckCover: View {
+    let deck: VocabDeck
+    var size: CGFloat = 56
+    var cornerRadius: CGFloat = 14
+
+    private var cover: String { deck.cover ?? "" }
+
+    private var isRemote: Bool { cover.hasPrefix("http") }
+
+    private var symbol: String {
+        if !cover.isEmpty, !isRemote { return cover }
+        switch deck.id {
+        case "builtin.cet4": return "graduationcap.fill"
+        case "builtin.cet6": return "books.vertical.fill"
+        case "builtin.travel": return "airplane"
+        case "builtin.dining": return "fork.knife"
+        default:
+            switch deck.kind {
+            case .wordbook: return "bookmark.fill"
+            case .exam: return "graduationcap.fill"
+            case .scenario: return "airplane"
+            case .custom: return "square.stack.3d.up.fill"
+            }
+        }
+    }
+
+    private var palette: [Color] {
+        let palettes: [[Color]] = [
+            [.lumenMint, .lumenAccent],
+            [.lumenViolet, .lumenAccent],
+            [.lumenAmber, .lumenCoral],
+            [.lumenCoral, .lumenViolet],
+            [.lumenAccent, .lumenMint],
+            [.lumenViolet, .lumenCoral]
+        ]
+        let seed = deck.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7FFF_FFFF }
+        return palettes[seed % palettes.count]
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
+            if isRemote, let url = URL(string: cover) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        ProgressView().tint(.white)
+                    }
+                }
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.38, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5)
+        )
+        .shadow(color: palette[0].opacity(0.22), radius: 8, y: 4)
     }
 }
 

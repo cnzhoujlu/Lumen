@@ -17,6 +17,9 @@ final class VocabDeck {
     var author: String
     var kindRaw: String
     var isBuiltIn: Bool
+    /// SF Symbol name for a bundled deck, or an HTTPS URL for a deck fetched
+    /// from the question-bank catalog. Empty means "derive from kind".
+    var cover: String?
     var browseCount: Int = 0
     var studyRounds: Int = 0
     var createdAt: Date
@@ -33,6 +36,7 @@ final class VocabDeck {
         author: String = "Lumen",
         kind: VocabDeckKind = .custom,
         isBuiltIn: Bool = false,
+        cover: String = "",
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -43,6 +47,7 @@ final class VocabDeck {
         self.author = author
         self.kindRaw = kind.rawValue
         self.isBuiltIn = isBuiltIn
+        self.cover = cover
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -159,6 +164,7 @@ private struct VocabSeedDeck: Decodable {
     let difficulty: String
     let author: String
     let kind: String
+    let cover: String?
     let words: [VocabSeedWord]
 }
 
@@ -185,7 +191,8 @@ enum VocabSeeder {
                     difficulty: deck.difficulty,
                     author: deck.author,
                     kind: VocabDeckKind(rawValue: deck.kind) ?? .exam,
-                    isBuiltIn: true
+                    isBuiltIn: true,
+                    cover: deck.cover ?? ""
                 )
                 context.insert(model)
                 for item in deck.words {

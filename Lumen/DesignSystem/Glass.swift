@@ -171,6 +171,108 @@ struct GlassProminentButtonStyle: ButtonStyle {
     }
 }
 
+/// Liquid-glass capsule for in-content actions: material face, tinted burn,
+/// specular rim top and bottom, and a spring that compresses the whole shape
+/// while held. Reduce Motion keeps the tint change but drops the travel.
+struct LiquidGlassButtonStyle: ButtonStyle {
+    enum Level {
+        case primary, secondary, quiet
+    }
+
+    var level: Level = .secondary
+    var tint: Color = .lumenAccent
+    var height: CGFloat = 50
+
+    func makeBody(configuration: Configuration) -> some View {
+        LiquidGlassButtonFace(
+            configuration: configuration,
+            level: level,
+            tint: tint,
+            height: height
+        )
+    }
+}
+
+private struct LiquidGlassButtonFace: View {
+    let configuration: ButtonStyleConfiguration
+    let level: LiquidGlassButtonStyle.Level
+    let tint: Color
+    let height: CGFloat
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pressed: Bool { configuration.isPressed && isEnabled }
+
+    private var foreground: Color {
+        switch level {
+        case .primary: return .white
+        case .secondary: return .lumenInk
+        case .quiet: return tint
+        }
+    }
+
+    var body: some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background {
+                ZStack {
+                    Capsule().fill(.ultraThinMaterial)
+                    switch level {
+                    case .primary:
+                        Capsule().fill(tint.opacity(0.92))
+                    case .secondary:
+                        Capsule().fill(Color.lumenSurface.opacity(0.30))
+                    case .quiet:
+                        Capsule().fill(tint.opacity(0.10))
+                    }
+                    Capsule().fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(level == .primary ? 0.42 : 0.30), location: 0),
+                                .init(color: .clear, location: 0.48),
+                                .init(color: .white.opacity(0.10), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    Capsule().strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.78), location: 0),
+                                .init(color: .clear, location: 0.50),
+                                .init(color: .white.opacity(0.34), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+                    Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 0.5)
+                }
+            }
+            .clipShape(Capsule())
+            .shadow(
+                color: .black.opacity(pressed ? 0.08 : 0.15),
+                radius: pressed ? 6 : 16,
+                x: 0,
+                y: pressed ? 2 : 8
+            )
+            .scaleEffect(pressed && !reduceMotion ? 0.955 : 1)
+            .brightness(pressed ? -0.03 : 0)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.62),
+                value: pressed
+            )
+            .opacity(isEnabled ? 1 : 0.45)
+            .contentShape(Capsule())
+    }
+}
+
 struct GlassIconButton: View {
     let systemName: String
     var tint: Color = .lumenInk
