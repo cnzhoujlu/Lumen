@@ -16,6 +16,7 @@ struct HomeScreen: View {
     @Query private var notices: [Notice]
     @Query private var preferences: [AppPreferences]
     @Query(sort: \MagicCard.updatedAt, order: .reverse) private var magicCards: [MagicCard]
+    @Query(sort: \VocabDeck.createdAt) private var vocabDecks: [VocabDeck]
 
     @State private var now = Date()
     @State private var showLoginSheet = false
@@ -76,10 +77,17 @@ struct HomeScreen: View {
         Array(notices.filter(\.showOnHome).sorted { $0.createdAt > $1.createdAt }.prefix(3))
     }
 
+    private var vocabSummary: String {
+        guard !vocabDecks.isEmpty else { return "开始背第一组单词" }
+        let wordCount = vocabDecks.reduce(0) { $0 + $1.words.count }
+        return "\(vocabDecks.count) 个题库 · \(wordCount) 词"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.xl) {
                 header
+                quickAccessSection
 
                 if let urgent {
                     switch urgent.module {
@@ -90,10 +98,6 @@ struct HomeScreen: View {
                     case .notice:
                         PromotedNoticeCard(notices: visibleNotices, now: now)
                     }
-                }
-
-                if showMagicCards {
-                    magicCardsSection
                 }
 
                 if isPad {
@@ -317,64 +321,36 @@ struct HomeScreen: View {
 
     // MARK: Today
 
-    private var magicCardsSection: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-            HStack {
-                Label("MagicCards", systemImage: "rectangle.stack.fill")
-                    .font(.headline)
-                    .foregroundStyle(Color.lumenInk)
-                Spacer()
-                NavigationLink("全部", value: Route.magicCards)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.lumenAccent)
+    @ViewBuilder
+    private var quickAccessSection: some View {
+        if showMagicCards {
+            HStack(spacing: LumenSpacing.md) {
+                magicQuickCard
+                vocabQuickCard
             }
-
-            if magicCards.isEmpty {
-                NavigationLink(value: Route.magicCards) {
-                    HStack(spacing: LumenSpacing.md) {
-                        Image(systemName: "rectangle.stack.badge.plus")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(Color.lumenViolet)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.lumenViolet.opacity(0.13)))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("把第一个知识点做成卡片")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Color.lumenInk)
-                            Text("支持公式、图片、PDF 与自测")
-                                .font(.caption)
-                                .foregroundStyle(Color.lumenInkSecondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(Color.lumenInkTertiary)
-                    }
-                    .padding(LumenSpacing.md)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.lumenViolet.opacity(0.06))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.lumenViolet.opacity(0.16), lineWidth: 0.5)
-                    )
-                }
-                .buttonStyle(.plain)
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: LumenSpacing.md) {
-                        ForEach(magicCards.prefix(5)) { card in
-                            NavigationLink(value: Route.magicCards) {
-                                MagicHomeCard(card: card)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .scrollIndicators(.hidden)
-            }
+        } else {
+            vocabQuickCard
         }
+    }
+
+    private var magicQuickCard: some View {
+        HomeQuickCard(
+            title: "MagicCards",
+            detail: magicCards.isEmpty ? "把第一个知识点做成卡片" : "\(magicCards.count) 张卡片",
+            symbol: "rectangle.stack.fill",
+            colors: [Color.lumenViolet, Color.lumenAccent],
+            route: .magicCards
+        )
+    }
+
+    private var vocabQuickCard: some View {
+        HomeQuickCard(
+            title: "LumenVocab",
+            detail: vocabSummary,
+            symbol: "character.book.closed.fill",
+            colors: [Color.lumenAmber, Color.lumenCoral],
+            route: .vocabHome
+        )
     }
 
     private var todaySection: some View {
@@ -1062,44 +1038,56 @@ struct NoticeRowView: View {
     }
 }
 
-private struct MagicHomeCard: View {
-    let card: MagicCard
+private struct HomeQuickCard: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let colors: [Color]
+    let route: Route
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            MagicCardBackground(card: card)
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.62)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Image(systemName: card.icon.isEmpty ? "sparkles" : card.icon)
-                        .font(.caption.weight(.semibold))
-                    Spacer()
-                    MasteryDots(value: card.mastery, target: card.quizTargetCount)
-                }
-                .foregroundStyle(.white.opacity(0.82))
-
-                Text(card.title)
-                    .font(.subheadline.weight(.bold))
+        NavigationLink(value: route) {
+            HStack(spacing: LumenSpacing.sm) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
-                    .lineLimit(2)
-                if !card.courseName.isEmpty {
-                    Text(card.courseName)
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.68))
+                    .frame(width: 42, height: 42)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: colors,
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ))
+                    )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Color.lumenInk)
                         .lineLimit(1)
+                    Text(detail)
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Spacer(minLength: 0)
             }
             .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.lumenSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .frame(width: 176, height: 112)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(.white.opacity(0.13), lineWidth: 0.5)
-        )
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }
