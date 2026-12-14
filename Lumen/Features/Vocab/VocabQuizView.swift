@@ -96,7 +96,16 @@ struct VocabQuizSetupView: View {
                         }
                     }
                     if countOption == .custom {
-                        Stepper("自定义 \(customCount) 词", value: $customCount, in: 1...max(pool.count, 1))
+                        HStack {
+                            Text("自定义词数")
+                            Spacer()
+                            TextField("20", value: $customCount, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 80)
+                            Text("词")
+                                .foregroundStyle(Color.lumenInkTertiary)
+                        }
                     }
                     Toggle("随机打乱顺序", isOn: $randomize)
                 }
