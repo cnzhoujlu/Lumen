@@ -21,7 +21,7 @@ final class StudySyncClient {
             body: nil,
             timeout: 4
         )
-        let response: StudySyncHealthResponse = try decode(data)
+        let response: StudySyncHealthResponse = try decode(StudySyncHealthResponse.self, from: data)
         guard response.ok else {
             throw StudySyncFailure(kind: .server, message: StudySyncMessages.healthNotReady)
         }
@@ -40,7 +40,7 @@ final class StudySyncClient {
             body: nil,
             timeout: 8
         )
-        let response: StudySyncStatusResponse = try decode(data)
+        let response: StudySyncStatusResponse = try decode(StudySyncStatusResponse.self, from: data)
         if !response.ok {
             throw failure(from: response.error, fallback: StudySyncMessages.invalidResponse)
         }
@@ -74,7 +74,7 @@ final class StudySyncClient {
             body: body,
             timeout: 20
         )
-        let response: StudySyncSyncResponse = try decode(data)
+        let response: StudySyncSyncResponse = try decode(StudySyncSyncResponse.self, from: data)
         if !response.ok {
             throw failure(from: response.error, fallback: StudySyncMessages.invalidResponse)
         }
