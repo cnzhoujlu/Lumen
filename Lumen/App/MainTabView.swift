@@ -14,6 +14,7 @@ struct MainTabView: View {
 
     @State private var quickAddPresented = false
     @State private var didSeed = false
+    @State private var studySyncForegroundTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -102,6 +103,18 @@ struct MainTabView: View {
                 Task { await LumenNotificationService.shared.refresh(context: context) }
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            studySyncForegroundTask?.cancel()
+            studySyncForegroundTask = nil
+            guard phase == .active else { return }
+            // The sync page owns foreground/auto-sync while it is visible.
+            if isStudySyncPageVisible {
+                return
+            }
+            studySyncForegroundTask = Task {
+                await StudySyncStore.shared.autoSyncIfNeeded(context: context)
+            }
+        }
         .onChange(of: auth.isSignedIn) { _, signedIn in
             if signedIn {
                 Task { await syncNow() }
@@ -153,6 +166,10 @@ struct MainTabView: View {
         case .tools: return navigation.toolsPath.isEmpty
         case .settings: return navigation.settingsPath.isEmpty
         }
+    }
+
+    private var isStudySyncPageVisible: Bool {
+        navigation.tab == .tools && navigation.toolsPath.contains(.studySync)
     }
 }
 

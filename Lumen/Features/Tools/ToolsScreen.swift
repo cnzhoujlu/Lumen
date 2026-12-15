@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftData
 
 enum ToolCardID: String, CaseIterable, Identifiable {
-    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie
+    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie, studySync
 
     var id: String { rawValue }
 
@@ -18,6 +18,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "Cinelife"
         case .skill: return "Skill 助手"
         case .calorie: return "热量监控"
+        case .studySync: return "课程同步"
         }
     }
 
@@ -32,6 +33,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "影视记录 · 评分 · 统计"
         case .skill: return "发现、复制与管理 AI Skill"
         case .calorie: return "拍照识别营养标签 · 控制热量上限"
+        case .studySync: return "扫码连接电脑端，双端同步学期与课程"
         }
     }
 
@@ -46,6 +48,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "film.stack"
         case .skill: return "sparkles"
         case .calorie: return "flame.fill"
+        case .studySync: return "qrcode.viewfinder"
         }
     }
 
@@ -60,6 +63,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "amber"
         case .skill: return "mint"
         case .calorie: return "coral"
+        case .studySync: return "blue"
         }
     }
 
@@ -74,6 +78,7 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return .cinelife
         case .skill: return .skillAssistant
         case .calorie: return .calorieHome
+        case .studySync: return .studySync
         }
     }
 
@@ -222,6 +227,54 @@ struct ToolsScreen: View {
                                     .foregroundStyle(Color.lumenMint)
                             }
                             Text("扫码把手机变成电脑横屏控制台")
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Color.lumenInkTertiary)
+                    }
+                    .padding(LumenSpacing.lg)
+                    .background(
+                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                            .fill(Color.lumenSurface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink(value: Route.studySync) {
+                    HStack(spacing: LumenSpacing.md) {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 23, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 54, height: 54)
+                            .background(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color.lumenAccent, Color.lumenMint],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                            )
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text("课程同步")
+                                    .font(.headline)
+                                    .foregroundStyle(Color.lumenInk)
+                                Text("局域网")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.lumenAccent.opacity(0.13)))
+                                    .foregroundStyle(Color.lumenAccent)
+                            }
+                            Text("扫码连接电脑端，双端同步学期与课程")
                                 .font(.caption)
                                 .foregroundStyle(Color.lumenInkSecondary)
                         }

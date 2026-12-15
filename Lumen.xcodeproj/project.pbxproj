@@ -279,6 +279,30 @@
 			isa = PBXBuildFile;
 			fileRef = 7C2B555672C6E64C12C2B231 /* FileStore.swift */;
 		};
+		C6F85FE81D466E16BF5B697A /* StudySyncApplier.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BD7630E37A99150DAC712CF3 /* StudySyncApplier.swift */;
+		};
+		CEE7AE155E7CED3CC47A48D9 /* StudySyncClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0CC448D8239B3A4E27B9779B /* StudySyncClient.swift */;
+		};
+		79A4CD38FDEC542B330427D7 /* StudySyncHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 25EB88D43AFB24CBE01D4D14 /* StudySyncHomeView.swift */;
+		};
+		90FD8D96475FB7195A949F92 /* StudySyncModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 71C3542140D35CE52B10CB43 /* StudySyncModels.swift */;
+		};
+		B10352FD6B67511A522A4A0E /* StudySyncScannerView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B4499FD4C5AFB39E85F80741 /* StudySyncScannerView.swift */;
+		};
+		E0CF8FD117C806C7C4464826 /* StudySyncStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A11394DA5D184A8D9113BAB7 /* StudySyncStore.swift */;
+		};
 		D5C0D9BF01F8DC7CE07AECC7 /* CinelifeView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 7257012ECF7B9CACAC8D7D41 /* CinelifeView.swift */;
@@ -847,6 +871,42 @@
 			path = "FileStore.swift";
 			sourceTree = "<group>";
 		};
+		BD7630E37A99150DAC712CF3 /* StudySyncApplier.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncApplier.swift";
+			sourceTree = "<group>";
+		};
+		0CC448D8239B3A4E27B9779B /* StudySyncClient.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncClient.swift";
+			sourceTree = "<group>";
+		};
+		25EB88D43AFB24CBE01D4D14 /* StudySyncHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncHomeView.swift";
+			sourceTree = "<group>";
+		};
+		71C3542140D35CE52B10CB43 /* StudySyncModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncModels.swift";
+			sourceTree = "<group>";
+		};
+		B4499FD4C5AFB39E85F80741 /* StudySyncScannerView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncScannerView.swift";
+			sourceTree = "<group>";
+		};
+		A11394DA5D184A8D9113BAB7 /* StudySyncStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudySyncStore.swift";
+			sourceTree = "<group>";
+		};
 		7257012ECF7B9CACAC8D7D41 /* CinelifeView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1346,6 +1406,20 @@
 			path = "Storage";
 			sourceTree = "<group>";
 		};
+		1EE2C77E8DB6C361CBB5F899 /* StudySync */ = {
+			isa = PBXGroup;
+			children = (
+				BD7630E37A99150DAC712CF3,
+				0CC448D8239B3A4E27B9779B,
+				25EB88D43AFB24CBE01D4D14,
+				71C3542140D35CE52B10CB43,
+				B4499FD4C5AFB39E85F80741,
+				A11394DA5D184A8D9113BAB7,
+			);
+			name = StudySync;
+			path = "StudySync";
+			sourceTree = "<group>";
+		};
 		8E704D4A894C09A546AB6FE7 /* StudyTools */ = {
 			isa = PBXGroup;
 			children = (
@@ -1435,6 +1509,7 @@
 				AB2523CA39B67EF88771EC93,
 				B7BA6C2AE06725C984780CF4,
 				BD612EA5C49DA60018B2850A,
+				1EE2C77E8DB6C361CBB5F899,
 				8E704D4A894C09A546AB6FE7,
 				6B56592E47079AA1E268D442,
 				F4615D2D4F542A859811D9FB,
@@ -1731,6 +1806,12 @@
 				76C7C70439D4B95C96DD362B,
 				6D6805479D71FA93117BC93A,
 				0BADCDF00020EB6E9337BA15,
+				C6F85FE81D466E16BF5B697A,
+				CEE7AE155E7CED3CC47A48D9,
+				79A4CD38FDEC542B330427D7,
+				90FD8D96475FB7195A949F92,
+				B10352FD6B67511A522A4A0E,
+				E0CF8FD117C806C7C4464826,
 				D5C0D9BF01F8DC7CE07AECC7,
 				ECD48F7265E96F1CFF9D47A3,
 				D8DBDE338AC7092E40F97C3C,

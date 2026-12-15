@@ -84,6 +84,8 @@ struct RouteDestination: View {
             VocabHomeView()
         case .calorieHome:
             CalorieHomeView()
+        case .studySync:
+            StudySyncHomeView()
         case .deskpad:
             DeskpadHomeView()
         case .skillAssistant:
