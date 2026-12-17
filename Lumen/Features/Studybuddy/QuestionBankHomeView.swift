@@ -820,7 +820,7 @@ private struct SelfTestSessionView: View {
         case .multiple:
             let answerSet = Set(question.answer.uppercased().filter { $0.isLetter })
             let selected = Set(selectedOptions.map(optionLetter))
-            isCorrect = answerSet == selected
+            isCorrect = Set(answerSet.map(String.init)) == selected
         case .judge:
             isCorrect = judgeAnswer == (question.answerBoolean ?? true)
         case .blank:
