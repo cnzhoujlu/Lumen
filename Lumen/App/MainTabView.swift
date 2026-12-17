@@ -36,6 +36,14 @@ struct MainTabView: View {
                 .tabItem { Label(AppTab.timeline.title, systemImage: AppTab.timeline.symbol) }
                 .tag(AppTab.timeline)
 
+                NavigationStack(path: $navigation.studybuddyPath) {
+                    StudybuddyHomeView()
+                        .lumenAdaptivePage()
+                        .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
+                }
+                .tabItem { Label(AppTab.studybuddy.title, systemImage: AppTab.studybuddy.symbol) }
+                .tag(AppTab.studybuddy)
+
                 NavigationStack(path: $navigation.toolsPath) {
                     ToolsScreen()
                         .lumenAdaptivePage()
@@ -152,6 +160,7 @@ struct MainTabView: View {
         switch navigation.tab {
         case .home: navigation.homePath.append(route)
         case .timeline: navigation.timelinePath.append(route)
+        case .studybuddy: navigation.studybuddyPath.append(route)
         case .tools: navigation.toolsPath.append(route)
         case .settings: navigation.settingsPath.append(route)
         }
@@ -163,13 +172,14 @@ struct MainTabView: View {
         switch navigation.tab {
         case .home: return navigation.homePath.isEmpty
         case .timeline: return navigation.timelinePath.isEmpty
+        case .studybuddy: return navigation.studybuddyPath.isEmpty
         case .tools: return navigation.toolsPath.isEmpty
         case .settings: return navigation.settingsPath.isEmpty
         }
     }
 
     private var isStudySyncPageVisible: Bool {
-        navigation.tab == .tools && navigation.toolsPath.contains(.studySync)
+        navigation.tab == .studybuddy && navigation.studybuddyPath.contains(.studySync)
     }
 }
 

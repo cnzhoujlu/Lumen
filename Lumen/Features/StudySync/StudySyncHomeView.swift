@@ -475,6 +475,7 @@ struct StudySyncHomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label("局域网直连，不经过云端", systemImage: "wifi")
             Label("手机与电脑的修改会双向合并", systemImage: "arrow.left.arrow.right")
+            Label("学期、课程、考试、作业、闪卡、题库、错题与 LumenVocab 一并同步", systemImage: "square.stack.3d.up")
         }
         .font(.caption2)
         .foregroundStyle(Color.lumenInkTertiary)

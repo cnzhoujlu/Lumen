@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftData
 
 enum ToolCardID: String, CaseIterable, Identifiable {
-    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie, studySync
+    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie
 
     var id: String { rawValue }
 
@@ -18,7 +18,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "Cinelife"
         case .skill: return "Skill 助手"
         case .calorie: return "热量监控"
-        case .studySync: return "课程同步"
         }
     }
 
@@ -33,7 +32,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "影视记录 · 评分 · 统计"
         case .skill: return "发现、复制与管理 AI Skill"
         case .calorie: return "拍照识别营养标签 · 控制热量上限"
-        case .studySync: return "扫码连接电脑端，双端同步学期与课程"
         }
     }
 
@@ -48,7 +46,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "film.stack"
         case .skill: return "sparkles"
         case .calorie: return "flame.fill"
-        case .studySync: return "qrcode.viewfinder"
         }
     }
 
@@ -63,7 +60,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return "amber"
         case .skill: return "mint"
         case .calorie: return "coral"
-        case .studySync: return "blue"
         }
     }
 
@@ -78,7 +74,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
         case .cinelife: return .cinelife
         case .skill: return .skillAssistant
         case .calorie: return .calorieHome
-        case .studySync: return .studySync
         }
     }
 
@@ -119,7 +114,6 @@ struct ToolsScreen: View {
     @Query private var mistakes: [Mistake]
     @Query private var resources: [StudyResource]
     @Query private var courses: [Course]
-    @Query private var magicCards: [MagicCard]
 
     @StateObject private var toolOrder = ToolOrderStore.shared
     @State private var showOrderEditor = false
@@ -158,51 +152,6 @@ struct ToolsScreen: View {
                 Text("把课程资料、错题与识图导入收在一处。")
                     .font(.subheadline)
                     .foregroundStyle(Color.lumenInkSecondary)
-
-                NavigationLink(value: Route.magicCards) {
-                    HStack(spacing: LumenSpacing.md) {
-                        Image(systemName: "rectangle.stack.fill")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 58, height: 58)
-                            .background(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(LinearGradient(colors: [Color.lumenViolet, Color.lumenAccent], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            )
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text("MagicCards")
-                                    .font(.title3.weight(.bold))
-                                    .foregroundStyle(Color.lumenInk)
-                            }
-                            Text("把知识点做成卡片，记得住，也看得见进步")
-                                .font(.caption)
-                                .foregroundStyle(Color.lumenInkSecondary)
-                            Text("\(magicCards.count) 张卡片")
-                                .font(.caption2)
-                                .foregroundStyle(Color.lumenInkTertiary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(Color.lumenInkTertiary)
-                    }
-                    .padding(LumenSpacing.lg)
-                    .background(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.lumenViolet.opacity(0.16), Color.lumenAccent.opacity(0.08)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .strokeBorder(Color.lumenViolet.opacity(0.24), lineWidth: 0.5)
-                    )
-                }
-                .buttonStyle(.plain)
 
                 NavigationLink(value: Route.deskpad) {
                     HStack(spacing: LumenSpacing.md) {
@@ -243,82 +192,6 @@ struct ToolsScreen: View {
                         RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
                             .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
                     )
-                }
-                .buttonStyle(.plain)
-
-                NavigationLink(value: Route.studySync) {
-                    HStack(spacing: LumenSpacing.md) {
-                        Image(systemName: "qrcode.viewfinder")
-                            .font(.system(size: 23, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 54, height: 54)
-                            .background(
-                                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color.lumenAccent, Color.lumenMint],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                            )
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text("课程同步")
-                                    .font(.headline)
-                                    .foregroundStyle(Color.lumenInk)
-                                Text("局域网")
-                                    .font(.caption2.weight(.bold))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(Color.lumenAccent.opacity(0.13)))
-                                    .foregroundStyle(Color.lumenAccent)
-                            }
-                            Text("扫码连接电脑端，双端同步学期与课程")
-                                .font(.caption)
-                                .foregroundStyle(Color.lumenInkSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(Color.lumenInkTertiary)
-                    }
-                    .padding(LumenSpacing.lg)
-                    .background(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .fill(Color.lumenSurface)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-                    )
-                }
-                .buttonStyle(.plain)
-
-                NavigationLink(value: Route.vocabHome) {
-                    HStack(spacing: LumenSpacing.md) {
-                        Image(systemName: "character.book.closed.fill")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
-                            .background(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(LinearGradient(colors: [Color.lumenAmber, Color.lumenCoral], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            )
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("LumenVocab")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(Color.lumenInk)
-                            Text("单元制背单词 · 生词本 · 自定义题库")
-                                .font(.caption)
-                                .foregroundStyle(Color.lumenInkSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(Color.lumenInkTertiary)
-                    }
-                    .padding(LumenSpacing.lg)
-                    .background(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).fill(Color.lumenSurface))
-                    .overlay(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
                 }
                 .buttonStyle(.plain)
 

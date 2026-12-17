@@ -52,6 +52,7 @@ enum StudySyncApplier {
             now: now
         )
 
+        applyStudybuddyExtensions(snapshot: snapshot, context: context, now: now)
         normalizeCurrentSemester(Array(semesterByID.values))
         try context.save()
     }
@@ -450,6 +451,207 @@ enum StudySyncApplier {
         }
 
         return diagnostics
+    }
+
+    // MARK: Studybuddy extension snapshot
+
+    private static func applyStudybuddyExtensions(
+        snapshot: StudySyncSnapshotDTO,
+        context: ModelContext,
+        now: Date
+    ) {
+        if let flashcards = snapshot.flashcards {
+            var byID = index(fetchAll(MagicCard.self, context: context), id: { $0.id })
+            for dto in flashcards {
+                let card: MagicCard
+                if let existing = byID[dto.id] {
+                    card = existing
+                } else {
+                    card = MagicCard(id: dto.id, title: dto.title)
+                    context.insert(card)
+                    byID[dto.id] = card
+                }
+                card.title = dto.title
+                card.summary = dto.summary
+                card.content = dto.content
+                card.courseName = dto.courseName
+                card.tags = dto.tags
+                card.icon = dto.icon
+                card.importance = dto.importance
+                card.mastery = dto.mastery
+                card.viewCount = dto.viewCount
+                card.quizCount = dto.quizCount
+                card.quizTargetCount = dto.quizTargetCount
+                card.backgroundKind = dto.backgroundKind
+                card.backgroundValue = dto.backgroundValue
+                card.backgroundImageName = dto.backgroundImageName
+                card.attachmentNames = dto.attachmentNames
+                card.questionsJSON = dto.questionsJSON
+                card.sourceTitle = dto.sourceTitle
+                card.chapter = dto.chapter
+                card.page = dto.page
+                card.sourceURL = dto.sourceURL
+                card.reviewDate = StudySyncDates.parseISO8601(dto.reviewDate)
+                card.isFavorite = dto.isFavorite
+                card.isPinned = dto.isPinned
+                card.relatedCardIDs = dto.relatedCardIDs
+                card.secondaryTitle = dto.secondaryTitle
+                card.secondaryContent = dto.secondaryContent
+                card.formulaMode = dto.formulaMode
+                card.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
+                card.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? card.createdAt
+                card.lastReviewedAt = StudySyncDates.parseISO8601(dto.lastReviewedAt)
+            }
+        }
+
+        if let questions = snapshot.questions {
+            var byID = index(fetchAll(StudyQuestion.self, context: context), id: { $0.id })
+            for dto in questions {
+                let question: StudyQuestion
+                if let existing = byID[dto.id] {
+                    question = existing
+                } else {
+                    question = StudyQuestion(id: dto.id)
+                    context.insert(question)
+                    byID[dto.id] = question
+                }
+                question.courseName = dto.courseName
+                question.title = dto.title
+                question.typeRaw = dto.typeRaw
+                question.stem = dto.stem
+                question.options = dto.options
+                question.answer = dto.answer
+                question.answerBoolean = dto.answerBoolean
+                question.blanks = dto.blanks
+                question.analysis = dto.analysis
+                question.hint = dto.hint
+                question.source = dto.source
+                question.classicLevelRaw = dto.classicLevelRaw
+                question.difficulty = dto.difficulty
+                question.reviewIndex = max(dto.reviewIndex, 1)
+                question.score = dto.score
+                question.tags = dto.tags
+                question.favorite = dto.favorite
+                question.pinned = dto.pinned
+                question.needsReview = dto.needsReview
+                question.answerSourceRaw = dto.answerSourceRaw
+                question.answerConfidenceRaw = dto.answerConfidenceRaw
+                question.reviewNote = dto.reviewNote
+                question.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
+                question.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? question.createdAt
+            }
+        }
+
+        if let records = snapshot.testSessions {
+            var byID = index(fetchAll(StudyQuizRecord.self, context: context), id: { $0.id })
+            for dto in records {
+                let record: StudyQuizRecord
+                if let existing = byID[dto.id] {
+                    record = existing
+                } else {
+                    record = StudyQuizRecord(
+                        id: dto.id,
+                        kind: dto.kindRaw,
+                        startedAt: StudySyncDates.parseISO8601(dto.startedAt) ?? now,
+                        finishedAt: StudySyncDates.parseISO8601(dto.finishedAt) ?? now,
+                        total: dto.total,
+                        correct: dto.correct,
+                        wrong: dto.wrong,
+                        questionIDs: dto.questionIDs
+                    )
+                    context.insert(record)
+                    byID[dto.id] = record
+                }
+                record.kindRaw = dto.kindRaw
+                record.startedAt = StudySyncDates.parseISO8601(dto.startedAt) ?? record.startedAt
+                record.finishedAt = StudySyncDates.parseISO8601(dto.finishedAt) ?? record.finishedAt
+                record.total = dto.total
+                record.correct = dto.correct
+                record.wrong = dto.wrong
+                record.questionIDs = dto.questionIDs
+                record.detailJSON = dto.detailJSON
+            }
+        }
+
+        if let mistakes = snapshot.mistakes {
+            var byID = index(fetchAll(Mistake.self, context: context), id: { $0.id })
+            for dto in mistakes {
+                let mistake: Mistake
+                if let existing = byID[dto.id] {
+                    mistake = existing
+                } else {
+                    mistake = Mistake(id: dto.id)
+                    context.insert(mistake)
+                    byID[dto.id] = mistake
+                }
+                mistake.courseName = dto.courseName
+                mistake.questionTypeRaw = dto.questionTypeRaw
+                mistake.stem = dto.stem
+                mistake.options = dto.options
+                mistake.answer = dto.answer
+                mistake.explanation = dto.explanation
+                mistake.imageFileNames = dto.imageFileNames
+                mistake.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
+                mistake.reviewCount = dto.reviewCount
+                mistake.correctCount = dto.correctCount
+                mistake.lastReviewedAt = StudySyncDates.parseISO8601(dto.lastReviewedAt) ?? now
+            }
+        }
+
+        if let decks = snapshot.vocabDecks {
+            var byID = index(fetchAll(VocabDeck.self, context: context), id: { $0.id })
+            for dto in decks {
+                let deck: VocabDeck
+                if let existing = byID[dto.id] {
+                    deck = existing
+                } else {
+                    deck = VocabDeck(id: dto.id, name: dto.name)
+                    context.insert(deck)
+                    byID[dto.id] = deck
+                }
+                deck.name = dto.name
+                deck.summary = dto.summary
+                deck.difficulty = dto.difficulty
+                deck.author = dto.author
+                deck.kindRaw = dto.kindRaw
+                deck.isBuiltIn = dto.isBuiltIn
+                deck.cover = dto.cover
+                deck.browseCount = dto.browseCount
+                deck.studyRounds = dto.studyRounds
+                deck.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
+                deck.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? deck.createdAt
+            }
+        }
+
+        if let words = snapshot.vocabWords {
+            let decks = index(fetchAll(VocabDeck.self, context: context), id: { $0.id })
+            var byID = index(fetchAll(VocabWord.self, context: context), id: { $0.id })
+            for dto in words {
+                let word: VocabWord
+                if let existing = byID[dto.id] {
+                    word = existing
+                } else {
+                    word = VocabWord(id: dto.id, term: dto.term, meaning: dto.meaning)
+                    context.insert(word)
+                    byID[dto.id] = word
+                }
+                word.term = dto.term
+                word.meaning = dto.meaning
+                word.phonetic = dto.phonetic
+                word.partOfSpeech = dto.partOfSpeech
+                word.tags = dto.tags
+                word.example = dto.example
+                word.exampleTranslation = dto.exampleTranslation
+                word.seenCount = dto.seenCount
+                word.correctCount = dto.correctCount
+                word.wrongCount = dto.wrongCount
+                word.forgotCount = dto.forgotCount
+                word.unmasteredCount = dto.unmasteredCount
+                word.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
+                word.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? word.createdAt
+                word.deck = dto.deckID.flatMap { decks[$0] }
+            }
+        }
     }
 
     // MARK: Helpers

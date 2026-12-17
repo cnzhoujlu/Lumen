@@ -56,6 +56,7 @@ enum Route: Hashable {
     case cinelife
     case magicCards
     case vocabHome
+    case questionBank
     case calorieHome
     case studySync
     case skillAssistant
@@ -70,6 +71,7 @@ enum Route: Hashable {
 enum AppTab: Int, Hashable, CaseIterable {
     case home
     case timeline
+    case studybuddy
     case tools
     case settings
 
@@ -77,6 +79,7 @@ enum AppTab: Int, Hashable, CaseIterable {
         switch self {
         case .home: return "首页"
         case .timeline: return "时间线"
+        case .studybuddy: return "Studybuddy"
         case .tools: return "工具箱"
         case .settings: return "设置"
         }
@@ -86,6 +89,7 @@ enum AppTab: Int, Hashable, CaseIterable {
         switch self {
         case .home: return "house"
         case .timeline: return "calendar.day.timeline.left"
+        case .studybuddy: return "graduationcap.fill"
         case .tools: return "books.vertical"
         case .settings: return "gearshape"
         }
@@ -103,6 +107,7 @@ final class AppNavigation {
     var tab: AppTab = .home
     var homePath: [Route] = []
     var timelinePath: [Route] = []
+    var studybuddyPath: [Route] = []
     var toolsPath: [Route] = []
     var settingsPath: [Route] = []
 }

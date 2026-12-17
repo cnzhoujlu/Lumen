@@ -82,6 +82,8 @@ struct RouteDestination: View {
             MagicCardsView()
         case .vocabHome:
             VocabHomeView()
+        case .questionBank:
+            QuestionBankHomeView()
         case .calorieHome:
             CalorieHomeView()
         case .studySync:

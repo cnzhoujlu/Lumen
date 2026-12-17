@@ -323,6 +323,18 @@
 			isa = PBXBuildFile;
 			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
 		};
+		3445F412321DD21092D784E7 /* QuestionBankHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 87791703CB5604813937E389 /* QuestionBankHomeView.swift */;
+		};
+		1AA51A5FAA15FFFD35A7B58D /* StudyQuestionModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */;
+		};
+		774423A5F8C9004F54FC7DF4 /* StudybuddyHomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D5F560C960614F56DEAAF990 /* StudybuddyHomeView.swift */;
+		};
 		6E7A896B5C05FE5A123CCE70 /* LumenUnlimited.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8A0E7D159BF2AC8B1D50C408 /* LumenUnlimited.swift */;
@@ -937,6 +949,24 @@
 			path = "SkillAssistantView.swift";
 			sourceTree = "<group>";
 		};
+		87791703CB5604813937E389 /* QuestionBankHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuestionBankHomeView.swift";
+			sourceTree = "<group>";
+		};
+		50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyQuestionModels.swift";
+			sourceTree = "<group>";
+		};
+		D5F560C960614F56DEAAF990 /* StudybuddyHomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudybuddyHomeView.swift";
+			sourceTree = "<group>";
+		};
 		8A0E7D159BF2AC8B1D50C408 /* LumenUnlimited.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1433,6 +1463,17 @@
 			path = "StudyTools";
 			sourceTree = "<group>";
 		};
+		D399D79933D69081FBCEF9AF /* Studybuddy */ = {
+			isa = PBXGroup;
+			children = (
+				87791703CB5604813937E389,
+				50AD3ABCF427F987BD507395,
+				D5F560C960614F56DEAAF990,
+			);
+			name = Studybuddy;
+			path = "Studybuddy";
+			sourceTree = "<group>";
+		};
 		6B56592E47079AA1E268D442 /* Subscription */ = {
 			isa = PBXGroup;
 			children = (
@@ -1511,6 +1552,7 @@
 				BD612EA5C49DA60018B2850A,
 				1EE2C77E8DB6C361CBB5F899,
 				8E704D4A894C09A546AB6FE7,
+				D399D79933D69081FBCEF9AF,
 				6B56592E47079AA1E268D442,
 				F4615D2D4F542A859811D9FB,
 				467B9BF601B1E6B6A5C41EA6,
@@ -1817,6 +1859,9 @@
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
 				0DB7D6B87B0C573EFDA01C8E,
+				3445F412321DD21092D784E7,
+				1AA51A5FAA15FFFD35A7B58D,
+				774423A5F8C9004F54FC7DF4,
 				6E7A896B5C05FE5A123CCE70,
 				D2B9451C0653B1B0333748E5,
 				536EEF4432C70C9A221D7AD1,

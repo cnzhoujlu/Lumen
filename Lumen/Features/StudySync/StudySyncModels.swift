@@ -449,10 +449,17 @@ struct StudySyncPayload: Encodable {
     let exams: [StudySyncExamDTO]
     let assignments: [StudySyncAssignmentDTO]
     let tombstones: [StudySyncTombstoneDTO]
+    let flashcards: [StudySyncFlashcardDTO]
+    let questions: [StudySyncQuestionDTO]
+    let testSessions: [StudySyncQuizRecordDTO]
+    let mistakes: [StudySyncMistakeDTO]
+    let vocabDecks: [StudySyncVocabDeckDTO]
+    let vocabWords: [StudySyncVocabWordDTO]
 
     enum CodingKeys: String, CodingKey {
         case protocolVersion = "protocol"
         case app, deviceName, strategy, sentAt, semesters, courses, exams, assignments, tombstones
+        case flashcards, questions, testSessions, mistakes, vocabDecks, vocabWords
     }
 }
 
@@ -523,6 +530,135 @@ struct StudySyncSnapshotDTO: Codable {
     let courses: [StudySyncCourseDTO]
     let exams: [StudySyncExamDTO]
     let assignments: [StudySyncAssignmentDTO]
+    let flashcards: [StudySyncFlashcardDTO]?
+    let questions: [StudySyncQuestionDTO]?
+    let testSessions: [StudySyncQuizRecordDTO]?
+    let mistakes: [StudySyncMistakeDTO]?
+    let vocabDecks: [StudySyncVocabDeckDTO]?
+    let vocabWords: [StudySyncVocabWordDTO]?
+}
+
+struct StudySyncFlashcardDTO: Codable {
+    let id: String
+    let title: String
+    let summary: String
+    let content: String
+    let courseName: String
+    let tags: [String]
+    let icon: String
+    let importance: Int
+    let mastery: Int
+    let viewCount: Int
+    let quizCount: Int
+    let quizTargetCount: Int
+    let backgroundKind: String
+    let backgroundValue: String
+    let backgroundImageName: String
+    let attachmentNames: [String]
+    let questionsJSON: String
+    let sourceTitle: String
+    let chapter: String
+    let page: String
+    let sourceURL: String
+    let reviewDate: String?
+    let isFavorite: Bool
+    let isPinned: Bool
+    let relatedCardIDs: [String]
+    let secondaryTitle: String
+    let secondaryContent: String
+    let formulaMode: String
+    let createdAt: String
+    let updatedAt: String
+    let lastReviewedAt: String?
+}
+
+struct StudySyncQuestionDTO: Codable {
+    let id: String
+    let courseName: String
+    let title: String
+    let typeRaw: String
+    let stem: String
+    let options: [String]
+    let answer: String
+    let answerBoolean: Bool?
+    let blanks: [String]
+    let analysis: String
+    let hint: String
+    let source: String
+    let classicLevelRaw: String
+    let difficulty: Int?
+    let reviewIndex: Int
+    let score: Double?
+    let tags: [String]
+    let favorite: Bool
+    let pinned: Bool
+    let needsReview: Bool
+    let answerSourceRaw: String
+    let answerConfidenceRaw: String
+    let reviewNote: String
+    let createdAt: String
+    let updatedAt: String
+}
+
+struct StudySyncQuizRecordDTO: Codable {
+    let id: String
+    let kindRaw: String
+    let startedAt: String
+    let finishedAt: String
+    let total: Int
+    let correct: Int
+    let wrong: Int
+    let questionIDs: [String]
+    let detailJSON: String
+}
+
+struct StudySyncMistakeDTO: Codable {
+    let id: String
+    let courseName: String
+    let questionTypeRaw: String
+    let stem: String
+    let options: [String]
+    let answer: String
+    let explanation: String
+    let imageFileNames: [String]
+    let createdAt: String
+    let reviewCount: Int
+    let correctCount: Int
+    let lastReviewedAt: String
+}
+
+struct StudySyncVocabDeckDTO: Codable {
+    let id: String
+    let name: String
+    let summary: String
+    let difficulty: String
+    let author: String
+    let kindRaw: String
+    let isBuiltIn: Bool
+    let cover: String?
+    let browseCount: Int
+    let studyRounds: Int
+    let createdAt: String
+    let updatedAt: String
+}
+
+struct StudySyncVocabWordDTO: Codable {
+    let id: String
+    let deckID: String?
+    let term: String
+    let meaning: String
+    let phonetic: String
+    let partOfSpeech: String
+    let tags: [String]
+    let example: String
+    let exampleTranslation: String
+    let seenCount: Int
+    let correctCount: Int
+    let wrongCount: Int
+    let forgotCount: Int
+    let unmasteredCount: Int
+    let createdAt: String
+    let updatedAt: String
 }
 
 @MainActor
@@ -535,6 +671,18 @@ enum StudySyncPayloadBuilder {
         let exams = ((try? context.fetch(FetchDescriptor<Exam>())) ?? [])
             .sorted { $0.id < $1.id }
         let assignments = ((try? context.fetch(FetchDescriptor<Assignment>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let flashcards = ((try? context.fetch(FetchDescriptor<MagicCard>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let questions = ((try? context.fetch(FetchDescriptor<StudyQuestion>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let testSessions = ((try? context.fetch(FetchDescriptor<StudyQuizRecord>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let mistakes = ((try? context.fetch(FetchDescriptor<Mistake>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let vocabDecks = ((try? context.fetch(FetchDescriptor<VocabDeck>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let vocabWords = ((try? context.fetch(FetchDescriptor<VocabWord>())) ?? [])
             .sorted { $0.id < $1.id }
 
         let deviceName = sanitizedDeviceName(UIDevice.current.name)
@@ -621,7 +769,136 @@ enum StudySyncPayloadBuilder {
                     updatedAt: StudySyncDates.iso8601($0.updatedAt)
                 )
             },
-            tombstones: tombstones
+            tombstones: tombstones,
+            flashcards: flashcards.map {
+                StudySyncFlashcardDTO(
+                    id: $0.id,
+                    title: $0.title,
+                    summary: $0.summary,
+                    content: $0.content,
+                    courseName: $0.courseName,
+                    tags: $0.tags,
+                    icon: $0.icon,
+                    importance: $0.importance,
+                    mastery: $0.mastery,
+                    viewCount: $0.viewCount,
+                    quizCount: $0.quizCount,
+                    quizTargetCount: $0.quizTargetCount,
+                    backgroundKind: $0.backgroundKind,
+                    backgroundValue: $0.backgroundValue,
+                    backgroundImageName: $0.backgroundImageName,
+                    attachmentNames: $0.attachmentNames,
+                    questionsJSON: $0.questionsJSON,
+                    sourceTitle: $0.sourceTitle,
+                    chapter: $0.chapter,
+                    page: $0.page,
+                    sourceURL: $0.sourceURL,
+                    reviewDate: $0.reviewDate.map(StudySyncDates.iso8601),
+                    isFavorite: $0.isFavorite,
+                    isPinned: $0.isPinned,
+                    relatedCardIDs: $0.relatedCardIDs,
+                    secondaryTitle: $0.secondaryTitle,
+                    secondaryContent: $0.secondaryContent,
+                    formulaMode: $0.formulaMode,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt),
+                    lastReviewedAt: $0.lastReviewedAt.map(StudySyncDates.iso8601)
+                )
+            },
+            questions: questions.map {
+                StudySyncQuestionDTO(
+                    id: $0.id,
+                    courseName: $0.courseName,
+                    title: $0.title,
+                    typeRaw: $0.typeRaw,
+                    stem: $0.stem,
+                    options: $0.options,
+                    answer: $0.answer,
+                    answerBoolean: $0.answerBoolean,
+                    blanks: $0.blanks,
+                    analysis: $0.analysis,
+                    hint: $0.hint,
+                    source: $0.source,
+                    classicLevelRaw: $0.classicLevelRaw,
+                    difficulty: $0.difficulty,
+                    reviewIndex: $0.reviewIndex,
+                    score: $0.score,
+                    tags: $0.tags,
+                    favorite: $0.favorite,
+                    pinned: $0.pinned,
+                    needsReview: $0.needsReview,
+                    answerSourceRaw: $0.answerSourceRaw,
+                    answerConfidenceRaw: $0.answerConfidenceRaw,
+                    reviewNote: $0.reviewNote,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt)
+                )
+            },
+            testSessions: testSessions.map {
+                StudySyncQuizRecordDTO(
+                    id: $0.id,
+                    kindRaw: $0.kindRaw,
+                    startedAt: StudySyncDates.iso8601($0.startedAt),
+                    finishedAt: StudySyncDates.iso8601($0.finishedAt),
+                    total: $0.total,
+                    correct: $0.correct,
+                    wrong: $0.wrong,
+                    questionIDs: $0.questionIDs,
+                    detailJSON: $0.detailJSON
+                )
+            },
+            mistakes: mistakes.map {
+                StudySyncMistakeDTO(
+                    id: $0.id,
+                    courseName: $0.courseName,
+                    questionTypeRaw: $0.questionTypeRaw,
+                    stem: $0.stem,
+                    options: $0.options,
+                    answer: $0.answer,
+                    explanation: $0.explanation,
+                    imageFileNames: $0.imageFileNames,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    reviewCount: $0.reviewCount,
+                    correctCount: $0.correctCount,
+                    lastReviewedAt: StudySyncDates.iso8601($0.lastReviewedAt)
+                )
+            },
+            vocabDecks: vocabDecks.map {
+                StudySyncVocabDeckDTO(
+                    id: $0.id,
+                    name: $0.name,
+                    summary: $0.summary,
+                    difficulty: $0.difficulty,
+                    author: $0.author,
+                    kindRaw: $0.kindRaw,
+                    isBuiltIn: $0.isBuiltIn,
+                    cover: $0.cover,
+                    browseCount: $0.browseCount,
+                    studyRounds: $0.studyRounds,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt)
+                )
+            },
+            vocabWords: vocabWords.map {
+                StudySyncVocabWordDTO(
+                    id: $0.id,
+                    deckID: $0.deck?.id,
+                    term: $0.term,
+                    meaning: $0.meaning,
+                    phonetic: $0.phonetic,
+                    partOfSpeech: $0.partOfSpeech,
+                    tags: $0.tags,
+                    example: $0.example,
+                    exampleTranslation: $0.exampleTranslation,
+                    seenCount: $0.seenCount,
+                    correctCount: $0.correctCount,
+                    wrongCount: $0.wrongCount,
+                    forgotCount: $0.forgotCount,
+                    unmasteredCount: $0.unmasteredCount,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt)
+                )
+            }
         )
     }
 

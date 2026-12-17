@@ -78,7 +78,7 @@ final class StudySyncStore: ObservableObject {
             serverStatus = nil
             persistPairing()
 
-            progressMessage = "正在同步学期、课程、考试和作业…"
+            progressMessage = "正在同步全部学习数据…"
             lastAutoSyncAttempt = Date()
             let result = try await uploadAndApply(pairing: candidate, context: context)
             try Task.checkCancellation()
@@ -125,7 +125,7 @@ final class StudySyncStore: ObservableObject {
             _ = try await client.health(pairing: current)
             try Task.checkCancellation()
 
-            progressMessage = "正在同步学期、课程、考试和作业…"
+            progressMessage = "正在同步全部学习数据…"
             let result = try await uploadAndApply(pairing: current, context: context)
             try Task.checkCancellation()
             applySuccess(result, basedOn: current)

@@ -35,7 +35,7 @@
     <key>NSPhotoLibraryUsageDescription</key>
     <string>选择照片以识别作业、导入错题图片，或识别食品包装上的营养成分表。</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>课程同步和 Deskpad 通过局域网连接你的电脑，用于扫码配对、双向同步学期、课程、考试与作业，或本地控制。</string>
+    <string>课程同步和 Deskpad 通过局域网连接你的电脑，用于扫码配对、双向同步学期、课程、考试、作业、闪卡、题库与 LumenVocab 学习数据，或本地控制。</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
