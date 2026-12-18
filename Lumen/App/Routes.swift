@@ -55,6 +55,7 @@ enum Route: Hashable {
     case pomodoro
     case cinelife
     case magicCards
+    case magicCardSearch
     case vocabHome
     case questionBank
     case calorieHome

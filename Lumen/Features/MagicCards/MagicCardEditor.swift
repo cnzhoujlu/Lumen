@@ -27,11 +27,16 @@ struct MagicCardEditor: View {
     @State private var tagsText = ""
     @State private var icon = "sparkles"
     @State private var importance = 5.0
+    @State private var reviewIndex = 5.0
     @State private var mastery = 0.0
     @State private var backgroundKind = "gradient"
     @State private var backgroundValue = "blue"
     @State private var backgroundImageName = ""
     @State private var backgroundImage: UIImage?
+    @State private var backgroundSVG = ""
+    @State private var backgroundColor1 = ""
+    @State private var backgroundColor2 = ""
+    @State private var backgroundAngle = 135.0
     @State private var attachmentNames: [String] = []
     @State private var questions: [MagicQuizQuestion] = []
     @State private var sourceTitle = ""
@@ -151,14 +156,50 @@ struct MagicCardEditor: View {
                         Text("渐变").tag("gradient")
                         Text("纯色").tag("color")
                         Text("图片").tag("image")
+                        Text("学科预设").tag("preset")
+                        Text("SVG 封面").tag("svg")
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
 
-                    if backgroundKind != "image" {
+                    if backgroundKind == "svg" {
+                        Text(backgroundSVG.isEmpty ? "这张卡片还没有 SVG 封面" : "SVG 封面已保存，可继续同步或重新导入")
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                        if !backgroundSVG.isEmpty {
+                            Button("移除 SVG 封面", role: .destructive) {
+                                backgroundSVG = ""
+                                backgroundKind = "gradient"
+                            }
+                        }
+                    } else if backgroundKind == "preset" {
+                        HStack(spacing: 8) {
+                            ForEach(["math", "science", "humanities", "language", "cs", "biology"], id: \.self) { key in
+                                Button {
+                                    backgroundValue = key
+                                } label: {
+                                    Text(backgroundPresetLabel(key))
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            Capsule().fill(
+                                                backgroundValue == key
+                                                    ? Color.lumenAccent
+                                                    : Color.lumenSurfaceAlt
+                                            )
+                                        )
+                                        .foregroundStyle(backgroundValue == key ? Color.white : Color.lumenInkSecondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } else if backgroundKind != "image" {
                         HStack(spacing: 8) {
                             ForEach(colors, id: \.self) { key in
                                 Button {
                                     backgroundValue = key
+                                    backgroundColor1 = ""
+                                    backgroundColor2 = ""
                                 } label: {
                                     Circle()
                                         .fill(Color.lumenAccent(key))
@@ -183,6 +224,30 @@ struct MagicCardEditor: View {
                         }
                     }
 
+                    if !backgroundColor1.isEmpty
+                        && (backgroundKind == "gradient" || backgroundKind == "color") {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(MagicBackgroundPalette.color(hex: backgroundColor1) ?? Color.lumenAccent)
+                                .frame(width: 24, height: 24)
+                            if !backgroundColor2.isEmpty {
+                                Circle()
+                                    .fill(MagicBackgroundPalette.color(hex: backgroundColor2) ?? Color.lumenAccent)
+                                    .frame(width: 24, height: 24)
+                            }
+                            Text("电脑端自定义背景色")
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                            Spacer(minLength: 0)
+                            Button("使用应用预设") {
+                                backgroundColor1 = ""
+                                backgroundColor2 = ""
+                                if backgroundValue == "custom" { backgroundValue = "blue" }
+                            }
+                            .font(.caption2)
+                        }
+                    }
+
                     Slider(value: $importance, in: 1...10, step: 1) {
                         Text("重要度")
                     } minimumValueLabel: {
@@ -191,6 +256,17 @@ struct MagicCardEditor: View {
                         Text("10")
                     }
                     Text("重要度 \(Int(importance))")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+
+                    Slider(value: $reviewIndex, in: 1...20, step: 1) {
+                        Text("回顾指数")
+                    } minimumValueLabel: {
+                        Text("1")
+                    } maximumValueLabel: {
+                        Text("20")
+                    }
+                    Text("回顾指数 \(Int(reviewIndex))")
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkSecondary)
 
@@ -356,9 +432,14 @@ struct MagicCardEditor: View {
         tagsText = card.tags.joined(separator: ", ")
         icon = card.icon
         importance = Double(card.importance)
+        reviewIndex = Double(card.reviewIndex)
         backgroundKind = card.backgroundKind
         backgroundValue = card.backgroundValue
         backgroundImageName = card.backgroundImageName
+        backgroundSVG = card.backgroundSVG
+        backgroundColor1 = card.backgroundColor1
+        backgroundColor2 = card.backgroundColor2
+        backgroundAngle = Double(card.backgroundAngle)
         if !backgroundImageName.isEmpty {
             backgroundImage = UIImage(contentsOfFile: LumenFiles.magicURL(backgroundImageName).path)
         }
@@ -401,7 +482,7 @@ struct MagicCardEditor: View {
             ? courseName
             : customCourse.trimmingCharacters(in: .whitespaces)
         var fileName = backgroundImageName
-        if let backgroundImage {
+        if backgroundKind == "image", let backgroundImage {
             if !fileName.isEmpty { LumenFiles.deleteMagicFile(named: fileName) }
             fileName = LumenFiles.saveMagicFile(data: backgroundImage.jpegData(compressionQuality: 0.84) ?? Data(), name: "background.jpg") ?? ""
         } else if backgroundKind != "image" {
@@ -418,6 +499,7 @@ struct MagicCardEditor: View {
             tags: tagsText.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
             icon: icon,
             importance: Int(importance),
+            reviewIndex: Int(reviewIndex),
             mastery: Int(mastery),
             viewCount: card?.viewCount ?? 0,
             quizCount: card?.quizCount ?? 0,
@@ -425,6 +507,10 @@ struct MagicCardEditor: View {
             backgroundKind: backgroundKind,
             backgroundValue: backgroundValue,
             backgroundImageName: fileName,
+            backgroundSVG: backgroundKind == "svg" ? backgroundSVG : "",
+            backgroundColor1: backgroundColor1,
+            backgroundColor2: backgroundColor2,
+            backgroundAngle: Int(backgroundAngle),
             attachmentNames: attachmentNames,
             questionsJSON: card?.questionsJSON ?? "",
             sourceTitle: showSource ? sourceTitle : "",
@@ -453,6 +539,18 @@ struct MagicCardEditor: View {
         case "fill": return "填空题"
         case "multiple": return "多选题"
         default: return "单选题"
+        }
+    }
+
+    private func backgroundPresetLabel(_ key: String) -> String {
+        switch key {
+        case "math": return "数学"
+        case "science": return "理科"
+        case "humanities": return "文科"
+        case "language": return "语言"
+        case "cs": return "计算机"
+        case "biology": return "生物"
+        default: return key
         }
     }
 }

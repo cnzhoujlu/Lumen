@@ -647,6 +647,10 @@ final class Mistake {
     var reviewCount: Int
     var correctCount: Int
     var lastReviewedAt: Date
+    var userAnswer: String = ""
+    var errorTags: [String] = []
+    var errorAnalysis: String = ""
+    var addedByRaw: String = "manual"
     var course: Course?
 
     init(
@@ -662,6 +666,10 @@ final class Mistake {
         reviewCount: Int = 0,
         correctCount: Int = 0,
         lastReviewedAt: Date = .distantPast,
+        userAnswer: String = "",
+        errorTags: [String] = [],
+        errorAnalysis: String = "",
+        addedByRaw: String = "manual",
         course: Course? = nil
     ) {
         self.id = id
@@ -676,6 +684,10 @@ final class Mistake {
         self.reviewCount = reviewCount
         self.correctCount = correctCount
         self.lastReviewedAt = lastReviewedAt
+        self.userAnswer = userAnswer
+        self.errorTags = errorTags
+        self.errorAnalysis = errorAnalysis
+        self.addedByRaw = addedByRaw
         self.course = course
     }
 
@@ -1100,13 +1112,18 @@ final class MagicCard {
     var tags: [String]
     var icon: String
     var importance: Int
+    var reviewIndex: Int = 5
     var mastery: Int
     var viewCount: Int
     var quizCount: Int
     var quizTargetCount: Int = 5
-    var backgroundKind: String       // color / gradient / image
+    var backgroundKind: String       // color / gradient / image / preset / svg
     var backgroundValue: String
     var backgroundImageName: String
+    var backgroundSVG: String = ""
+    var backgroundColor1: String = ""
+    var backgroundColor2: String = ""
+    var backgroundAngle: Int = 135
     var attachmentNames: [String]
     var questionsJSON: String
     var sourceTitle: String = ""
@@ -1133,6 +1150,7 @@ final class MagicCard {
         tags: [String] = [],
         icon: String = "sparkles",
         importance: Int = 5,
+        reviewIndex: Int = 5,
         mastery: Int = 0,
         viewCount: Int = 0,
         quizCount: Int = 0,
@@ -1140,6 +1158,10 @@ final class MagicCard {
         backgroundKind: String = "gradient",
         backgroundValue: String = "blue",
         backgroundImageName: String = "",
+        backgroundSVG: String = "",
+        backgroundColor1: String = "",
+        backgroundColor2: String = "",
+        backgroundAngle: Int = 135,
         attachmentNames: [String] = [],
         questionsJSON: String = "",
         sourceTitle: String = "",
@@ -1165,6 +1187,7 @@ final class MagicCard {
         self.tags = tags
         self.icon = icon
         self.importance = min(max(importance, 1), 10)
+        self.reviewIndex = min(max(reviewIndex, 1), 20)
         self.quizTargetCount = max(quizTargetCount, 1)
         self.mastery = min(max(mastery, 0), max(quizTargetCount, 1))
         self.viewCount = max(viewCount, 0)
@@ -1172,6 +1195,10 @@ final class MagicCard {
         self.backgroundKind = backgroundKind
         self.backgroundValue = backgroundValue
         self.backgroundImageName = backgroundImageName
+        self.backgroundSVG = backgroundSVG
+        self.backgroundColor1 = backgroundColor1
+        self.backgroundColor2 = backgroundColor2
+        self.backgroundAngle = backgroundAngle
         self.attachmentNames = attachmentNames
         self.questionsJSON = questionsJSON
         self.sourceTitle = sourceTitle

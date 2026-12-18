@@ -478,13 +478,46 @@ enum StudySyncApplier {
                 card.tags = dto.tags
                 card.icon = dto.icon
                 card.importance = dto.importance
+                if let reviewIndex = dto.reviewIndex {
+                    card.reviewIndex = min(max(reviewIndex, 1), 20)
+                }
                 card.mastery = dto.mastery
                 card.viewCount = dto.viewCount
                 card.quizCount = dto.quizCount
                 card.quizTargetCount = dto.quizTargetCount
-                card.backgroundKind = dto.backgroundKind
-                card.backgroundValue = dto.backgroundValue
-                card.backgroundImageName = dto.backgroundImageName
+                if !dto.backgroundValue.isEmpty {
+                    card.backgroundValue = dto.backgroundValue
+                }
+                if let color1 = dto.backgroundColor1 { card.backgroundColor1 = color1 }
+                if let color2 = dto.backgroundColor2 { card.backgroundColor2 = color2 }
+                if let angle = dto.backgroundAngle { card.backgroundAngle = angle }
+                if !dto.backgroundKind.isEmpty {
+                    card.backgroundKind = dto.backgroundKind
+                    if dto.backgroundKind == "svg" {
+                        if let svg = dto.backgroundSVG { card.backgroundSVG = svg }
+                    }
+                }
+                if let svg = dto.backgroundSVG, !svg.isEmpty {
+                    card.backgroundKind = "svg"
+                    card.backgroundSVG = svg
+                }
+                if let base64 = dto.backgroundImageBase64,
+                   let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters),
+                   !data.isEmpty {
+                    let rawExt = (dto.backgroundImageExtension ?? "jpg").lowercased()
+                    let ext = rawExt.filter { $0.isLetter || $0.isNumber }
+                    let safeID = card.id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+                    let fileName = "sync-\(safeID.isEmpty ? UUID().uuidString : safeID).\(ext.isEmpty ? "jpg" : ext)"
+                    LumenFiles.ensureDirectories()
+                    let destination = LumenFiles.magicURL(fileName)
+                    if !FileManager.default.fileExists(atPath: destination.path)
+                        || FileManager.default.contents(atPath: destination.path) != data {
+                        try? data.write(to: destination, options: .atomic)
+                    }
+                    card.backgroundKind = "image"
+                    card.backgroundImageName = fileName
+                    card.backgroundSVG = ""
+                }
                 card.attachmentNames = dto.attachmentNames
                 card.questionsJSON = dto.questionsJSON
                 card.sourceTitle = dto.sourceTitle
@@ -537,6 +570,9 @@ enum StudySyncApplier {
                 question.answerSourceRaw = dto.answerSourceRaw
                 question.answerConfidenceRaw = dto.answerConfidenceRaw
                 question.reviewNote = dto.reviewNote
+                if let flashcardIDs = dto.flashcardIDs {
+                    question.flashcardIDs = flashcardIDs
+                }
                 question.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
                 question.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? question.createdAt
             }
@@ -595,6 +631,10 @@ enum StudySyncApplier {
                 mistake.reviewCount = dto.reviewCount
                 mistake.correctCount = dto.correctCount
                 mistake.lastReviewedAt = StudySyncDates.parseISO8601(dto.lastReviewedAt) ?? now
+                if let userAnswer = dto.userAnswer { mistake.userAnswer = userAnswer }
+                if let errorTags = dto.errorTags { mistake.errorTags = errorTags }
+                if let errorAnalysis = dto.errorAnalysis { mistake.errorAnalysis = errorAnalysis }
+                if let addedByRaw = dto.addedByRaw { mistake.addedByRaw = addedByRaw }
             }
         }
 

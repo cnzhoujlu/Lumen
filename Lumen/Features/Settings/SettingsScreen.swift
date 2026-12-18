@@ -133,11 +133,11 @@ private struct SettingsForm: View {
             }
 
             Section {
-                Toggle("主页显示 MagicCards", isOn: $showMagicCards)
+                Toggle("主页显示闪卡", isOn: $showMagicCards)
             } header: {
                 Text("主页组件")
             } footer: {
-                Text("关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。")
+                Text("关闭后，主页上的闪卡卡片区域会隐藏；你仍然可以从 Studybuddy 进入闪卡。")
             }
 
             LiveActivitySettingsSection()

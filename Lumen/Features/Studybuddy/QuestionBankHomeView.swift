@@ -13,6 +13,8 @@ struct QuestionBankHomeView: View {
     @State private var showEditor = false
     @State private var editingQuestion: StudyQuestion?
     @State private var testRoute: StudyTestRoute?
+    @State private var showAIImport = false
+    @State private var aiTarget: StudyAITarget = .questions
 
     private var filteredQuestions: [StudyQuestion] {
         questions.filter { question in
@@ -50,10 +52,33 @@ struct QuestionBankHomeView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    editingQuestion = nil
-                    showEditor = true
+                    aiTarget = section == 1 ? .mistakes : .questions
+                    showAIImport = true
                 } label: {
-                    Label("添加题目", systemImage: "plus")
+                    Label("AI 导入", systemImage: "sparkles")
+                }
+            }
+            if section == 1 {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(value: Route.mistakePaper) {
+                        Image(systemName: "doc.badge.arrow.up")
+                    }
+                    .accessibilityLabel("错题组卷")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(value: Route.mistakeEditor) {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("录入错题")
+                }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editingQuestion = nil
+                        showEditor = true
+                    } label: {
+                        Label("添加题目", systemImage: "plus")
+                    }
                 }
             }
         }
@@ -62,6 +87,10 @@ struct QuestionBankHomeView: View {
         }
         .fullScreenCover(item: $testRoute) { route in
             SelfTestSessionView(questions: route.questions)
+        }
+        .sheet(isPresented: $showAIImport) {
+            StudyAIImportView(target: aiTarget)
+                .presentationDetents([.large])
         }
     }
 
@@ -152,66 +181,7 @@ struct QuestionBankHomeView: View {
     }
 
     private var mistakeContent: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("错题本")
-                        .font(.headline)
-                    Text("在题库自测中答错的题会自动收录到这里，和手机原有错题本共用数据。")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .lumenCard()
-
-            NavigationLink(value: Route.mistakeBook) {
-                Label("打开完整错题本", systemImage: "exclamationmark.bubble")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.bordered)
-            .tint(Color.lumenCoral)
-
-            if mistakes.isEmpty {
-                LumenEmptyState(
-                    title: "没有错题",
-                    message: "自测答错的题目会自动进入错题本，也可以在原错题本中手动添加。",
-                    systemImage: "checkmark.seal"
-                )
-                .lumenCard()
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(mistakes.prefix(20)) { mistake in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(mistake.questionType.label)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Color.lumenCoral)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(Color.lumenCoral.opacity(0.10)))
-                                Spacer(minLength: 0)
-                                if !mistake.courseName.isEmpty {
-                                    Text(mistake.courseName)
-                                        .font(.caption2)
-                                        .foregroundStyle(Color.lumenInkSecondary)
-                                }
-                            }
-                            Text(mistake.stem.replacingOccurrences(of: "\n", with: " "))
-                                .font(.subheadline)
-                                .foregroundStyle(Color.lumenInk)
-                                .lineLimit(2)
-                            Text("复习 \(mistake.reviewCount) 次 · 正确 \(mistake.correctCount) 次")
-                                .font(.caption2)
-                                .foregroundStyle(Color.lumenInkTertiary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lumenCard(padding: 14)
-                    }
-                }
-            }
-        }
+        MistakeBookContent()
     }
 
     private var recordContent: some View {

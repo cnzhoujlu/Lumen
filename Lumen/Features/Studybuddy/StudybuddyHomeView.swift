@@ -25,8 +25,8 @@ struct StudybuddyHomeView: View {
                 LazyVGrid(columns: columns, spacing: LumenSpacing.md) {
                     NavigationLink(value: Route.magicCards) {
                         toolCard(
-                            title: "MagicCards",
-                            subtitle: "闪卡 · 知识点 · 自测",
+                            title: "闪卡",
+                            subtitle: "知识点 · 浏览 · 搜索",
                             symbol: "rectangle.stack.fill",
                             accent: Color.lumenViolet,
                             badge: "\(magicCards.count) 张"
@@ -56,16 +56,6 @@ struct StudybuddyHomeView: View {
                     }
                     .buttonStyle(.plain)
 
-                    NavigationLink(value: Route.mistakeBook) {
-                        toolCard(
-                            title: "错题本",
-                            subtitle: "错题整理 · 复习与回顾",
-                            symbol: "exclamationmark.bubble",
-                            accent: Color.lumenCoral,
-                            badge: "\(mistakes.count) 道"
-                        )
-                    }
-                    .buttonStyle(.plain)
                 }
                 recentCard
             }

@@ -187,6 +187,10 @@
 			isa = PBXBuildFile;
 			fileRef = DBE5D46AD41B62008F6FA80E /* MagicCardEditor.swift */;
 		};
+		6BF067AF14F4EAC5180AC2F8 /* MagicCardSearchScreen.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DEEC3CE7ED3FE2B5B7FDA5C3 /* MagicCardSearchScreen.swift */;
+		};
 		316937B636FAA0485389598D /* MagicCardTools.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 4D4CE3F611A21F823E7E3821 /* MagicCardTools.swift */;
@@ -194,6 +198,10 @@
 		2E7DEDE40E2020E6F5F94104 /* MagicCardsView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 8E37297B6D450B77ABA8716E /* MagicCardsView.swift */;
+		};
+		587C6534A8EC1D834FA322D8 /* MagicSVGBackground.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5C9F0686CB67974F0B569A0F /* MagicSVGBackground.swift */;
 		};
 		90FEDEE06F902A65F8AF744C /* MistakeBookView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -327,6 +335,26 @@
 			isa = PBXBuildFile;
 			fileRef = 87791703CB5604813937E389 /* QuestionBankHomeView.swift */;
 		};
+		F8903C7FA93CCED75C3A4344 /* StudyAIImportModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5BA3782EB13E54C5307B1AA8 /* StudyAIImportModels.swift */;
+		};
+		460FDC8AB14EA4096CEAA58B /* StudyAIImportParser.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 54052A525C5691DF18013AB5 /* StudyAIImportParser.swift */;
+		};
+		1D85185863049C9279C671AA /* StudyAIImportView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DC7674495451278B7E957790 /* StudyAIImportView.swift */;
+		};
+		42436053DB97CB527C2153FB /* StudyAIPromptBuilder.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 81416C0032A5063BD09CB577 /* StudyAIPromptBuilder.swift */;
+		};
+		2A2D9A65D241C880FA0E1192 /* StudyBuddyZip.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 44BD93828D859D38FFD7C32D /* StudyBuddyZip.swift */;
+		};
 		1AA51A5FAA15FFFD35A7B58D /* StudyQuestionModels.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */;
@@ -426,6 +454,18 @@
 		127A9B5E8F3BDF0759C6679D /* ECDICT.csv in Resources */ = {
 			isa = PBXBuildFile;
 			fileRef = A9F4EE45A455BBE24CB4F7DE /* ECDICT.csv */;
+		};
+		8D97F6E00D64F9CAA29B0CF9 /* lumen-flashcard-extractor.md in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 330B8BA2CB76C2F4BC6C133D /* lumen-flashcard-extractor.md */;
+		};
+		CADC8B9D57AFD1BE6FD731EE /* lumen-mistake-extractor.md in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 53517C2D32DDAEB839E9A0A8 /* lumen-mistake-extractor.md */;
+		};
+		E3346B4DEBBD59587898F1F9 /* lumen-question-extractor.md in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 101A1A371F7A58CD6CE4E0F2 /* lumen-question-extractor.md */;
 		};
 		6B62E8E8EE26DA9C2B31FC15 /* libsqlite3.tbd in Frameworks */ = {
 			isa = PBXBuildFile;
@@ -745,6 +785,12 @@
 			path = "MagicCardEditor.swift";
 			sourceTree = "<group>";
 		};
+		DEEC3CE7ED3FE2B5B7FDA5C3 /* MagicCardSearchScreen.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MagicCardSearchScreen.swift";
+			sourceTree = "<group>";
+		};
 		4D4CE3F611A21F823E7E3821 /* MagicCardTools.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -755,6 +801,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "MagicCardsView.swift";
+			sourceTree = "<group>";
+		};
+		5C9F0686CB67974F0B569A0F /* MagicSVGBackground.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MagicSVGBackground.swift";
 			sourceTree = "<group>";
 		};
 		5F10065B6CAE06E3C782E1EC /* MistakeBookView.swift */ = {
@@ -955,6 +1007,36 @@
 			path = "QuestionBankHomeView.swift";
 			sourceTree = "<group>";
 		};
+		5BA3782EB13E54C5307B1AA8 /* StudyAIImportModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyAIImportModels.swift";
+			sourceTree = "<group>";
+		};
+		54052A525C5691DF18013AB5 /* StudyAIImportParser.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyAIImportParser.swift";
+			sourceTree = "<group>";
+		};
+		DC7674495451278B7E957790 /* StudyAIImportView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyAIImportView.swift";
+			sourceTree = "<group>";
+		};
+		81416C0032A5063BD09CB577 /* StudyAIPromptBuilder.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyAIPromptBuilder.swift";
+			sourceTree = "<group>";
+		};
+		44BD93828D859D38FFD7C32D /* StudyBuddyZip.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyBuddyZip.swift";
+			sourceTree = "<group>";
+		};
 		50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1119,6 +1201,24 @@
 			isa = PBXFileReference;
 			lastKnownFileType = file;
 			path = "ECDICT.csv";
+			sourceTree = "<group>";
+		};
+		330B8BA2CB76C2F4BC6C133D /* lumen-flashcard-extractor.md */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = net.daringfireball.markdown;
+			path = "lumen-flashcard-extractor.md";
+			sourceTree = "<group>";
+		};
+		53517C2D32DDAEB839E9A0A8 /* lumen-mistake-extractor.md */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = net.daringfireball.markdown;
+			path = "lumen-mistake-extractor.md";
+			sourceTree = "<group>";
+		};
+		101A1A371F7A58CD6CE4E0F2 /* lumen-question-extractor.md */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = net.daringfireball.markdown;
+			path = "lumen-question-extractor.md";
 			sourceTree = "<group>";
 		};
 		84337AD8D27FCD69AF2C4FC2 /* LumenApp.app */ = {
@@ -1337,8 +1437,10 @@
 			isa = PBXGroup;
 			children = (
 				DBE5D46AD41B62008F6FA80E,
+				DEEC3CE7ED3FE2B5B7FDA5C3,
 				4D4CE3F611A21F823E7E3821,
 				8E37297B6D450B77ABA8716E,
+				5C9F0686CB67974F0B569A0F,
 			);
 			name = MagicCards;
 			path = "MagicCards";
@@ -1467,6 +1569,11 @@
 			isa = PBXGroup;
 			children = (
 				87791703CB5604813937E389,
+				5BA3782EB13E54C5307B1AA8,
+				54052A525C5691DF18013AB5,
+				DC7674495451278B7E957790,
+				81416C0032A5063BD09CB577,
+				44BD93828D859D38FFD7C32D,
 				50AD3ABCF427F987BD507395,
 				D5F560C960614F56DEAAF990,
 			);
@@ -1592,6 +1699,16 @@
 			path = "Lumen/Resources";
 			sourceTree = "<group>";
 		};
+		E5BBB57AF18CF91616E2E8DD /* Skills */ = {
+			isa = PBXGroup;
+			children = (
+				330B8BA2CB76C2F4BC6C133D,
+				53517C2D32DDAEB839E9A0A8,
+				101A1A371F7A58CD6CE4E0F2,
+			);
+			path = "Lumen/Resources/Skills";
+			sourceTree = "<group>";
+		};
 		098CEEDD0B1ABE694727DC4B /* Lumen */ = {
 			isa = PBXGroup;
 			children = (
@@ -1644,6 +1761,7 @@
 				3C40B3128A8E5CBA1D76A5EC,
 				BA83496C38A535EC6DEC022B,
 				AA0C2465F41DC4654BB38A20,
+				E5BBB57AF18CF91616E2E8DD,
 				2F3A6B1E78F896718625FF06,
 			);
 			sourceTree = "<group>";
@@ -1756,6 +1874,9 @@
 				483F585DD13B652F6946530B,
 				60EC8D72AACA7D0B13237AE6,
 				127A9B5E8F3BDF0759C6679D,
+				8D97F6E00D64F9CAA29B0CF9,
+				CADC8B9D57AFD1BE6FD731EE,
+				E3346B4DEBBD59587898F1F9,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1825,8 +1946,10 @@
 				329253EAFEA5D16B2BDA4B4D,
 				A4050A64F28B42EA973512FD,
 				970B00D53B172971526F5E52,
+				6BF067AF14F4EAC5180AC2F8,
 				316937B636FAA0485389598D,
 				2E7DEDE40E2020E6F5F94104,
+				587C6534A8EC1D834FA322D8,
 				90FEDEE06F902A65F8AF744C,
 				2ED50D4BBE7AB99A80EB09A9,
 				251C575B53DF256854683F60,
@@ -1860,6 +1983,11 @@
 				82A81CCF5543772F9EBEE222,
 				0DB7D6B87B0C573EFDA01C8E,
 				3445F412321DD21092D784E7,
+				F8903C7FA93CCED75C3A4344,
+				460FDC8AB14EA4096CEAA58B,
+				1D85185863049C9279C671AA,
+				42436053DB97CB527C2153FB,
+				2A2D9A65D241C880FA0E1192,
 				1AA51A5FAA15FFFD35A7B58D,
 				774423A5F8C9004F54FC7DF4,
 				6E7A896B5C05FE5A123CCE70,

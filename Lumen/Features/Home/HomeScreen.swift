@@ -335,7 +335,7 @@ struct HomeScreen: View {
 
     private var magicQuickCard: some View {
         HomeQuickCard(
-            title: "MagicCards",
+            title: "闪卡",
             detail: magicCards.isEmpty ? "把第一个知识点做成卡片" : "\(magicCards.count) 张卡片",
             symbol: "rectangle.stack.fill",
             colors: [Color.lumenViolet, Color.lumenAccent],

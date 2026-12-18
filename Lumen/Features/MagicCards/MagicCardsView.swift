@@ -50,11 +50,8 @@ struct MagicCardsView: View {
     @State private var selectedCard: MagicCard?
     @State private var showManagement = false
     @State private var showAIImport = false
-    @State private var showSelfTest = false
-    @State private var showPlaza = false
     @State private var showFileImporter = false
     @State private var importedFile: MagicImportedFile?
-    @State private var showSearch = false
 
     private var isPad: Bool { sizeClass == .regular }
 
@@ -106,7 +103,7 @@ struct MagicCardsView: View {
             }
         }
         .background(LumenBackground())
-        .navigationTitle("MagicCards")
+        .navigationTitle("闪卡")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
@@ -142,7 +139,7 @@ struct MagicCardsView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            magicTabBar
+            magicSearchButton
         }
         .sheet(isPresented: $showEditor) {
             MagicCardEditor(card: editingCard, courses: courses, allCards: cards) { saved in
@@ -167,32 +164,13 @@ struct MagicCardsView: View {
             MagicCardManagementView(cards: cards)
                 .presentationDetents([.large])
         }
-        .sheet(isPresented: $showSelfTest) {
-            MagicSelfTestView(cards: cards)
-                .presentationDetents([.large])
-        }
         .sheet(isPresented: $showAIImport) {
-            MagicAIImportView(courses: courses)
+            StudyAIImportView(target: .flashcards)
                 .presentationDetents([.large])
-        }
-        .sheet(isPresented: $showPlaza) {
-            MagicCardPlazaView()
-                .presentationDetents([.medium])
         }
         .sheet(isPresented: $showFilter) {
             MagicCardFilterView(courses: courses, tags: allTags, selectedCourse: $selectedCourse, selectedTags: $selectedTags)
                 .presentationDetents([.medium])
-        }
-        .sheet(isPresented: $showSearch) {
-            MagicCardSearchSheet(cards: cards) { card in
-                if isPad {
-                    selectedCard = card
-                } else {
-                    selectedCard = card
-                }
-                showSearch = false
-            }
-            .presentationDetents([.medium, .large])
         }
         .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.plainText, .pdf, .image, .data], allowsMultipleSelection: false) { result in
             handleFileImport(result)
@@ -264,13 +242,24 @@ struct MagicCardsView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("MagicCards")
-                .font(.system(size: isPad ? 36 : 30, weight: .bold))
-                .foregroundStyle(Color.lumenInk)
-            Text("记得住 看得见")
-                .font(.caption)
-                .foregroundStyle(Color.lumenInkSecondary)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("闪卡")
+                    .font(.system(size: isPad ? 36 : 30, weight: .bold))
+                    .foregroundStyle(Color.lumenInk)
+                Text("记得住 看得见")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+            }
+            Spacer(minLength: 0)
+            Button {
+                showAIImport = true
+            } label: {
+                Label("AI 导入", systemImage: "sparkles")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .tint(Color.lumenAccent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -408,43 +397,22 @@ struct MagicCardsView: View {
         }
     }
 
-    private var magicTabBar: some View {
-        HStack(spacing: 4) {
-            magicTab("卡片库", icon: "tray.full", active: true) {}
-            magicTab("自测", icon: "person.fill.questionmark", active: false) { showSelfTest = true }
-            magicTab("卡片广场", icon: "network", active: false) { showPlaza = true }
-            Button {
-                showSearch = true
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .semibold))
+    private var magicSearchButton: some View {
+        HStack {
+            Spacer()
+            NavigationLink(value: Route.magicCardSearch) {
+                Label("搜索卡片", systemImage: "magnifyingglass")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.lumenInk)
-                    .frame(width: 48, height: 44)
-                    .background(Circle().fill(Color.lumenSurface))
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 46)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("搜索")
+            Spacer()
         }
-        .padding(6)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-        .padding(.horizontal, LumenSpacing.lg)
         .padding(.bottom, 4)
-    }
-
-    private func magicTab(_ title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.system(size: 10, weight: .medium))
-            }
-            .foregroundStyle(active ? Color.lumenAccent : Color.lumenInkSecondary)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(
-                Capsule().fill(active ? Color.lumenAccentSoft : Color.clear)
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private var searchBar: some View {
@@ -496,9 +464,14 @@ struct MagicCardsView: View {
         card.tags = saved.tags
         card.icon = saved.icon
         card.importance = saved.importance
+        card.reviewIndex = saved.reviewIndex
         card.backgroundKind = saved.backgroundKind
         card.backgroundValue = saved.backgroundValue
         card.backgroundImageName = saved.backgroundImageName
+        card.backgroundSVG = saved.backgroundSVG
+        card.backgroundColor1 = saved.backgroundColor1
+        card.backgroundColor2 = saved.backgroundColor2
+        card.backgroundAngle = saved.backgroundAngle
         card.attachmentNames = saved.attachmentNames
         card.questions = saved.questions
         card.quizTargetCount = saved.quizTargetCount
@@ -531,25 +504,38 @@ struct MagicCardBackground: View {
         }
     }
 
-    private var colors: [Color] {
-        switch card.backgroundValue {
-        case "mint": return [Color.lumenMint, Color.lumenAccent]
-        case "violet": return [Color.lumenViolet, Color.lumenAccent]
-        case "amber": return [Color.lumenAmber, Color.lumenCoral]
-        case "coral": return [Color.lumenCoral, Color.lumenAmber]
-        default: return [Color.lumenAccent, Color.lumenViolet]
-        }
+    private var anglePoints: (UnitPoint, UnitPoint) {
+        MagicBackgroundPalette.points(angle: card.backgroundAngle)
     }
 
     var body: some View {
         Group {
-            if card.backgroundKind == "image", !card.backgroundImageName.isEmpty,
+            if card.backgroundKind == "svg", !card.backgroundSVG.isEmpty {
+                ZStack {
+                    LinearGradient(
+                        colors: MagicBackgroundPalette.colors(for: card),
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    MagicSVGBackground(svg: card.backgroundSVG)
+                }
+            } else if card.backgroundKind == "image", !card.backgroundImageName.isEmpty,
                let image = UIImage(contentsOfFile: LumenFiles.magicURL(card.backgroundImageName).path) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if card.backgroundKind == "color" {
-                Color.lumenAccent(card.backgroundValue)
+                MagicBackgroundPalette.color(hex: card.backgroundColor1) ?? Color.lumenAccent(card.backgroundValue)
+            } else if card.backgroundKind == "gradient", !card.backgroundColor1.isEmpty {
+                LinearGradient(
+                    colors: MagicBackgroundPalette.colors(for: card),
+                    startPoint: anglePoints.0,
+                    endPoint: anglePoints.1
+                )
             } else {
-                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(
+                    colors: MagicBackgroundPalette.colors(for: card),
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
             }
         }
     }
@@ -782,9 +768,9 @@ struct MagicCardDetailView: View {
 
                     HStack(spacing: 10) {
                         stat("重要度", "\(card.importance)")
+                        stat("回顾", "\(card.reviewIndex)")
                         stat("浏览", "\(card.viewCount)")
                         stat("自测", "\(card.quizCount)/\(max(card.quizTargetCount, 1))")
-                        stat("掌握", "\(card.mastery)/\(max(card.quizTargetCount, 1))")
                     }
                     .lumenCard()
 
@@ -858,9 +844,14 @@ struct MagicCardDetailView: View {
                     card.tags = saved.tags
                     card.icon = saved.icon
                     card.importance = saved.importance
+                    card.reviewIndex = saved.reviewIndex
                     card.backgroundKind = saved.backgroundKind
                     card.backgroundValue = saved.backgroundValue
                     card.backgroundImageName = saved.backgroundImageName
+                    card.backgroundSVG = saved.backgroundSVG
+                    card.backgroundColor1 = saved.backgroundColor1
+                    card.backgroundColor2 = saved.backgroundColor2
+                    card.backgroundAngle = saved.backgroundAngle
                     card.attachmentNames = saved.attachmentNames
                     card.questions = saved.questions
                     card.quizTargetCount = saved.quizTargetCount

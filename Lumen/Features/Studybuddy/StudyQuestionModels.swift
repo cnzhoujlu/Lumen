@@ -77,6 +77,7 @@ final class StudyQuestion {
     var answerSourceRaw: String
     var answerConfidenceRaw: String
     var reviewNote: String
+    var flashcardIDs: [String] = []
     var createdAt: Date
     var updatedAt: Date
 
@@ -104,6 +105,7 @@ final class StudyQuestion {
         answerSourceRaw: String = "manual",
         answerConfidenceRaw: String = "medium",
         reviewNote: String = "",
+        flashcardIDs: [String] = [],
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -130,6 +132,7 @@ final class StudyQuestion {
         self.answerSourceRaw = answerSourceRaw
         self.answerConfidenceRaw = answerConfidenceRaw
         self.reviewNote = reviewNote
+        self.flashcardIDs = flashcardIDs
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

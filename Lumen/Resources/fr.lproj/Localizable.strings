@@ -605,8 +605,8 @@
 "浏览" = "Vues";
 "掌握" = "Maîtrise";
 "主页组件" = "Composants de l’accueil";
-"主页显示 MagicCards" = "Afficher MagicCards sur l’accueil";
-"关闭后，主页上的 MagicCards 卡片区域会隐藏；你仍然可以从工具箱进入 MagicCards。" = "Lorsque cette option est désactivée, la section MagicCards est masquée de l’accueil. Vous pouvez toujours ouvrir MagicCards depuis Outils.";
+"主页显示闪卡" = "Afficher les flashcards sur l’accueil";
+"关闭后，主页上的闪卡卡片区域会隐藏；你仍然可以从 Studybuddy 进入闪卡。" = "Lorsque cette option est désactivée, la section des flashcards est masquée de l’accueil. Vous pouvez toujours ouvrir les flashcards depuis Studybuddy.";
 "把第一个知识点做成卡片" = "Transformez votre première idée en carte";
 "支持公式、图片、PDF 与自测" = "Formules, images, PDF et auto-tests";
 "当前学期" = "Semestre actuel";

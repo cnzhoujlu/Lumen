@@ -22,7 +22,7 @@ enum MagicCardAIParser {
     static func prompt(courses: [String]) -> String {
         let courseList = courses.isEmpty ? "（暂无课程，可留空）" : courses.map { "- \($0)" }.joined(separator: "\n")
         return """
-        你是知识卡片设计师。请把用户提供的课件、笔记、图片或知识点整理成便于记忆的 MagicCards 卡片。
+        你是知识卡片设计师。请把用户提供的课件、笔记、图片或知识点整理成便于记忆的闪卡。
 
         输出要求：
         1. 只输出 JSON，不要解释；

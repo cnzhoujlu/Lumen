@@ -547,6 +547,7 @@ struct StudySyncFlashcardDTO: Codable {
     let tags: [String]
     let icon: String
     let importance: Int
+    let reviewIndex: Int?
     let mastery: Int
     let viewCount: Int
     let quizCount: Int
@@ -554,6 +555,12 @@ struct StudySyncFlashcardDTO: Codable {
     let backgroundKind: String
     let backgroundValue: String
     let backgroundImageName: String
+    let backgroundSVG: String?
+    let backgroundColor1: String?
+    let backgroundColor2: String?
+    let backgroundAngle: Int?
+    let backgroundImageBase64: String?
+    let backgroundImageExtension: String?
     let attachmentNames: [String]
     let questionsJSON: String
     let sourceTitle: String
@@ -596,6 +603,7 @@ struct StudySyncQuestionDTO: Codable {
     let answerSourceRaw: String
     let answerConfidenceRaw: String
     let reviewNote: String
+    let flashcardIDs: [String]?
     let createdAt: String
     let updatedAt: String
 }
@@ -625,6 +633,10 @@ struct StudySyncMistakeDTO: Codable {
     let reviewCount: Int
     let correctCount: Int
     let lastReviewedAt: String
+    let userAnswer: String?
+    let errorTags: [String]?
+    let errorAnalysis: String?
+    let addedByRaw: String?
 }
 
 struct StudySyncVocabDeckDTO: Codable {
@@ -780,6 +792,7 @@ enum StudySyncPayloadBuilder {
                     tags: $0.tags,
                     icon: $0.icon,
                     importance: $0.importance,
+                    reviewIndex: $0.reviewIndex,
                     mastery: $0.mastery,
                     viewCount: $0.viewCount,
                     quizCount: $0.quizCount,
@@ -787,6 +800,14 @@ enum StudySyncPayloadBuilder {
                     backgroundKind: $0.backgroundKind,
                     backgroundValue: $0.backgroundValue,
                     backgroundImageName: $0.backgroundImageName,
+                    backgroundSVG: $0.backgroundSVG.isEmpty ? nil : $0.backgroundSVG,
+                    backgroundColor1: $0.backgroundColor1.isEmpty ? nil : $0.backgroundColor1,
+                    backgroundColor2: $0.backgroundColor2.isEmpty ? nil : $0.backgroundColor2,
+                    backgroundAngle: $0.backgroundAngle,
+                    backgroundImageBase64: $0.backgroundImageName.isEmpty
+                        ? nil
+                        : (try? Data(contentsOf: LumenFiles.magicURL($0.backgroundImageName)))?.base64EncodedString(),
+                    backgroundImageExtension: ($0.backgroundImageName as NSString).pathExtension.lowercased(),
                     attachmentNames: $0.attachmentNames,
                     questionsJSON: $0.questionsJSON,
                     sourceTitle: $0.sourceTitle,
@@ -830,6 +851,7 @@ enum StudySyncPayloadBuilder {
                     answerSourceRaw: $0.answerSourceRaw,
                     answerConfidenceRaw: $0.answerConfidenceRaw,
                     reviewNote: $0.reviewNote,
+                    flashcardIDs: $0.flashcardIDs,
                     createdAt: StudySyncDates.iso8601($0.createdAt),
                     updatedAt: StudySyncDates.iso8601($0.updatedAt)
                 )
@@ -860,7 +882,11 @@ enum StudySyncPayloadBuilder {
                     createdAt: StudySyncDates.iso8601($0.createdAt),
                     reviewCount: $0.reviewCount,
                     correctCount: $0.correctCount,
-                    lastReviewedAt: StudySyncDates.iso8601($0.lastReviewedAt)
+                    lastReviewedAt: StudySyncDates.iso8601($0.lastReviewedAt),
+                    userAnswer: $0.userAnswer,
+                    errorTags: $0.errorTags,
+                    errorAnalysis: $0.errorAnalysis,
+                    addedByRaw: $0.addedByRaw
                 )
             },
             vocabDecks: vocabDecks.map {

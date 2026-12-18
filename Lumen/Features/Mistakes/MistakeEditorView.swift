@@ -21,6 +21,9 @@ struct MistakeEditorView: View {
     @State private var options = ["", "", "", ""]
     @State private var answer = ""
     @State private var explanation = ""
+    @State private var userAnswer = ""
+    @State private var errorTags = ""
+    @State private var errorAnalysis = ""
     @State private var images: [UIImage] = []
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var isRecognizing = false
@@ -85,6 +88,14 @@ struct MistakeEditorView: View {
                 TextField("正确答案", text: $answer)
                 TextField("解析 / 易错点", text: $explanation, axis: .vertical)
                     .lineLimit(3...6)
+            }
+
+            Section("错题记录") {
+                TextField("我的错答（可留空）", text: $userAnswer, axis: .vertical)
+                    .lineLimit(2...4)
+                TextField("错因标签（逗号分隔）", text: $errorTags)
+                TextField("错因分析（可留空）", text: $errorAnalysis, axis: .vertical)
+                    .lineLimit(2...5)
             }
 
             Section("题图") {
@@ -202,6 +213,10 @@ struct MistakeEditorView: View {
             answer: answer.trimmingCharacters(in: .whitespacesAndNewlines),
             explanation: explanation.trimmingCharacters(in: .whitespacesAndNewlines),
             imageFileNames: fileNames,
+            userAnswer: userAnswer.trimmingCharacters(in: .whitespacesAndNewlines),
+            errorTags: errorTags.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
+            errorAnalysis: errorAnalysis.trimmingCharacters(in: .whitespacesAndNewlines),
+            addedByRaw: "manual",
             course: course
         )
         context.insert(mistake)

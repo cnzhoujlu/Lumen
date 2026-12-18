@@ -80,6 +80,8 @@ struct RouteDestination: View {
             CinelifeView()
         case .magicCards:
             MagicCardsView()
+        case .magicCardSearch:
+            MagicCardSearchScreen()
         case .vocabHome:
             VocabHomeView()
         case .questionBank:

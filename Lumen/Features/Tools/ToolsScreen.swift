@@ -3,13 +3,12 @@ import SwiftUI
 import SwiftData
 
 enum ToolCardID: String, CaseIterable, Identifiable {
-    case mistakes, resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie
+    case resources, gpa, ledger, focus, pomodoro, cinelife, skill, calorie
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .mistakes: return "错题本"
         case .resources: return "资料库"
         case .gpa: return "GPA 计算器"
         case .ledger: return "Lumen 账本"
@@ -23,7 +22,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .mistakes: return "错题整理与重做"
         case .resources: return "课程资料与笔记"
         case .gpa: return "学分加权与成绩管理"
         case .ledger: return "生活费规划与记账"
@@ -37,7 +35,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .mistakes: return "exclamationmark.bubble"
         case .resources: return "folder"
         case .gpa: return "graduationcap.fill"
         case .ledger: return "yensign.circle"
@@ -51,7 +48,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
 
     var accentKey: String {
         switch self {
-        case .mistakes: return "coral"
         case .resources: return "blue"
         case .gpa: return "violet"
         case .ledger: return "amber"
@@ -65,7 +61,6 @@ enum ToolCardID: String, CaseIterable, Identifiable {
 
     var route: Route {
         switch self {
-        case .mistakes: return .mistakeBook
         case .resources: return .resourceLibrary
         case .gpa: return .gpaCalculator
         case .ledger: return .ledger
@@ -111,7 +106,6 @@ final class ToolOrderStore: ObservableObject {
 
 struct ToolsScreen: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Query private var mistakes: [Mistake]
     @Query private var resources: [StudyResource]
     @Query private var courses: [Course]
 
@@ -149,7 +143,7 @@ struct ToolsScreen: View {
                 }
                 .padding(.top, LumenSpacing.xs)
 
-                Text("把课程资料、错题与识图导入收在一处。")
+                Text("把课程资料、识别工具与学习辅助收在一处。")
                     .font(.subheadline)
                     .foregroundStyle(Color.lumenInkSecondary)
 
@@ -199,7 +193,7 @@ struct ToolsScreen: View {
                     ForEach(toolOrder.order) { id in
                         ToolTile(
                             title: id.title,
-                            detail: id == .mistakes ? "\(mistakes.count) 道题" : (id == .resources ? "\(resources.count) 份资料" : id.detail),
+            detail: id == .resources ? "\(resources.count) 份资料" : id.detail,
                             symbol: id.symbol,
                             accentKey: id.accentKey,
                             route: id.route,

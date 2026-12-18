@@ -159,6 +159,32 @@ enum LumenFiles {
         }
     }
 
+    /// Saves a synced/AI-imported flashcard asset while keeping a readable
+    /// basename. A short suffix is appended only when a name is already taken.
+    @discardableResult
+    static func saveMagicFile(data: Data, preferredName: String) -> String? {
+        ensureDirectories()
+        let base = (preferredName as NSString).lastPathComponent
+        let ext = (base as NSString).pathExtension.lowercased()
+        let stem = (base as NSString).deletingPathExtension.reduce(into: "") { result, character in
+            if character.isLetter || character.isNumber || character == "-" || character == "_" {
+                result.append(character)
+            }
+        }
+        let safeStem = stem.isEmpty ? "file" : stem
+        var fileName = safeStem + (ext.isEmpty ? "" : ".\(ext)")
+        if FileManager.default.fileExists(atPath: magicURL(fileName).path) {
+            let suffix = UUID().uuidString.prefix(6)
+            fileName = "\(safeStem)-\(suffix)" + (ext.isEmpty ? "" : ".\(ext)")
+        }
+        do {
+            try data.write(to: magicURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
     static func deleteMagicFile(named fileName: String) {
         guard !fileName.isEmpty else { return }
         try? FileManager.default.removeItem(at: magicURL(fileName))

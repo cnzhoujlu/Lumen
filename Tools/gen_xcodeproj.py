@@ -337,6 +337,41 @@ def main() -> int:
         assets_build.append(bid)
         resource_children.append((dictionary_path, fid))
 
+    # Bundled AI Skills. The files keep their original Markdown content, with
+    # names that are unique when copied into the app bundle root.
+    skills_dir = os.path.join(ROOT, SOURCE_DIR, "Resources", "Skills")
+    if os.path.isdir(skills_dir):
+        for name in sorted(os.listdir(skills_dir)):
+            if not name.endswith(".md"):
+                continue
+            path = f"{SOURCE_DIR}/Resources/Skills/{name}"
+            fid = oid("file:" + path)
+            bid = oid("build:" + path)
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{fid} /* {name} */ = {{",
+                        "\t\t\tisa = PBXFileReference;",
+                        "\t\t\tlastKnownFileType = net.daringfireball.markdown;",
+                        f'\t\t\tpath = "{name}";',
+                        '\t\t\tsourceTree = "<group>";',
+                        "\t\t};",
+                    ]
+                )
+            )
+            objects.append(
+                "\n".join(
+                    [
+                        f"\t\t{bid} /* {name} in Resources */ = {{",
+                        "\t\t\tisa = PBXBuildFile;",
+                        f"\t\t\tfileRef = {fid} /* {name} */;",
+                        "\t\t};",
+                    ]
+                )
+            )
+            assets_build.append(bid)
+            resource_children.append((path, fid))
+
     # Groups: one group per directory, nested.
     group_ids: dict[str, str] = {}
 

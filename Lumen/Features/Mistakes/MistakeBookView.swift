@@ -10,8 +10,7 @@ import UIKit
 // record. Cards are Buttons so UI tests can find them by identifier and VoiceOver
 // announces one element per question.
 
-struct MistakeBookView: View {
-    @Environment(\.modelContext) private var context
+struct MistakeBookContent: View {
     @Query(sort: \Mistake.createdAt, order: .reverse) private var mistakes: [Mistake]
 
     @State private var query = ""
@@ -40,64 +39,65 @@ struct MistakeBookView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-                summaryCard
+        VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+            summaryCard
 
-                if mistakes.isEmpty {
+            if mistakes.isEmpty {
+                LumenEmptyState(
+                    title: "还没有错题",
+                    message: "拍照或从相册导入题目，识别后可在这里复习与组卷。",
+                    systemImage: "exclamationmark.bubble",
+                    actionTitle: "录入错题",
+                    action: nil
+                )
+                .lumenCard()
+            } else {
+                mistakeSearchField
+                filterRow
+
+                if filtered.isEmpty {
                     LumenEmptyState(
-                        title: "还没有错题",
-                        message: "拍照或从相册导入题目，识别后可在这里复习与组卷。",
-                        systemImage: "exclamationmark.bubble",
-                        actionTitle: "录入错题",
-                        action: nil
+                        title: "没有匹配的错题",
+                        message: "换一个关键词，或清除课程筛选。",
+                        systemImage: "magnifyingglass"
                     )
                     .lumenCard()
                 } else {
-                    filterRow
-
-                    if filtered.isEmpty {
-                        LumenEmptyState(
-                            title: "没有匹配的错题",
-                            message: "换一个关键词，或清除课程筛选。",
-                            systemImage: "magnifyingglass"
-                        )
-                        .lumenCard()
-                    } else {
-                        LazyVStack(spacing: LumenSpacing.md) {
-                            ForEach(filtered) { mistake in
-                                NavigationLink(value: Route.mistakeDetail(mistake.id)) {
-                                    MistakeCard(mistake: mistake)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("mistake.card")
+                    LazyVStack(spacing: LumenSpacing.md) {
+                        ForEach(filtered) { mistake in
+                            NavigationLink(value: Route.mistakeDetail(mistake.id)) {
+                                MistakeCard(mistake: mistake)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("mistake.card")
                         }
                     }
                 }
             }
-            .padding(.horizontal, LumenSpacing.lg)
-            .padding(.bottom, 168)
         }
-        .background(LumenBackground())
-        .scrollIndicators(.hidden)
-        .navigationTitle("错题本")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "搜索题干、课程或答案")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.mistakeEditor) {
-                    Image(systemName: "plus")
+    }
+
+    private var mistakeSearchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.lumenInkSecondary)
+            TextField("搜索题干、课程或答案", text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
                 }
-                .accessibilityLabel("录入错题")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.mistakePaper) {
-                    Image(systemName: "doc.badge.arrow.up")
-                }
-                .accessibilityLabel("组卷")
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.lumenInkTertiary)
             }
         }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.lumenSurface))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.lumenHairline, lineWidth: 0.5))
     }
 
     private var summaryCard: some View {
@@ -148,6 +148,35 @@ struct MistakeBookView: View {
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+struct MistakeBookView: View {
+    var body: some View {
+        ScrollView {
+            MistakeBookContent()
+                .padding(.horizontal, LumenSpacing.lg)
+                .padding(.top, LumenSpacing.sm)
+                .padding(.bottom, 168)
+        }
+        .background(LumenBackground())
+        .scrollIndicators(.hidden)
+        .navigationTitle("错题本")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.mistakeEditor) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("录入错题")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.mistakePaper) {
+                    Image(systemName: "doc.badge.arrow.up")
+                }
+                .accessibilityLabel("组卷")
+            }
+        }
     }
 }
 
@@ -273,6 +302,42 @@ struct MistakeDetailView: View {
                     if !mistake.explanation.isEmpty {
                         sectionCard(title: "解析 / 易错点") {
                             Text(mistake.explanation)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    if !mistake.userAnswer.isEmpty {
+                        sectionCard(title: "我的错答") {
+                            Text(mistake.userAnswer)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.lumenCoral)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    if !mistake.errorTags.isEmpty {
+                        sectionCard(title: "错因标签") {
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 6) {
+                                    ForEach(mistake.errorTags, id: \.self) { tag in
+                                        Text(tag)
+                                            .font(.caption2.weight(.semibold))
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(Capsule().fill(Color.lumenCoralSoft))
+                                            .foregroundStyle(Color.lumenCoral)
+                                    }
+                                }
+                            }
+                            .scrollIndicators(.hidden)
+                        }
+                    }
+
+                    if !mistake.errorAnalysis.isEmpty {
+                        sectionCard(title: "错因分析") {
+                            Text(mistake.errorAnalysis)
                                 .font(.subheadline)
                                 .foregroundStyle(Color.lumenInk)
                                 .fixedSize(horizontal: false, vertical: true)
