@@ -126,18 +126,14 @@ struct ToolsScreen: View {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                 HStack {
                     Text("工具箱")
-                        .font(.system(size: isPad ? 42 : 34, weight: .bold))
-                        .foregroundStyle(Color.lumenInk)
+                        .lumenScreenTitle(prominent: isPad)
                     Spacer()
                     Button {
                         showOrderEditor = true
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.system(size: 14, weight: .semibold))
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(Color.lumenSurface))
+                        LumenIconButtonLabel(systemName: "arrow.up.arrow.down", pointSize: 14)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityLabel("设置卡片顺序")
                     GlobalSearchButton()
                 }
@@ -175,19 +171,12 @@ struct ToolsScreen: View {
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.lumenInkTertiary)
                     }
-                    .padding(LumenSpacing.lg)
-                    .background(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .fill(Color.lumenSurface)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-                    )
+                    .lumenCard()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LumenPressStyle())
 
                 LazyVGrid(columns: columns, spacing: LumenSpacing.md) {
                     ForEach(toolOrder.order) { id in
@@ -220,7 +209,7 @@ struct ToolsScreen: View {
                             NavigationLink(value: Route.resourceDetail(resource.id)) {
                                 ResourceRow(resource: resource)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(LumenPressStyle())
                             if index < min(resources.count, 4) - 1 {
                                 LumenHairline()
                             }
@@ -296,16 +285,17 @@ private struct ToolTile: View {
         Group {
             if locked {
                 Button {
+                    LumenHaptic.light()
                     PaywallCenter.shared.present(.premiumTools)
                 } label: {
                     tileContent
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LumenPressStyle())
             } else {
                 NavigationLink(value: route) {
                     tileContent
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LumenPressStyle())
             }
         }
     }
@@ -334,16 +324,14 @@ private struct ToolTile: View {
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(Color.lumenInkSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(LumenSpacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                .fill(Color.lumenSurface)
-        )
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
+        .lumenCard()
         .overlay(
             RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                .strokeBorder(locked ? Color.lumenAmber.opacity(0.35) : Color.lumenHairline, lineWidth: 0.5)
+                .strokeBorder(locked ? Color.lumenAmber.opacity(0.45) : Color.clear, lineWidth: 1)
         )
     }
 }

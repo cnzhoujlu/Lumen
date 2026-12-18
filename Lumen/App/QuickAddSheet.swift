@@ -22,35 +22,42 @@ struct QuickAddSheet: View {
 
     private var options: [Option] {
         [
-            Option(key: "assignment", title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal", accent: "blue", route: .assignmentForm),
-            Option(key: "exam", title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap", accent: "violet", route: .examForm),
+            Option(key: "assignment", title: "作业", subtitle: "记录截止时间与提醒", symbol: "checkmark.seal.fill", accent: "blue", route: .assignmentForm),
+            Option(key: "exam", title: "考试", subtitle: "考场、开卷与计分方式", symbol: "graduationcap.fill", accent: "violet", route: .examForm),
             Option(key: "schedule", title: "日程", subtitle: "讲座、缴费、聚会与用餐", symbol: "calendar.badge.plus", accent: "mint", route: .scheduleForm),
-            Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge", accent: "amber", route: .noticeForm),
-            Option(key: "ledger", title: "记账", subtitle: "生活费、支出与收入", symbol: "yensign.circle", accent: "amber", route: .ledger),
+            Option(key: "notice", title: "通知", subtitle: "带截止时间的提醒", symbol: "bell.badge.fill", accent: "amber", route: .noticeForm),
+            Option(key: "ledger", title: "记账", subtitle: "生活费、支出与收入", symbol: "yensign.circle.fill", accent: "amber", route: .ledger),
             Option(key: "ocr", title: "识图导入", subtitle: "从截图识别作业、考试与通知", symbol: "text.viewfinder", accent: "coral", route: .ocrImport)
         ]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-            HStack {
+            HStack(alignment: .center) {
                 Text("添加")
                     .font(.title2.weight(.bold))
                     .foregroundStyle(Color.lumenInk)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("完成") { dismiss() }
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(Color.lumenAccentSoft))
+                    .buttonStyle(LumenPressStyle())
             }
             .padding(.top, LumenSpacing.sm)
 
-            VStack(spacing: LumenSpacing.sm) {
-                ForEach(options) { option in
+            VStack(spacing: 0) {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
                     Button {
+                        LumenHaptic.selection()
                         select(option)
                     } label: {
                         HStack(spacing: LumenSpacing.md) {
                             Image(systemName: option.symbol)
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Color.lumenAccentDeep(option.accent))
                                 .frame(width: 40, height: 40)
                                 .background(
@@ -65,24 +72,29 @@ struct QuickAddSheet: View {
                                     .font(.caption)
                                     .foregroundStyle(Color.lumenInkSecondary)
                             }
-                            Spacer()
+                            Spacer(minLength: LumenSpacing.sm)
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Color.lumenInkTertiary)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 8)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityIdentifier("quickadd.\(option.key)")
+                    if index < options.count - 1 {
+                        LumenHairline(leading: 52)
+                    }
                 }
             }
+            .lumenCard(padding: LumenSpacing.md)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, LumenSpacing.xl)
+        .padding(.horizontal, LumenSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents([.height(500), .large])
+        .presentationDetents([.height(540), .large])
         .presentationDragIndicator(.visible)
+        .presentationCornerRadius(LumenRadius.sheet)
         .presentationBackground(.thinMaterial)
     }
 

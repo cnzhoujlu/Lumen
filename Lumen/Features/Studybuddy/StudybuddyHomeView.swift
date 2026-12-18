@@ -19,7 +19,7 @@ struct StudybuddyHomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-                hero
+                header
                 questionBankCard
                 SectionHeader(title: "学习工具", subtitle: "手机上的学习资料与电脑端 Lumen Studybuddy 相连")
                 LazyVGrid(columns: columns, spacing: LumenSpacing.md) {
@@ -32,7 +32,7 @@ struct StudybuddyHomeView: View {
                             badge: "\(magicCards.count) 张"
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
 
                     NavigationLink(value: Route.vocabHome) {
                         toolCard(
@@ -43,7 +43,7 @@ struct StudybuddyHomeView: View {
                             badge: "\(vocabDecks.count) 本"
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
 
                     NavigationLink(value: Route.studySync) {
                         toolCard(
@@ -54,48 +54,41 @@ struct StudybuddyHomeView: View {
                             badge: syncStore.pairing == nil ? "未配对" : "已配对"
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
 
                 }
                 recentCard
             }
             .padding(LumenSpacing.lg)
-            .padding(.bottom, 100)
+            .padding(.bottom, 168)
             .frame(maxWidth: 1080, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(LumenBackground())
         .scrollIndicators(.hidden)
-        .navigationTitle("Studybuddy")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var hero: some View {
-        HStack(spacing: LumenSpacing.md) {
-            Image(systemName: "graduationcap.fill")
-                .font(.system(size: 27, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.lumenViolet, Color.lumenAccent],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                )
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Lumen Studybuddy")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(Color.lumenInk)
+    private var header: some View {
+        HStack(alignment: .center, spacing: LumenSpacing.md) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Studybuddy")
+                    .lumenScreenTitle(prominent: horizontalSizeClass == .regular)
                 Text("把题库、闪卡和单词放进同一个学习空间，也能和电脑端局域网互同步。")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(Color.lumenInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: LumenSpacing.sm)
+            Image(systemName: "graduationcap.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Color.lumenViolet)
+                .frame(width: 52, height: 52)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.lumenVioletSoft)
+                )
+                .accessibilityHidden(true)
         }
     }
 
@@ -145,8 +138,9 @@ struct StudybuddyHomeView: View {
                 RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
                     .strokeBorder(Color.lumenAccent.opacity(0.18), lineWidth: 0.5)
             )
+            .shadow(color: Color.lumenAccent.opacity(0.10), radius: 14, y: 6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumenPressStyle())
     }
 
     private func statPill(_ value: String, _ label: String) -> some View {
@@ -174,9 +168,9 @@ struct StudybuddyHomeView: View {
             HStack {
                 Image(systemName: symbol)
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(accent)
                     .frame(width: 42, height: 42)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(accent))
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(accent.opacity(0.14)))
                 Spacer(minLength: 0)
                 Text(badge)
                     .font(.caption2.weight(.semibold))
@@ -201,10 +195,16 @@ struct StudybuddyHomeView: View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
             SectionHeader(title: "最近自测")
             if quizRecords.isEmpty {
-                Text("还没有自测记录。进入题库添加题目，做完一套题后会显示在这里。")
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: LumenSpacing.sm) {
+                    Image(systemName: "checkmark.circle")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.lumenMint)
+                        .accessibilityHidden(true)
+                    Text("还没有自测记录。进入题库添加题目，做完一套题后会显示在这里。")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 ForEach(Array(quizRecords.sorted { $0.finishedAt > $1.finishedAt }.prefix(3).enumerated()), id: \.element.id) { offset, record in
                     HStack {

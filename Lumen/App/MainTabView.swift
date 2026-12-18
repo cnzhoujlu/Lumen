@@ -11,6 +11,7 @@ struct MainTabView: View {
     @Environment(ToastCenter.self) private var toast
     @Environment(AppNavigation.self) private var navigation
     @Environment(AuthStore.self) private var auth
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var quickAddPresented = false
     @State private var didSeed = false
@@ -69,6 +70,7 @@ struct MainTabView: View {
                     GlassFloatingButton(accessibilityLabel: "快速添加") {
                         quickAddPresented = true
                     }
+                    .accessibilityHint("添加作业、考试、日程或通知")
                     .padding(.trailing, LumenSpacing.xl)
                     .padding(.bottom, 78)
                 }
@@ -77,7 +79,7 @@ struct MainTabView: View {
             if let message = toast.message {
                 ToastBanner(text: message)
                     .padding(.bottom, 150)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .sheet(isPresented: $quickAddPresented) {

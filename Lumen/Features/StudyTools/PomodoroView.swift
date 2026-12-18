@@ -114,6 +114,8 @@ final class PomodoroStore: ObservableObject {
 struct PomodoroView: View {
     @StateObject private var store = PomodoroStore.shared
     @State private var now = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 54
 
     var body: some View {
         ScrollView {
@@ -146,30 +148,34 @@ struct PomodoroView: View {
             ForEach(PomodoroStore.Phase.allCases) { phase in
                 Text(phase.title)
                     .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
                     .background(
-                        Capsule().fill(store.phase == phase ? phase.color.opacity(0.16) : Color.clear)
+                        Capsule().fill(store.phase == phase ? phase.color.opacity(0.16) : Color.lumenSurfaceAlt)
                     )
                     .foregroundStyle(store.phase == phase ? phase.color : Color.lumenInkSecondary)
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.phase)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("当前阶段 \(store.phase.title)")
     }
 
     private var timerCard: some View {
         VStack(spacing: LumenSpacing.md) {
             ZStack {
                 Circle()
-                    .stroke(Color.lumenSurfaceAlt, lineWidth: 10)
+                    .stroke(Color.lumenDivider, lineWidth: 12)
                 Circle()
                     .trim(from: 0, to: store.progress(at: now))
-                    .stroke(store.phase.color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(store.phase.color, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.3), value: store.progress(at: now))
+                    .animation(reduceMotion ? nil : .linear(duration: 0.25), value: store.progress(at: now))
 
                 VStack(spacing: 4) {
                     Text(focusClock(store.remaining(at: now)))
-                        .font(.system(size: 54, weight: .semibold, design: .rounded))
+                        .font(.system(size: clockSize, weight: .semibold, design: .rounded))
+                        .minimumScaleFactor(0.6)
                         .monospacedDigit()
                         .foregroundStyle(Color.lumenInk)
                     Text(store.phase.title)
@@ -188,16 +194,17 @@ struct PomodoroView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: LumenSpacing.md) {
+        HStack(spacing: LumenSpacing.sm) {
             Button {
+                LumenHaptic.light()
                 store.reset()
             } label: {
                 Label("重置", systemImage: "arrow.counterclockwise")
-                    .frame(maxWidth: .infinity, minHeight: 46)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(LiquidGlassButtonStyle(level: .secondary, height: 48))
 
             Button {
+                LumenHaptic.light()
                 if store.isRunning {
                     store.pause()
                 } else {
@@ -205,18 +212,16 @@ struct PomodoroView: View {
                 }
             } label: {
                 Label(store.isRunning ? "暂停" : "开始", systemImage: store.isRunning ? "pause.fill" : "play.fill")
-                    .frame(maxWidth: .infinity, minHeight: 46)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(store.phase.color)
+            .buttonStyle(LiquidGlassButtonStyle(level: .primary, tint: store.phase.color, height: 48))
 
             Button {
+                LumenHaptic.selection()
                 store.skip()
             } label: {
                 Label("跳过", systemImage: "forward.end")
-                    .frame(maxWidth: .infinity, minHeight: 46)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(LiquidGlassButtonStyle(level: .secondary, height: 48))
         }
     }
 
