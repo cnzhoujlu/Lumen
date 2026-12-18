@@ -62,6 +62,10 @@ final class LumenAppUITests: XCTestCase {
 
         // Apple opens the system sheet, which XCUITest cannot drive here; the
         // CloudBase SMS flow covers the same session pipeline.
+        let consent = app.buttons["login.consent"]
+        if consent.waitForExistence(timeout: 3), consent.isHittable {
+            consent.tap()
+        }
         type("13800000000", into: app.textFields["login.phone"], app: app)
         let send = app.buttons["login.send"]
         if send.waitForExistence(timeout: 5), !send.isHittable { app.swipeUp() }

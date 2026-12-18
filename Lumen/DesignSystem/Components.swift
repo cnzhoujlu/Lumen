@@ -33,10 +33,11 @@ struct SectionHeader: View {
                 Button(actionTitle, action: action)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.lumenAccent)
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -285,10 +286,15 @@ struct LumenEmptyState: View {
                 }
             }
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .buttonStyle(.bordered)
-                    .controlSize(.regular)
-                    .tint(Color.lumenAccent)
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.lumenAccent)
+                        .padding(.horizontal, LumenSpacing.md)
+                        .frame(minHeight: 36)
+                        .background(Capsule().fill(Color.lumenAccentSoft))
+                }
+                .buttonStyle(LumenPressStyle())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -323,13 +329,18 @@ struct FilterChip: View {
     let isSelected: Bool
     var action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            LumenHaptic.selection()
+            action()
+        } label: {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(isSelected ? Color.white : Color.lumenInk)
                 .padding(.horizontal, LumenSpacing.md)
-                .frame(minHeight: 32)
+                .frame(minHeight: 36)
                 .background(
                     Capsule().fill(isSelected ? Color.lumenAccent : Color.lumenSurfaceAlt)
                 )
@@ -340,7 +351,8 @@ struct FilterChip: View {
                     )
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumenPressStyle())
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

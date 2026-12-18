@@ -23,6 +23,7 @@ struct TimelineScreen: View {
     @State private var dragOffset: CGFloat = 0
     @State private var now = Date()
     @State private var selectedBlock: TimelineBlock?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let hourHeight: CGFloat = 60
     private let startHour = 6
@@ -104,33 +105,20 @@ struct TimelineScreen: View {
 
     private var headerRow: some View {
         HStack(alignment: .center) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("时间线")
-                    .font(.system(size: horizontalSizeClass == .regular ? 42 : 34, weight: .bold))
-                    .foregroundStyle(Color.lumenInk)
-            }
+            Text("时间线")
+                .lumenScreenTitle(prominent: horizontalSizeClass == .regular)
             Spacer()
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 GlobalSearchButton()
                 NavigationLink(value: Route.agendaList) {
-                    Image(systemName: "list.bullet.rectangle")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.lumenAccent)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Color.lumenSurface))
-                        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-                        .contentShape(Circle())
+                    LumenIconButtonLabel(systemName: "list.bullet.rectangle")
                 }
+                .buttonStyle(LumenPressStyle())
                 .accessibilityLabel("日程与课程列表")
                 NavigationLink(value: Route.courseSettings) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.lumenAccent)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(Color.lumenSurface))
-                        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-                        .contentShape(Circle())
+                    LumenIconButtonLabel(systemName: "calendar")
                 }
+                .buttonStyle(LumenPressStyle())
                 .accessibilityLabel("课程设置")
             }
         }
@@ -170,11 +158,12 @@ struct TimelineScreen: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.footnote.weight(.bold))
-                    .frame(width: 32, height: 32)
+                    .foregroundStyle(Color.lumenInk)
+                    .frame(width: 36, height: 36)
                     .background(Circle().fill(Color.lumenSurface))
                     .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LumenPressStyle())
             .accessibilityLabel("上一页")
 
             VStack(spacing: 1) {
@@ -198,21 +187,22 @@ struct TimelineScreen: View {
             Button("今天") { goToPage(0) }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.lumenAccent)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 32)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
                 .background(Capsule().fill(Color.lumenAccentSoft))
-                .buttonStyle(.plain)
+                .buttonStyle(LumenPressStyle())
 
             Button {
                 goToPage(pageIndex + 1)
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
-                    .frame(width: 32, height: 32)
+                    .foregroundStyle(Color.lumenInk)
+                    .frame(width: 36, height: 36)
                     .background(Circle().fill(Color.lumenSurface))
                     .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LumenPressStyle())
             .accessibilityLabel("下一页")
         }
         .padding(.horizontal, LumenSpacing.lg)
@@ -230,7 +220,9 @@ struct TimelineScreen: View {
 
     private func goToPage(_ index: Int) {
         let clamped = min(max(index, -500), 500)
-        withAnimation(.snappy(duration: 0.28)) {
+        guard clamped != pageIndex else { return }
+        LumenHaptic.selection()
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
             pageIndex = clamped
         }
     }
@@ -283,7 +275,7 @@ struct TimelineScreen: View {
                     )
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LumenPressStyle())
                 .accessibilityLabel("\(LumenText.dateLabel(day))，\(weekTag(day))")
             }
         }
@@ -302,6 +294,7 @@ struct TimelineScreen: View {
 
     private func openDay(_ day: Date) {
         guard mode == .threeDay else { return }
+        LumenHaptic.selection()
         let target = offset(for: day, mode: .day)
         mode = .day
         pageIndex = target
@@ -368,12 +361,17 @@ struct TimelineScreen: View {
                     let dx = value.translation.width
                     let dy = value.translation.height
                     guard abs(dx) > 54, abs(dx) > abs(dy) * 1.5 else {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
                             dragOffset = 0
                         }
                         return
                     }
                     let direction: CGFloat = dx < 0 ? -1 : 1
+                    if reduceMotion {
+                        pageIndex = min(max(pageIndex + (dx < 0 ? 1 : -1), -500), 500)
+                        dragOffset = 0
+                        return
+                    }
                     withAnimation(.easeOut(duration: 0.16)) {
                         dragOffset = direction * 320
                     }
@@ -520,12 +518,12 @@ private struct TimelineDayColumn: View {
         return Group {
             if offset >= 0 && offset <= CGFloat(endHour - startHour) * hourHeight {
                 ZStack(alignment: .leading) {
-                    Rectangle()
+                    Capsule()
                         .fill(Color.lumenCoral)
-                        .frame(height: 1.5)
+                        .frame(height: 2)
                     Circle()
                         .fill(Color.lumenCoral)
-                        .frame(width: 6, height: 6)
+                        .frame(width: 8, height: 8)
                         .offset(x: -3)
                 }
                 .offset(y: offset)
@@ -605,14 +603,14 @@ private struct TimelineBlockCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(soft)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(accent.opacity(0.25), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(accent.opacity(0.28), lineWidth: 0.5)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(block.title)，\(LumenText.timeRange(block.startMinute, block.endMinute))")
     }

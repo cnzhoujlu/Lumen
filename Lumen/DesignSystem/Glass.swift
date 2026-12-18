@@ -299,7 +299,10 @@ struct GlassFloatingButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            LumenHaptic.light()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Color.lumenInk)

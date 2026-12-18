@@ -19,8 +19,7 @@ struct SettingsScreen: View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 Text("设置")
-                    .font(.system(size: horizontalSizeClass == .regular ? 42 : 34, weight: .bold))
-                    .foregroundStyle(Color.lumenInk)
+                    .lumenScreenTitle(prominent: horizontalSizeClass == .regular)
                 Spacer()
                 GlobalSearchButton()
             }
@@ -96,7 +95,13 @@ private struct SettingsForm: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: entitlements.isUnlimited ? "crown.fill" : "sparkles")
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(entitlements.isUnlimited ? Color.lumenAmber : Color.lumenAccent)
+                            .frame(width: 36, height: 36)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(entitlements.isUnlimited ? Color.lumenAmberSoft : Color.lumenAccentSoft)
+                            )
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Lumen Unlimited")
                                 .font(.subheadline.weight(.semibold))

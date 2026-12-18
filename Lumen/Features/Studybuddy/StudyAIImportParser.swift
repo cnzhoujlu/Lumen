@@ -62,7 +62,8 @@ enum StudyAIImportParser {
     static func parseFlashcards(data: Data) throws -> StudyFlashcardImportResult {
         let payload = try loadPayload(data: data)
         let manifest = payload.manifest
-        if let format = string(manifest["format"]), !format.isEmpty, format != "studybuddyf" {
+        let format = string(manifest["format"])
+        if !format.isEmpty, format != "studybuddyf" {
             throw StudyBuddyArchiveError.message("manifest.json 的 format 必须是 \"studybuddyf\"")
         }
         if let version = int(manifest["formatVersion"]), version != 1 {
@@ -205,7 +206,8 @@ enum StudyAIImportParser {
     static func parseQuiz(data: Data, target: StudyAITarget) throws -> StudyQuizImportResult {
         let payload = try loadPayload(data: data)
         let manifest = payload.manifest
-        if let format = string(manifest["format"]), !format.isEmpty, format != "studybuddyq" {
+        let format = string(manifest["format"])
+        if !format.isEmpty, format != "studybuddyq" {
             throw StudyBuddyArchiveError.message("manifest.json 的 format 必须是 \"studybuddyq\"")
         }
         if let version = int(manifest["formatVersion"]), version != 1 {

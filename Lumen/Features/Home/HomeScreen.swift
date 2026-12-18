@@ -224,33 +224,37 @@ struct HomeScreen: View {
             HStack(alignment: .center) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("Lumen")
-                        .font(.system(size: isPad ? 42 : 34, weight: .bold))
-                        .foregroundStyle(Color.lumenInk)
+                        .lumenScreenTitle(prominent: isPad)
                     Circle()
                         .fill(Color.lumenAccent)
                         .frame(width: 7, height: 7)
                         .offset(y: -2)
+                        .accessibilityHidden(true)
                 }
                 Spacer()
-                HStack(spacing: LumenSpacing.sm) {
+                HStack(spacing: 4) {
                     NavigationLink(value: Route.focusSetup) {
                         headerIcon("moon.stars")
                     }
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityLabel("专注模式")
                     GlobalSearchButton()
                     NavigationLink(value: Route.courseSettings) {
                         headerIcon("calendar.badge.clock")
                     }
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityLabel("课程设置")
                     NavigationLink(value: Route.notificationSettings) {
                         headerIcon("bell.badge")
                     }
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityLabel("提醒设置")
 
                     if auth.isSignedIn {
                         NavigationLink(value: Route.account) {
                             profileIcon
                         }
+                        .buttonStyle(LumenPressStyle())
                         .accessibilityLabel("账号")
                         .accessibilityIdentifier("home.profile")
                     } else {
@@ -259,7 +263,7 @@ struct HomeScreen: View {
                         } label: {
                             profileIcon
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LumenPressStyle())
                         .accessibilityLabel("登录")
                         .accessibilityIdentifier("home.profile")
                     }
@@ -284,13 +288,7 @@ struct HomeScreen: View {
     }
 
     private func headerIcon(_ systemName: String) -> some View {
-        Image(systemName: systemName)
-            .font(.system(size: isPad ? 19 : 17, weight: .semibold))
-            .foregroundStyle(Color.lumenAccent)
-            .frame(width: isPad ? 44 : 38, height: isPad ? 44 : 38)
-            .background(Circle().fill(Color.lumenSurface))
-            .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-            .contentShape(Circle())
+        LumenIconButtonLabel(systemName: systemName, pointSize: isPad ? 18 : 16)
     }
 
     private var profileIcon: some View {
@@ -305,7 +303,7 @@ struct HomeScreen: View {
                     .foregroundStyle(Color.lumenAccent)
             }
         }
-        .frame(width: isPad ? 44 : 38, height: isPad ? 44 : 38)
+        .frame(width: 40, height: 40)
         .background(
             Circle().fill(auth.isSignedIn
                 ? AnyShapeStyle(LinearGradient(
@@ -398,7 +396,7 @@ struct HomeScreen: View {
                         NavigationLink(value: Route.assignmentList) {
                             AssignmentRowView(assignment: assignment, now: now)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LumenPressStyle())
                         if index < visibleAssignments.count - 1 {
                             LumenHairline(leading: 0)
                         }
@@ -427,7 +425,7 @@ struct HomeScreen: View {
                         NavigationLink(value: Route.examList) {
                             ExamRowView(exam: exam, now: now)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LumenPressStyle())
                         if index < visibleExams.count - 1 {
                             LumenHairline(leading: 0)
                         }
@@ -458,7 +456,7 @@ struct HomeScreen: View {
                         NavigationLink(value: Route.noticeList) {
                             NoticeRowView(notice: notice, now: now)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LumenPressStyle())
                         if index < min(items.count, 3) - 1 {
                             LumenHairline(leading: 0)
                         }
@@ -543,10 +541,10 @@ private struct EmptyModuleRow: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.lumenAccent)
                     .padding(.horizontal, 10)
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 36)
                     .background(Capsule().fill(Color.lumenAccentSoft))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LumenPressStyle())
         }
     }
 }
@@ -557,6 +555,7 @@ private struct ScheduleHeroCarousel: View {
     let items: [HomeAgendaItem]
     @Environment(AppNavigation.self) private var navigation
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = 0
 
     var body: some View {
@@ -566,11 +565,12 @@ private struct ScheduleHeroCarousel: View {
                     Button {
                         // Jump to the Timeline tab rather than pushing a second
                         // copy of the timeline into the Home stack.
+                        LumenHaptic.light()
                         navigation.tab = .timeline
                     } label: {
                         ScheduleHeroCard(item: item)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumenPressStyle())
                     .accessibilityHint("打开时间线")
                     .tag(offset)
                 }
@@ -584,7 +584,7 @@ private struct ScheduleHeroCarousel: View {
                         Capsule()
                             .fill(dot == index ? Color.lumenAccent : Color.lumenHairline)
                             .frame(width: dot == index ? 16 : 6, height: 6)
-                            .animation(.snappy(duration: 0.2), value: index)
+                            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: index)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -672,14 +672,7 @@ private struct ScheduleHeroCard: View {
         }
         .padding(LumenSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                .fill(Color.lumenSurface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-        )
+        .lumenSurface()
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(accent.opacity(item.isCurrent ? 1 : 0.55))
@@ -801,8 +794,9 @@ private struct PromotedCard: View {
                 RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
                     .strokeBorder(Color.lumenAccent(accentKey).opacity(0.18), lineWidth: 0.5)
             )
+            .shadow(color: Color.lumenAccent(accentKey).opacity(0.10), radius: 12, y: 6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumenPressStyle())
         .accessibilityElement(children: .combine)
     }
 
@@ -833,6 +827,7 @@ struct AssignmentRowView: View {
     var body: some View {
         HStack(alignment: .center, spacing: LumenSpacing.md) {
             Button {
+                LumenHaptic.selection()
                 assignment.done.toggle()
                 assignment.updatedAt = .now
                 try? context.save()
@@ -1077,17 +1072,10 @@ private struct HomeQuickCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.lumenSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .lumenSurface()
+            .contentShape(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumenPressStyle())
         .accessibilityElement(children: .combine)
     }
 }

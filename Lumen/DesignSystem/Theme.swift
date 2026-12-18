@@ -118,6 +118,18 @@ enum LumenRadius {
     static let sheet: CGFloat = 34
 }
 
+// MARK: - Haptics
+
+enum LumenHaptic {
+    static func light() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    static func selection() {
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+}
+
 // MARK: - Background
 //
 // One continuous surface for the whole app. It is nearly white in light mode
@@ -155,19 +167,20 @@ struct LumenBackground: View {
 // MARK: - View helpers
 
 extension View {
-    /// Standard card: solid surface, hairline, generous radius. Deliberately
-    /// **not** glass — glass belongs to the functional layer only.
+    /// Standard card: solid surface, hairline, generous radius, a short soft
+    /// shadow. Deliberately **not** glass — glass belongs to the functional layer only.
     func lumenCard(padding: CGFloat = LumenSpacing.lg, radius: CGFloat = LumenRadius.card) -> some View {
-        self
-            .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color.lumenSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-            )
+        modifier(LumenCardModifier(padding: padding, radius: radius))
+    }
+
+    /// The same surface as `lumenCard`, for views that already pad themselves.
+    func lumenSurface(radius: CGFloat = LumenRadius.card) -> some View {
+        modifier(LumenSurfaceModifier(radius: radius))
+    }
+
+    /// Root-screen title. Scales with Dynamic Type from the current 34 / 40 pt base.
+    func lumenScreenTitle(prominent: Bool = false) -> some View {
+        modifier(LumenScreenTitleModifier(prominent: prominent))
     }
 
     func lumenScreenPadding(_ width: CGFloat) -> some View {
@@ -183,6 +196,91 @@ extension View {
     /// iPhones are unaffected because the max width is larger than the screen.
     func lumenAdaptivePage(maxWidth: CGFloat = 1180) -> some View {
         modifier(LumenAdaptivePage(maxWidth: maxWidth))
+    }
+}
+
+private struct LumenCardModifier: ViewModifier {
+    var padding: CGFloat
+    var radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .modifier(LumenSurfaceModifier(radius: radius))
+    }
+}
+
+private struct LumenSurfaceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    var radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Color.lumenSurface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        Color.lumenHairline,
+                        lineWidth: contrast == .increased ? 1 : 0.5
+                    )
+            )
+            .shadow(
+                color: Color.black.opacity(scheme == .dark ? 0.32 : 0.05),
+                radius: scheme == .dark ? 10 : 14,
+                x: 0,
+                y: scheme == .dark ? 4 : 6
+            )
+    }
+}
+
+private struct LumenScreenTitleModifier: ViewModifier {
+    var prominent: Bool
+    @ScaledMetric(relativeTo: .largeTitle) private var phone: CGFloat = 34
+    @ScaledMetric(relativeTo: .largeTitle) private var pad: CGFloat = 40
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: prominent ? pad : phone, weight: .bold))
+            .foregroundStyle(Color.lumenInk)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Shared chrome for the circular icon buttons in root headers.
+struct LumenIconButtonLabel: View {
+    let systemName: String
+    var tint: Color = .lumenInk
+    var pointSize: CGFloat = 16
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: pointSize, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Color.lumenSurface))
+            .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+            .contentShape(Circle())
+    }
+}
+
+/// Content press: a small settle, no travel when Reduce Motion is on.
+struct LumenPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(
+                reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.28, dampingFraction: 0.72),
+                value: configuration.isPressed
+            )
     }
 }
 

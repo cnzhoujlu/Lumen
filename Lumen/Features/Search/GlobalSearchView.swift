@@ -12,17 +12,12 @@ struct GlobalSearchButton: View {
 
     var body: some View {
         Button {
+            LumenHaptic.light()
             presented = true
         } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.lumenInk)
-                .frame(width: 38, height: 38)
-                .background(Circle().fill(Color.lumenSurface))
-                .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
-                .contentShape(Circle())
+            LumenIconButtonLabel(systemName: "magnifyingglass")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumenPressStyle())
         .accessibilityLabel("全局搜索")
         .accessibilityIdentifier("global.search")
         .sheet(isPresented: $presented) {

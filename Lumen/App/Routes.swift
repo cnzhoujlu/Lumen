@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 // MARK: - Routes
 //
@@ -123,13 +124,14 @@ final class ToastCenter {
     @MainActor
     func show(_ text: String) {
         dismissTask?.cancel()
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) {
             message = text
         }
         dismissTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_200_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.25)) {
                 message = nil
             }
         }
