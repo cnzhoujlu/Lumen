@@ -12,9 +12,13 @@ import UIKit
 
 struct MistakeBookContent: View {
     @Query(sort: \Mistake.createdAt, order: .reverse) private var mistakes: [Mistake]
+    @Query(sort: \StudyQuizRecord.finishedAt, order: .reverse) private var records: [StudyQuizRecord]
 
     @State private var query = ""
     @State private var courseFilter: String?
+    @State private var showReviewSetup = false
+    @State private var showAddFromBank = false
+    @State private var showAIImport = false
 
     private var courses: [String] {
         Array(Set(mistakes.map(\.effectiveCourseName).filter { !$0.isEmpty })).sorted()
@@ -33,6 +37,15 @@ struct MistakeBookContent: View {
 
     private var totalReviews: Int { mistakes.reduce(0) { $0 + $1.reviewCount } }
     private var totalCorrect: Int { mistakes.reduce(0) { $0 + $1.correctCount } }
+    private var pendingCount: Int { mistakes.filter { $0.masteredAt == nil }.count }
+    private var masteredCount: Int { mistakes.filter { $0.masteredAt != nil }.count }
+    private var totalWrong: Int {
+        mistakes.reduce(0) { $0 + max($1.wrongCount, $1.reviewCount - $1.correctCount) }
+    }
+    private var recentReviews: [StudyQuizRecord] {
+        records.filter { $0.kindRaw == "mistake-review" }
+            .sorted { $0.finishedAt > $1.finishedAt }
+    }
 
     private var accuracy: Int {
         totalReviews == 0 ? 0 : Int((Double(totalCorrect) / Double(totalReviews) * 100).rounded())
@@ -41,6 +54,8 @@ struct MistakeBookContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.lg) {
             summaryCard
+            actionRow
+            recentReviewSection
 
             if mistakes.isEmpty {
                 LumenEmptyState(
@@ -75,6 +90,17 @@ struct MistakeBookContent: View {
                 }
             }
         }
+        .sheet(isPresented: $showReviewSetup) {
+            MistakeReviewSetupView()
+                .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showAddFromBank) {
+            MistakeAddFromBankView()
+        }
+        .sheet(isPresented: $showAIImport) {
+            StudyAIImportView(target: .mistakes)
+                .presentationDetents([.large])
+        }
     }
 
     private var mistakeSearchField: some View {
@@ -101,36 +127,96 @@ struct MistakeBookContent: View {
     }
 
     private var summaryCard: some View {
-        HStack(spacing: LumenSpacing.lg) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(mistakes.count)")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.lumenInk)
-                Text("道错题")
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
+        VStack(alignment: .leading, spacing: LumenSpacing.md) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(mistakes.count)")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.lumenInk)
+                    Text("道错题")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(totalReviews == 0 ? "—" : "\(accuracy)%")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.lumenAccent)
+                    Text("复习正确率")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                }
             }
-            Divider().frame(height: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(totalReviews == 0 ? "—" : "\(accuracy)%")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.lumenAccent)
-                Text("复习正确率")
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("\(totalReviews)")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.lumenInk)
-                    .monospacedDigit()
-                Text("累计复习")
-                    .font(.caption2)
-                    .foregroundStyle(Color.lumenInkTertiary)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                mistakeStat(title: "待复习", value: "\(pendingCount)", tint: Color.lumenCoral)
+                mistakeStat(title: "已掌握", value: "\(masteredCount)", tint: Color.lumenMint)
+                mistakeStat(title: "累计错误", value: "\(totalWrong)", tint: Color.lumenAmber)
+                mistakeStat(title: "复习次数", value: "\(totalReviews)", tint: Color.lumenAccent)
             }
         }
         .lumenCard()
+    }
+
+    private func mistakeStat(title: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var actionRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: LumenSpacing.sm) {
+                Button {
+                    showReviewSetup = true
+                } label: {
+                    Label("开始复习", systemImage: "play.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.lumenAccent)
+                .disabled(mistakes.isEmpty)
+                Button {
+                    showAddFromBank = true
+                } label: {
+                    Label("从题库添加", systemImage: "plus.square.on.square")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                Button {
+                    showAIImport = true
+                } label: {
+                    Label("AI 导入错题", systemImage: "sparkles")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var recentReviewSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            SectionHeader(title: "最近复习", subtitle: "错题本复习会话")
+            if recentReviews.isEmpty {
+                Text("还没有错题本复习记录。点“开始复习”或“练这题”后会显示在这里。")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lumenCard(padding: 12)
+            } else {
+                ForEach(Array(recentReviews.prefix(3))) { record in
+                    NavigationLink(value: Route.quizRecord(record.id)) {
+                        QuizRecordCard(record: record)
+                    }
+                    .buttonStyle(LumenPressStyle())
+                }
+            }
+        }
     }
 
     private var filterRow: some View {
@@ -199,6 +285,14 @@ private struct MistakeCard: View {
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkSecondary)
                 }
+                Text(mistake.masteredAt == nil ? "待复习" : "已掌握")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(mistake.masteredAt == nil ? Color.lumenCoral : Color.lumenMint)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill((mistake.masteredAt == nil ? Color.lumenCoral : Color.lumenMint).opacity(0.12))
+                    )
                 Spacer()
                 if !mistake.imageFileNames.isEmpty {
                     Image(systemName: "photo")
@@ -234,7 +328,7 @@ private struct MistakeCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.lumenMint)
                 }
-                Text("复习 \(mistake.reviewCount) 次 · 正确 \(mistake.correctCount) 次")
+                Text("复习 \(mistake.reviewCount) 次 · 错 \(max(mistake.wrongCount, mistake.reviewCount - mistake.correctCount)) 次")
                     .font(.caption2)
                     .foregroundStyle(Color.lumenInkTertiary)
                 Spacer()
@@ -260,6 +354,8 @@ struct MistakeDetailView: View {
     @Query private var mistakes: [Mistake]
 
     @State private var showDeleteConfirm = false
+    @State private var showPractice = false
+    @State private var practiceRecordID: String?
 
     private var mistake: Mistake? {
         mistakes.first { $0.id == mistakeID }
@@ -386,6 +482,13 @@ struct MistakeDetailView: View {
             }
             Button("取消", role: .cancel) {}
         }
+        .fullScreenCover(isPresented: $showPractice) {
+            if let practiceRecordID {
+                QuizSessionView(recordID: practiceRecordID, onReturnHome: {
+                    showPractice = false
+                })
+            }
+        }
     }
 
     // MARK: Sections
@@ -414,6 +517,9 @@ struct MistakeDetailView: View {
                 .foregroundStyle(Color.lumenInkSecondary)
             }
             Spacer()
+            Text(mistake.masteredAt == nil ? "待复习" : "已掌握")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(mistake.masteredAt == nil ? Color.lumenCoral : Color.lumenMint)
         }
         .lumenCard()
     }
@@ -476,6 +582,14 @@ struct MistakeDetailView: View {
                 title: "复习记录",
                 subtitle: "已复习 \(mistake.reviewCount) 次 · 正确 \(mistake.correctCount) 次"
             )
+            Button {
+                startPractice(mistake)
+            } label: {
+                Label("练这题", systemImage: "play.circle.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .tint(Color.lumenAccent)
             HStack(spacing: LumenSpacing.md) {
                 Button {
                     record(mistake, correct: true)
@@ -517,9 +631,39 @@ struct MistakeDetailView: View {
 
     private func record(_ mistake: Mistake, correct: Bool) {
         mistake.reviewCount += 1
-        if correct { mistake.correctCount += 1 }
+        if correct {
+            mistake.correctCount += 1
+            mistake.correctStreak += 1
+            mistake.lastCorrectAt = .now
+            if mistake.correctStreak >= 2 { mistake.masteredAt = .now }
+        } else {
+            mistake.wrongCount += 1
+            mistake.correctStreak = 0
+            mistake.lastWrongAt = .now
+            mistake.masteredAt = nil
+        }
         mistake.lastReviewedAt = .now
         try? context.save()
         toast.show(correct ? "已记录：掌握" : "已记录：需再练")
+    }
+
+    private func startPractice(_ mistake: Mistake) {
+        let snapshot = StudyQuizQuestionSnapshot(mistake: mistake)
+        let snapshots = [snapshot.id: snapshot]
+        var config = StudyQuizConfig()
+        config.questionCount = 1
+        config.gradingMode = "immediate"
+        config.autoAddMistakes = false
+        config.shuffleOptions = false
+        let record = StudyQuizSessionFactory.createRecord(
+            context: context,
+            kind: "mistake-review",
+            config: config,
+            questionIDs: [snapshot.id],
+            snapshots: snapshots,
+            defaultTitle: StudyQuizTitle.mistakeReviewTitle
+        )
+        practiceRecordID = record.id
+        showPractice = true
     }
 }

@@ -16,6 +16,15 @@ struct StudybuddyHomeView: View {
             : [GridItem(.flexible(), spacing: LumenSpacing.md), GridItem(.flexible(), spacing: LumenSpacing.md)]
     }
 
+    private var selfTestRecords: [StudyQuizRecord] {
+        quizRecords
+            .filter { $0.kindRaw == "self-test" }
+            .sorted {
+                if $0.finishedAt != $1.finishedAt { return $0.finishedAt > $1.finishedAt }
+                return $0.updatedAt > $1.updatedAt
+            }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
@@ -141,6 +150,7 @@ struct StudybuddyHomeView: View {
             .shadow(color: Color.lumenAccent.opacity(0.10), radius: 14, y: 6)
         }
         .buttonStyle(LumenPressStyle())
+        .accessibilityIdentifier("questionbank.entry")
     }
 
     private func statPill(_ value: String, _ label: String) -> some View {
@@ -193,8 +203,20 @@ struct StudybuddyHomeView: View {
 
     private var recentCard: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-            SectionHeader(title: "最近自测")
-            if quizRecords.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                Text("最近自测")
+                    .font(.headline)
+                    .foregroundStyle(Color.lumenInk)
+                Spacer(minLength: LumenSpacing.sm)
+                NavigationLink(value: Route.quizHistory) {
+                    Label("全部自测", systemImage: "arrow.right")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(LumenPressStyle())
+                .accessibilityIdentifier("studybuddy.allSessions")
+                .foregroundStyle(Color.lumenAccent)
+            }
+            if selfTestRecords.isEmpty {
                 HStack(alignment: .top, spacing: LumenSpacing.sm) {
                     Image(systemName: "checkmark.circle")
                         .font(.body.weight(.semibold))
@@ -206,22 +228,12 @@ struct StudybuddyHomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                ForEach(Array(quizRecords.sorted { $0.finishedAt > $1.finishedAt }.prefix(3).enumerated()), id: \.element.id) { offset, record in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(record.kindRaw == "mistake-review" ? "错题复习" : "自测")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Color.lumenInk)
-                            Text(StudyQuizFormat.date(record.finishedAt))
-                                .font(.caption2)
-                                .foregroundStyle(Color.lumenInkTertiary)
-                        }
-                        Spacer(minLength: 0)
-                        Text("\(record.correct)/\(record.total)")
-                            .font(.subheadline.weight(.bold).monospacedDigit())
-                            .foregroundStyle(record.wrong == 0 ? Color.lumenMint : Color.lumenCoral)
+                ForEach(Array(selfTestRecords.prefix(3).enumerated()), id: \.element.id) { offset, record in
+                    NavigationLink(value: Route.quizRecord(record.id)) {
+                        QuizRecordSummary(record: record)
                     }
-                    if offset < min(quizRecords.count, 3) - 1 {
+                    .buttonStyle(LumenPressStyle())
+                    if offset < min(selfTestRecords.count, 3) - 1 {
                         LumenHairline()
                     }
                 }

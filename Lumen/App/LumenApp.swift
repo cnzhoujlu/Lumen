@@ -16,6 +16,7 @@ struct LumenApp: App {
         // Must run before the first `@Query` so CI screenshots are not empty.
         // No-op for normal launches: the manager checks CI / UITEST_SEED first.
         MockDataManager.seedIfNeeded(container: container)
+        StudyBuddyDataRepair.repair(container: container)
     }
 
     var body: some Scene {

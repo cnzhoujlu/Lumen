@@ -55,6 +55,7 @@ enum MockDataManager {
         var timeline = true
         var mistakes = true
         var resources = true
+        var studybuddy = true
 
         static let all = SeedOptions()
     }
@@ -74,6 +75,212 @@ enum MockDataManager {
         if options.resources {
             seedResources(into: context, courses: courses)
         }
+        if options.studybuddy {
+            seedStudybuddy(into: context)
+        }
+    }
+
+    // MARK: Studybuddy
+
+    private static func seedStudybuddy(into context: ModelContext) {
+        let rootFolder = StudyQuestionFolder(
+            id: "mock_folder_calculus",
+            courseName: "高等数学",
+            source: "2024 期末",
+            name: "第一章"
+        )
+        let childFolder = StudyQuestionFolder(
+            id: "mock_folder_limits",
+            courseName: "高等数学",
+            source: "2024 期末",
+            parentID: rootFolder.id,
+            name: "极限"
+        )
+        context.insert(rootFolder)
+        context.insert(childFolder)
+
+        let q1 = StudyQuestion(
+            id: "mock_q_derivative",
+            courseName: "高等数学",
+            title: "函数在 x=2 处的导数",
+            type: .single,
+            stem: "函数 f(x)=x^2 在 x=2 处的导数是？",
+            options: ["2", "4", "8", "16"],
+            answer: "B",
+            analysis: "f'(x)=2x，所以 f'(2)=4。",
+            source: "2024 期末",
+            classicLevel: .must,
+            difficulty: 2,
+            tags: ["导数"],
+            answerSourceRaw: "manual",
+            answerConfidenceRaw: "high",
+            folderID: childFolder.id
+        )
+        let q2 = StudyQuestion(
+            id: "mock_q_limit",
+            courseName: "高等数学",
+            title: "极限的性质",
+            type: .multiple,
+            stem: "下列哪些是函数极限的性质？",
+            options: ["唯一性", "局部有界性", "局部保号性", "四则运算只适用于乘法"],
+            answer: "ABC",
+            analysis: "极限具有唯一性、局部有界性和局部保号性。",
+            source: "2024 期末",
+            classicLevel: .classic,
+            difficulty: 3,
+            tags: ["极限", "性质"],
+            favorite: true,
+            needsReview: true,
+            answerSourceRaw: "manual",
+            answerConfidenceRaw: "high",
+            folderID: rootFolder.id
+        )
+        let q3 = StudyQuestion(
+            id: "mock_q_newton",
+            courseName: "大学物理",
+            title: "力的单位",
+            type: .judge,
+            stem: "力的国际单位是牛顿。",
+            answer: "正确",
+            answerBoolean: true,
+            analysis: "力的国际单位是牛顿（N）。",
+            source: "课堂练习",
+            classicLevel: .normal,
+            difficulty: 1,
+            tags: ["力学"],
+            favorite: false,
+            needsReview: false,
+            answerSourceRaw: "manual",
+            answerConfidenceRaw: "high"
+        )
+        let q4 = StudyQuestion(
+            id: "mock_q_blank",
+            courseName: "高等数学",
+            title: "空白题",
+            type: .blank,
+            stem: "1 + 1 = ____",
+            answer: "2",
+            blanks: ["2"],
+            analysis: "基础加法。",
+            source: "",
+            classicLevel: .rare,
+            difficulty: 1,
+            tags: ["基础"],
+            answerSourceRaw: "manual",
+            answerConfidenceRaw: "high"
+        )
+        context.insert(q1)
+        context.insert(q2)
+        context.insert(q3)
+        context.insert(q4)
+
+        let snapshots = [
+            q1.id: StudyQuizQuestionSnapshot(question: q1),
+            q2.id: StudyQuizQuestionSnapshot(question: q2),
+            q3.id: StudyQuizQuestionSnapshot(question: q3),
+        ]
+        var config = StudyQuizConfig()
+        config.questionCount = 2
+        config.gradingMode = "immediate"
+        config.autoAddMistakes = false
+        var items = StudyQuizSessionFactory.items(for: [q1.id, q2.id], snapshots: snapshots, config: config)
+        if items.indices.contains(0) {
+            items[0].selectedOptions = [1]
+            items[0].userAnswer = "B"
+            items[0].result = "correct"
+            items[0].answeredAt = Date().addingTimeInterval(-50)
+            items[0].elapsedMs = 12_000
+        }
+        if items.indices.contains(1) {
+            items[1].selectedOptions = [0]
+            items[1].userAnswer = "A"
+            items[1].result = "wrong"
+            items[1].answeredAt = Date().addingTimeInterval(-20)
+            items[1].elapsedMs = 18_000
+        }
+        let state = StudyQuizSessionState(
+            config: config,
+            questionIDs: [q1.id, q2.id],
+            items: items,
+            questionSnapshots: snapshots,
+            elapsedMs: 60_000
+        )
+        let finished = Date().addingTimeInterval(-600)
+        let record = StudyQuizRecord(
+            id: "mock_quiz_record_1",
+            kind: "self-test",
+            startedAt: finished.addingTimeInterval(-660),
+            finishedAt: finished,
+            total: 2,
+            correct: 1,
+            wrong: 1,
+            questionIDs: [q1.id, q2.id],
+            detailJSON: StudyQuizSessionFactory.encode(state),
+            title: "2024 期末 · 自测",
+            defaultTitle: "2024 期末",
+            statusRaw: "completed",
+            elapsedMs: 60_000,
+            endReasonRaw: "completed",
+            updatedAt: finished
+        )
+        context.insert(record)
+
+        let mistakeItems = [
+            StudyQuizItem(
+                questionID: q2.id,
+                selectedOptions: [0],
+                userAnswer: "A",
+                result: "wrong",
+                elapsedMs: 9_000,
+                answeredAt: finished.addingTimeInterval(-30)
+            )
+        ]
+        let mistakeState = StudyQuizSessionState(
+            config: config,
+            questionIDs: [q2.id],
+            items: mistakeItems,
+            questionSnapshots: snapshots,
+            elapsedMs: 20_000
+        )
+        let reviewRecord = StudyQuizRecord(
+            id: "mock_mistake_review_1",
+            kind: "mistake-review",
+            startedAt: finished.addingTimeInterval(-300),
+            finishedAt: finished.addingTimeInterval(-240),
+            total: 1,
+            correct: 0,
+            wrong: 1,
+            questionIDs: [q2.id],
+            detailJSON: StudyQuizSessionFactory.encode(mistakeState),
+            title: StudyQuizTitle.mistakeReviewTitle,
+            defaultTitle: StudyQuizTitle.mistakeReviewTitle,
+            statusRaw: "completed",
+            elapsedMs: 20_000,
+            endReasonRaw: "completed",
+            updatedAt: finished.addingTimeInterval(-240)
+        )
+        context.insert(reviewRecord)
+
+        let retryRecord = StudyQuizRecord(
+            id: "mock_quiz_retry_1",
+            kind: "self-test",
+            startedAt: finished.addingTimeInterval(-180),
+            finishedAt: finished.addingTimeInterval(-120),
+            total: 1,
+            correct: 0,
+            wrong: 1,
+            questionIDs: [q2.id],
+            detailJSON: StudyQuizSessionFactory.encode(mistakeState),
+            title: "2024 期末 · 错题重练",
+            defaultTitle: "2024 期末 · 错题重练",
+            retryKindRaw: "wrong",
+            parentSessionID: record.id,
+            statusRaw: "completed",
+            elapsedMs: 20_000,
+            endReasonRaw: "completed",
+            updatedAt: finished.addingTimeInterval(-120)
+        )
+        context.insert(retryRecord)
     }
 
     // MARK: Dates

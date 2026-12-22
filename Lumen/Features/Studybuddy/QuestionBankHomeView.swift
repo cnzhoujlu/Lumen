@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-struct QuestionBankHomeView: View {
+struct LegacyQuestionBankHomeView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \StudyQuestion.updatedAt, order: .reverse) private var questions: [StudyQuestion]
     @Query(sort: \Mistake.lastReviewedAt, order: .reverse) private var mistakes: [Mistake]
@@ -197,8 +197,13 @@ struct QuestionBankHomeView: View {
                 ForEach(records) { record in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text(record.kindRaw == "mistake-review" ? "错题复习" : "自测")
-                                .font(.headline)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(record.resolvedTitle)
+                                    .font(.headline)
+                                Text(record.typeLabel)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Color.lumenAccent)
+                            }
                             Spacer(minLength: 0)
                             Text("\(record.correct)/\(record.total)")
                                 .font(.headline.weight(.bold).monospacedDigit())
@@ -296,7 +301,7 @@ private func optionLetter(_ index: Int) -> String {
 
 // MARK: - Editor
 
-private struct QuestionEditorView: View {
+struct QuestionEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -321,12 +326,19 @@ private struct QuestionEditorView: View {
     @State private var favorite: Bool
     @State private var pinned: Bool
     @State private var needsReview: Bool
+    @State private var folderID: String?
     @State private var errorMessage: String?
 
-    init(question: StudyQuestion?) {
+    init(
+        question: StudyQuestion?,
+        presetCourseName: String? = nil,
+        presetSource: String? = nil,
+        presetFolderID: String? = nil
+    ) {
         self.question = question
         _title = State(initialValue: question?.title ?? "")
-        _courseName = State(initialValue: question?.courseName ?? "")
+        _courseName = State(initialValue: question?.courseName ?? presetCourseName ?? "")
+        _folderID = State(initialValue: question?.folderID ?? presetFolderID)
         _type = State(initialValue: question?.type ?? .single)
         _stem = State(initialValue: question?.stem ?? "")
         _options = State(initialValue: {
@@ -338,7 +350,7 @@ private struct QuestionEditorView: View {
         _blanksText = State(initialValue: (question?.blanks ?? []).joined(separator: "|"))
         _analysis = State(initialValue: question?.analysis ?? "")
         _hint = State(initialValue: question?.hint ?? "")
-        _source = State(initialValue: question?.source ?? "")
+        _source = State(initialValue: question?.source ?? presetSource ?? "")
         _classicLevel = State(initialValue: question?.classicLevel ?? .normal)
         _hasDifficulty = State(initialValue: question?.difficulty != nil)
         _difficulty = State(initialValue: question?.difficulty ?? 3)
@@ -512,6 +524,8 @@ private struct QuestionEditorView: View {
         }
 
         let tags = tagsText.split(whereSeparator: { $0 == "," || $0 == "，" }).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let originalCourse = question?.courseName
+        let originalSource = question?.source
         let target: StudyQuestion
         if let question {
             target = question
@@ -537,6 +551,15 @@ private struct QuestionEditorView: View {
         target.favorite = favorite
         target.pinned = pinned
         target.needsReview = needsReview
+        if let question {
+            if originalCourse != target.courseName || originalSource != target.source {
+                target.folderID = nil
+            } else {
+                target.folderID = folderID
+            }
+        } else {
+            target.folderID = folderID
+        }
         target.updatedAt = .now
         if question == nil { target.createdAt = .now }
 
@@ -866,7 +889,9 @@ private struct SelfTestSessionView: View {
                     createdAt: finishedAt,
                     reviewCount: 1,
                     correctCount: 0,
-                    lastReviewedAt: finishedAt
+                    lastReviewedAt: finishedAt,
+                    questionID: question.id,
+                    wrongCount: 1
                 )
                 context.insert(mistake)
             }

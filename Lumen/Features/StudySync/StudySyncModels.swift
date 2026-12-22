@@ -453,13 +453,14 @@ struct StudySyncPayload: Encodable {
     let questions: [StudySyncQuestionDTO]
     let testSessions: [StudySyncQuizRecordDTO]
     let mistakes: [StudySyncMistakeDTO]
+    let questionFolders: [StudySyncQuestionFolderDTO]
     let vocabDecks: [StudySyncVocabDeckDTO]
     let vocabWords: [StudySyncVocabWordDTO]
 
     enum CodingKeys: String, CodingKey {
         case protocolVersion = "protocol"
         case app, deviceName, strategy, sentAt, semesters, courses, exams, assignments, tombstones
-        case flashcards, questions, testSessions, mistakes, vocabDecks, vocabWords
+        case flashcards, questions, testSessions, mistakes, questionFolders, vocabDecks, vocabWords
     }
 }
 
@@ -534,6 +535,7 @@ struct StudySyncSnapshotDTO: Codable {
     let questions: [StudySyncQuestionDTO]?
     let testSessions: [StudySyncQuizRecordDTO]?
     let mistakes: [StudySyncMistakeDTO]?
+    let questionFolders: [StudySyncQuestionFolderDTO]?
     let vocabDecks: [StudySyncVocabDeckDTO]?
     let vocabWords: [StudySyncVocabWordDTO]?
 }
@@ -604,6 +606,7 @@ struct StudySyncQuestionDTO: Codable {
     let answerConfidenceRaw: String
     let reviewNote: String
     let flashcardIDs: [String]?
+    let folderID: String?
     let createdAt: String
     let updatedAt: String
 }
@@ -618,6 +621,15 @@ struct StudySyncQuizRecordDTO: Codable {
     let wrong: Int
     let questionIDs: [String]
     let detailJSON: String
+    let title: String?
+    let defaultTitle: String?
+    let retryKindRaw: String?
+    let parentSessionID: String?
+    let replayOf: String?
+    let statusRaw: String?
+    let elapsedMs: Int?
+    let endReasonRaw: String?
+    let updatedAt: String?
 }
 
 struct StudySyncMistakeDTO: Codable {
@@ -637,6 +649,24 @@ struct StudySyncMistakeDTO: Codable {
     let errorTags: [String]?
     let errorAnalysis: String?
     let addedByRaw: String?
+    let questionID: String?
+    let wrongCount: Int?
+    let masteredAt: String?
+    let lastWrongAt: String?
+    let lastCorrectAt: String?
+    let correctStreak: Int?
+    let sourceSessionIDs: [String]?
+    let note: String?
+}
+
+struct StudySyncQuestionFolderDTO: Codable {
+    let id: String
+    let courseName: String
+    let source: String
+    let parentID: String?
+    let name: String
+    let createdAt: String
+    let updatedAt: String
 }
 
 struct StudySyncVocabDeckDTO: Codable {
@@ -691,6 +721,8 @@ enum StudySyncPayloadBuilder {
         let testSessions = ((try? context.fetch(FetchDescriptor<StudyQuizRecord>())) ?? [])
             .sorted { $0.id < $1.id }
         let mistakes = ((try? context.fetch(FetchDescriptor<Mistake>())) ?? [])
+            .sorted { $0.id < $1.id }
+        let questionFolders = ((try? context.fetch(FetchDescriptor<StudyQuestionFolder>())) ?? [])
             .sorted { $0.id < $1.id }
         let vocabDecks = ((try? context.fetch(FetchDescriptor<VocabDeck>())) ?? [])
             .sorted { $0.id < $1.id }
@@ -852,6 +884,7 @@ enum StudySyncPayloadBuilder {
                     answerConfidenceRaw: $0.answerConfidenceRaw,
                     reviewNote: $0.reviewNote,
                     flashcardIDs: $0.flashcardIDs,
+                    folderID: $0.folderID,
                     createdAt: StudySyncDates.iso8601($0.createdAt),
                     updatedAt: StudySyncDates.iso8601($0.updatedAt)
                 )
@@ -866,7 +899,16 @@ enum StudySyncPayloadBuilder {
                     correct: $0.correct,
                     wrong: $0.wrong,
                     questionIDs: $0.questionIDs,
-                    detailJSON: $0.detailJSON
+                    detailJSON: $0.detailJSON,
+                    title: $0.title,
+                    defaultTitle: $0.defaultTitle,
+                    retryKindRaw: $0.retryKindRaw,
+                    parentSessionID: $0.parentSessionID,
+                    replayOf: $0.replayOf,
+                    statusRaw: $0.statusRaw,
+                    elapsedMs: $0.elapsedMs,
+                    endReasonRaw: $0.endReasonRaw,
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt)
                 )
             },
             mistakes: mistakes.map {
@@ -886,7 +928,26 @@ enum StudySyncPayloadBuilder {
                     userAnswer: $0.userAnswer,
                     errorTags: $0.errorTags,
                     errorAnalysis: $0.errorAnalysis,
-                    addedByRaw: $0.addedByRaw
+                    addedByRaw: $0.addedByRaw,
+                    questionID: $0.questionID,
+                    wrongCount: $0.wrongCount,
+                    masteredAt: $0.masteredAt.map(StudySyncDates.iso8601),
+                    lastWrongAt: $0.lastWrongAt.map(StudySyncDates.iso8601),
+                    lastCorrectAt: $0.lastCorrectAt.map(StudySyncDates.iso8601),
+                    correctStreak: $0.correctStreak,
+                    sourceSessionIDs: $0.sourceSessionIDs,
+                    note: $0.note
+                )
+            },
+            questionFolders: questionFolders.map {
+                StudySyncQuestionFolderDTO(
+                    id: $0.id,
+                    courseName: $0.courseName,
+                    source: $0.source,
+                    parentID: $0.parentID,
+                    name: $0.name,
+                    createdAt: StudySyncDates.iso8601($0.createdAt),
+                    updatedAt: StudySyncDates.iso8601($0.updatedAt)
                 )
             },
             vocabDecks: vocabDecks.map {

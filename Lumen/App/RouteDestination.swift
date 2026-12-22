@@ -86,6 +86,18 @@ struct RouteDestination: View {
             VocabHomeView()
         case .questionBank:
             QuestionBankHomeView()
+        case .quizHistory:
+            QuizHistoryView()
+        case .quizRecord(let id):
+            QuizRecordDetailView(recordID: id)
+        case .questionFolder(let courseName, let displayName, let source, let folderID, let colorKey):
+            QuestionBankFolderView(
+                courseName: courseName,
+                courseDisplayName: displayName,
+                source: source,
+                folderID: folderID,
+                colorKey: colorKey
+            )
         case .calorieHome:
             CalorieHomeView()
         case .studySync:

@@ -52,6 +52,107 @@ final class LumenAppUITests: XCTestCase {
         attach(app, name: "16-首页-上滑")
     }
 
+    @MainActor
+    func testStudybuddyParityFlow() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["CI"] = "true"
+        app.launchEnvironment["UITEST_SEED"] = "1"
+        app.launchArguments += ["-UITestResetAuth", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "App did not reach the foreground")
+        signIn(app)
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20), "App did not reach the tab bar")
+        openTab(containing: "Studybuddy", in: app)
+        wait(seconds: 2)
+
+        let allSessions = app.descendants(matching: .any).matching(identifier: "studybuddy.allSessions").firstMatch
+        XCTAssertTrue(reveal(allSessions, in: app), "全部自测入口不存在")
+        allSessions.tap()
+        XCTAssertTrue(app.navigationBars["全部自测"].waitForExistence(timeout: 10), "全部自测页未打开")
+        XCTAssertTrue(app.staticTexts["2024 期末 · 自测"].waitForExistence(timeout: 5), "自测标题未显示")
+        XCTAssertTrue(app.staticTexts["2024 期末 · 错题重练"].waitForExistence(timeout: 5), "重练记录标题未显示")
+        XCTAssertTrue(app.staticTexts["本轮错题重练"].waitForExistence(timeout: 5), "本轮错题重练标签缺失")
+        attach(app, name: "17-全部自测")
+        goBack(in: app)
+        wait(seconds: 1)
+
+        let bank = app.descendants(matching: .any).matching(identifier: "questionbank.entry").firstMatch
+        for _ in 0..<6 {
+            if bank.exists, bank.isHittable { break }
+            app.swipeDown()
+            wait(seconds: 0.4)
+        }
+        XCTAssertTrue(bank.waitForExistence(timeout: 10), "题库入口不存在")
+        bank.tap()
+        XCTAssertTrue(app.buttons["questionbank.start"].waitForExistence(timeout: 10), "题库根页缺少开始自测")
+        app.buttons["questionbank.start"].tap()
+        XCTAssertTrue(app.navigationBars["自测设置"].waitForExistence(timeout: 5), "自测设置页未打开")
+        XCTAssertTrue(
+            app.staticTexts["高等数学、大学物理"].waitForExistence(timeout: 5),
+            "自测默认标题预览不正确"
+        )
+        if app.buttons["取消"].exists, app.buttons["取消"].isHittable {
+            app.buttons["取消"].tap()
+        }
+        wait(seconds: 1)
+
+        let mistakesSegment = app.segmentedControls.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "错题本"))
+            .firstMatch
+        if mistakesSegment.waitForExistence(timeout: 5) {
+            mistakesSegment.tap()
+            XCTAssertTrue(
+                reveal(app.staticTexts["错题本重练"], in: app),
+                "错题本最近复习缺少错题本重练标签"
+            )
+            attach(app, name: "18-错题本最近复习")
+        }
+        let selfTestSegment = app.segmentedControls.buttons["自测"]
+        for _ in 0..<6 {
+            if selfTestSegment.exists, selfTestSegment.isHittable { break }
+            app.swipeDown()
+            wait(seconds: 0.4)
+        }
+        if selfTestSegment.exists, selfTestSegment.isHittable {
+            selfTestSegment.tap()
+        }
+        wait(seconds: 1)
+
+        let course = app.descendants(matching: .any).matching(identifier: "questionbank.course.大学物理").firstMatch
+        XCTAssertTrue(reveal(course, in: app), "课程入口不可见")
+        course.tap()
+        let source = app.descendants(matching: .any).matching(identifier: "questionbank.source.课堂练习").firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "来源自动文件夹缺失")
+        source.tap()
+        XCTAssertTrue(reveal(app.staticTexts["力的单位"], in: app), "来源题目未显示")
+        attach(app, name: "19-题库来源")
+
+        goBack(in: app)
+        goBack(in: app)
+        wait(seconds: 1)
+        let mathCourse = app.descendants(matching: .any)
+            .matching(identifier: "questionbank.course.高等数学")
+            .firstMatch
+        XCTAssertTrue(reveal(mathCourse, in: app), "高等数学课程入口不可见")
+        mathCourse.tap()
+        let finalSource = app.descendants(matching: .any)
+            .matching(identifier: "questionbank.source.2024 期末")
+            .firstMatch
+        XCTAssertTrue(reveal(finalSource, in: app), "期末来源文件夹不可见")
+        finalSource.tap()
+        let firstFolder = app.descendants(matching: .any)
+            .matching(identifier: "questionbank.folder.第一章")
+            .firstMatch
+        XCTAssertTrue(reveal(firstFolder, in: app), "自定义文件夹不可见")
+        firstFolder.tap()
+        XCTAssertTrue(
+            reveal(app.staticTexts["极限"], in: app),
+            "子文件夹未显示"
+        )
+        attach(app, name: "20-题库子文件夹")
+    }
+
     // MARK: - Sign in
 
     private func signIn(_ app: XCUIApplication) {
@@ -360,6 +461,15 @@ final class LumenAppUITests: XCTestCase {
         element.tap()
         wait(seconds: 0.3)
         element.typeText(text)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 6) -> Bool {
+        for _ in 0..<attempts {
+            if element.exists, element.isHittable { return true }
+            app.swipeUp()
+            wait(seconds: 0.4)
+        }
+        return element.exists && element.isHittable
     }
 
     private func attach(_ app: XCUIApplication, name: String) {

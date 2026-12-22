@@ -436,6 +436,8 @@ enum StudyAIImportParser {
                     answer: questionToUse.correctAnswerText,
                     explanation: questionToUse.analysis,
                     createdAt: draft.mistake?.wrongAt ?? .now,
+                    questionID: questionToUse.id,
+                    wrongCount: 1,
                     userAnswer: draft.mistake?.userAnswer ?? "",
                     errorTags: draft.mistake?.errorTags ?? [],
                     errorAnalysis: draft.mistake?.errorAnalysis ?? "",
@@ -452,6 +454,7 @@ enum StudyAIImportParser {
                     if !meta.errorTags.isEmpty { mistake.errorTags = meta.errorTags }
                     if !meta.errorAnalysis.isEmpty { mistake.errorAnalysis = meta.errorAnalysis }
                     mistake.addedByRaw = "ai-import"
+                    if mistake.questionID == nil { mistake.questionID = questionToUse.id }
                     changed = true
                 }
             }

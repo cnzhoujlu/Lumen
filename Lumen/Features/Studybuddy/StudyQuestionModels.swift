@@ -78,6 +78,7 @@ final class StudyQuestion {
     var answerConfidenceRaw: String
     var reviewNote: String
     var flashcardIDs: [String] = []
+    var folderID: String? = nil
     var createdAt: Date
     var updatedAt: Date
 
@@ -106,6 +107,7 @@ final class StudyQuestion {
         answerConfidenceRaw: String = "medium",
         reviewNote: String = "",
         flashcardIDs: [String] = [],
+        folderID: String? = nil,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -133,6 +135,7 @@ final class StudyQuestion {
         self.answerConfidenceRaw = answerConfidenceRaw
         self.reviewNote = reviewNote
         self.flashcardIDs = flashcardIDs
+        self.folderID = folderID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -169,6 +172,35 @@ final class StudyQuestion {
 }
 
 @Model
+final class StudyQuestionFolder {
+    @Attribute(.unique) var id: String
+    var courseName: String
+    var source: String
+    var parentID: String?
+    var name: String
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: String = UUID().uuidString,
+        courseName: String,
+        source: String,
+        parentID: String? = nil,
+        name: String,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.courseName = courseName
+        self.source = source
+        self.parentID = parentID
+        self.name = name
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+@Model
 final class StudyQuizRecord {
     var id: String = UUID().uuidString
     var kindRaw: String
@@ -179,6 +211,15 @@ final class StudyQuizRecord {
     var wrong: Int
     var questionIDs: [String]
     var detailJSON: String
+    var title: String = ""
+    var defaultTitle: String = ""
+    var retryKindRaw: String? = nil
+    var parentSessionID: String? = nil
+    var replayOf: String? = nil
+    var statusRaw: String = "completed"
+    var elapsedMs: Int = 0
+    var endReasonRaw: String? = nil
+    var updatedAt: Date = .now
 
     init(
         id: String = UUID().uuidString,
@@ -189,7 +230,16 @@ final class StudyQuizRecord {
         correct: Int,
         wrong: Int,
         questionIDs: [String],
-        detailJSON: String = ""
+        detailJSON: String = "",
+        title: String = "",
+        defaultTitle: String = "",
+        retryKindRaw: String? = nil,
+        parentSessionID: String? = nil,
+        replayOf: String? = nil,
+        statusRaw: String = "completed",
+        elapsedMs: Int = 0,
+        endReasonRaw: String? = nil,
+        updatedAt: Date = .now
     ) {
         self.id = id
         self.kindRaw = kind
@@ -200,5 +250,14 @@ final class StudyQuizRecord {
         self.wrong = wrong
         self.questionIDs = questionIDs
         self.detailJSON = detailJSON
+        self.title = title
+        self.defaultTitle = defaultTitle
+        self.retryKindRaw = retryKindRaw
+        self.parentSessionID = parentSessionID
+        self.replayOf = replayOf
+        self.statusRaw = statusRaw
+        self.elapsedMs = max(elapsedMs, 0)
+        self.endReasonRaw = endReasonRaw
+        self.updatedAt = updatedAt
     }
 }

@@ -59,6 +59,9 @@ enum Route: Hashable {
     case magicCardSearch
     case vocabHome
     case questionBank
+    case quizHistory
+    case quizRecord(String)
+    case questionFolder(String, String, String, String, String)
     case calorieHome
     case studySync
     case skillAssistant

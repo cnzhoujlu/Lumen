@@ -647,6 +647,14 @@ final class Mistake {
     var reviewCount: Int
     var correctCount: Int
     var lastReviewedAt: Date
+    var questionID: String? = nil
+    var wrongCount: Int = 0
+    var masteredAt: Date? = nil
+    var lastWrongAt: Date? = nil
+    var lastCorrectAt: Date? = nil
+    var correctStreak: Int = 0
+    var sourceSessionIDs: [String] = []
+    var note: String = ""
     var userAnswer: String = ""
     var errorTags: [String] = []
     var errorAnalysis: String = ""
@@ -666,6 +674,14 @@ final class Mistake {
         reviewCount: Int = 0,
         correctCount: Int = 0,
         lastReviewedAt: Date = .distantPast,
+        questionID: String? = nil,
+        wrongCount: Int = 0,
+        masteredAt: Date? = nil,
+        lastWrongAt: Date? = nil,
+        lastCorrectAt: Date? = nil,
+        correctStreak: Int = 0,
+        sourceSessionIDs: [String] = [],
+        note: String = "",
         userAnswer: String = "",
         errorTags: [String] = [],
         errorAnalysis: String = "",
@@ -684,6 +700,14 @@ final class Mistake {
         self.reviewCount = reviewCount
         self.correctCount = correctCount
         self.lastReviewedAt = lastReviewedAt
+        self.questionID = questionID
+        self.wrongCount = wrongCount
+        self.masteredAt = masteredAt
+        self.lastWrongAt = lastWrongAt
+        self.lastCorrectAt = lastCorrectAt
+        self.correctStreak = correctStreak
+        self.sourceSessionIDs = sourceSessionIDs
+        self.note = note
         self.userAnswer = userAnswer
         self.errorTags = errorTags
         self.errorAnalysis = errorAnalysis

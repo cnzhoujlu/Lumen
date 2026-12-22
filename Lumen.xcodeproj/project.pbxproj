@@ -331,9 +331,45 @@
 			isa = PBXBuildFile;
 			fileRef = 14784019BA566D0A6BE03E95 /* SkillAssistantView.swift */;
 		};
+		805AA651C91B6870DF1940B2 /* MistakeReviewViews.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13F1D531ED12DB8DF64DF554 /* MistakeReviewViews.swift */;
+		};
+		3C8EAAD9FF37CCA48DA0DBC8 /* QuestionBankBrowserView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 13FEB9639D457F8F80ECB72A /* QuestionBankBrowserView.swift */;
+		};
 		3445F412321DD21092D784E7 /* QuestionBankHomeView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 87791703CB5604813937E389 /* QuestionBankHomeView.swift */;
+		};
+		E79BB9087F40BDCAF82D1F01 /* QuestionBankRootView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7D87797B9158159F331B7A9F /* QuestionBankRootView.swift */;
+		};
+		114F4DBB1CADF73EC092854E /* QuestionBankTreeViews.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D51562B49152E8B625AE3037 /* QuestionBankTreeViews.swift */;
+		};
+		10C94228158339741CCE26F4 /* QuestionDetailView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C2AED1BAE41F1274474D5DD4 /* QuestionDetailView.swift */;
+		};
+		870B6257CEB58F26054B48FF /* QuizHistoryView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7EA3CE3340EE0C811029499C /* QuizHistoryView.swift */;
+		};
+		8282897C18629734AEF37EDC /* QuizSessionView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 57C0233A4718B3F3CAE12F1A /* QuizSessionView.swift */;
+		};
+		E2D044AB67F5C20BD2351745 /* QuizSettlementView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 502183497BD631CEEF8CE14E /* QuizSettlementView.swift */;
+		};
+		5DF83C67CFCE973069032401 /* QuizSetupView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A4C31C5DCE43E1C006020865 /* QuizSetupView.swift */;
 		};
 		F8903C7FA93CCED75C3A4344 /* StudyAIImportModels.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -351,6 +387,10 @@
 			isa = PBXBuildFile;
 			fileRef = 81416C0032A5063BD09CB577 /* StudyAIPromptBuilder.swift */;
 		};
+		6240EF4A68007EDA1207E875 /* StudyBuddyDataRepair.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A4379A33A8BFD58A87EFFAFF /* StudyBuddyDataRepair.swift */;
+		};
 		2A2D9A65D241C880FA0E1192 /* StudyBuddyZip.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 44BD93828D859D38FFD7C32D /* StudyBuddyZip.swift */;
@@ -358,6 +398,10 @@
 		1AA51A5FAA15FFFD35A7B58D /* StudyQuestionModels.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */;
+		};
+		F14906D404E91FC4F91EAD25 /* StudyQuizSupport.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = E17CA24D5CD2C56DE57C5538 /* StudyQuizSupport.swift */;
 		};
 		774423A5F8C9004F54FC7DF4 /* StudybuddyHomeView.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -1001,10 +1045,64 @@
 			path = "SkillAssistantView.swift";
 			sourceTree = "<group>";
 		};
+		13F1D531ED12DB8DF64DF554 /* MistakeReviewViews.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "MistakeReviewViews.swift";
+			sourceTree = "<group>";
+		};
+		13FEB9639D457F8F80ECB72A /* QuestionBankBrowserView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuestionBankBrowserView.swift";
+			sourceTree = "<group>";
+		};
 		87791703CB5604813937E389 /* QuestionBankHomeView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "QuestionBankHomeView.swift";
+			sourceTree = "<group>";
+		};
+		7D87797B9158159F331B7A9F /* QuestionBankRootView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuestionBankRootView.swift";
+			sourceTree = "<group>";
+		};
+		D51562B49152E8B625AE3037 /* QuestionBankTreeViews.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuestionBankTreeViews.swift";
+			sourceTree = "<group>";
+		};
+		C2AED1BAE41F1274474D5DD4 /* QuestionDetailView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuestionDetailView.swift";
+			sourceTree = "<group>";
+		};
+		7EA3CE3340EE0C811029499C /* QuizHistoryView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuizHistoryView.swift";
+			sourceTree = "<group>";
+		};
+		57C0233A4718B3F3CAE12F1A /* QuizSessionView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuizSessionView.swift";
+			sourceTree = "<group>";
+		};
+		502183497BD631CEEF8CE14E /* QuizSettlementView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuizSettlementView.swift";
+			sourceTree = "<group>";
+		};
+		A4C31C5DCE43E1C006020865 /* QuizSetupView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuizSetupView.swift";
 			sourceTree = "<group>";
 		};
 		5BA3782EB13E54C5307B1AA8 /* StudyAIImportModels.swift */ = {
@@ -1031,6 +1129,12 @@
 			path = "StudyAIPromptBuilder.swift";
 			sourceTree = "<group>";
 		};
+		A4379A33A8BFD58A87EFFAFF /* StudyBuddyDataRepair.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyBuddyDataRepair.swift";
+			sourceTree = "<group>";
+		};
 		44BD93828D859D38FFD7C32D /* StudyBuddyZip.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1041,6 +1145,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "StudyQuestionModels.swift";
+			sourceTree = "<group>";
+		};
+		E17CA24D5CD2C56DE57C5538 /* StudyQuizSupport.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyQuizSupport.swift";
 			sourceTree = "<group>";
 		};
 		D5F560C960614F56DEAAF990 /* StudybuddyHomeView.swift */ = {
@@ -1568,13 +1678,24 @@
 		D399D79933D69081FBCEF9AF /* Studybuddy */ = {
 			isa = PBXGroup;
 			children = (
+				13F1D531ED12DB8DF64DF554,
+				13FEB9639D457F8F80ECB72A,
 				87791703CB5604813937E389,
+				7D87797B9158159F331B7A9F,
+				D51562B49152E8B625AE3037,
+				C2AED1BAE41F1274474D5DD4,
+				7EA3CE3340EE0C811029499C,
+				57C0233A4718B3F3CAE12F1A,
+				502183497BD631CEEF8CE14E,
+				A4C31C5DCE43E1C006020865,
 				5BA3782EB13E54C5307B1AA8,
 				54052A525C5691DF18013AB5,
 				DC7674495451278B7E957790,
 				81416C0032A5063BD09CB577,
+				A4379A33A8BFD58A87EFFAFF,
 				44BD93828D859D38FFD7C32D,
 				50AD3ABCF427F987BD507395,
+				E17CA24D5CD2C56DE57C5538,
 				D5F560C960614F56DEAAF990,
 			);
 			name = Studybuddy;
@@ -1982,13 +2103,24 @@
 				D8DBDE338AC7092E40F97C3C,
 				82A81CCF5543772F9EBEE222,
 				0DB7D6B87B0C573EFDA01C8E,
+				805AA651C91B6870DF1940B2,
+				3C8EAAD9FF37CCA48DA0DBC8,
 				3445F412321DD21092D784E7,
+				E79BB9087F40BDCAF82D1F01,
+				114F4DBB1CADF73EC092854E,
+				10C94228158339741CCE26F4,
+				870B6257CEB58F26054B48FF,
+				8282897C18629734AEF37EDC,
+				E2D044AB67F5C20BD2351745,
+				5DF83C67CFCE973069032401,
 				F8903C7FA93CCED75C3A4344,
 				460FDC8AB14EA4096CEAA58B,
 				1D85185863049C9279C671AA,
 				42436053DB97CB527C2153FB,
+				6240EF4A68007EDA1207E875,
 				2A2D9A65D241C880FA0E1192,
 				1AA51A5FAA15FFFD35A7B58D,
+				F14906D404E91FC4F91EAD25,
 				774423A5F8C9004F54FC7DF4,
 				6E7A896B5C05FE5A123CCE70,
 				D2B9451C0653B1B0333748E5,

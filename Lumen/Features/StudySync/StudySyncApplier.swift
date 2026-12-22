@@ -573,6 +573,9 @@ enum StudySyncApplier {
                 if let flashcardIDs = dto.flashcardIDs {
                     question.flashcardIDs = flashcardIDs
                 }
+                if let folderID = dto.folderID {
+                    question.folderID = folderID
+                }
                 question.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now
                 question.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? question.createdAt
             }
@@ -606,6 +609,17 @@ enum StudySyncApplier {
                 record.wrong = dto.wrong
                 record.questionIDs = dto.questionIDs
                 record.detailJSON = dto.detailJSON
+                if let title = dto.title { record.title = title }
+                if let defaultTitle = dto.defaultTitle { record.defaultTitle = defaultTitle }
+                if let retryKindRaw = dto.retryKindRaw { record.retryKindRaw = retryKindRaw }
+                if let parentSessionID = dto.parentSessionID { record.parentSessionID = parentSessionID }
+                if let replayOf = dto.replayOf { record.replayOf = replayOf }
+                if let statusRaw = dto.statusRaw { record.statusRaw = statusRaw }
+                if let elapsedMs = dto.elapsedMs { record.elapsedMs = max(elapsedMs, 0) }
+                if let endReasonRaw = dto.endReasonRaw { record.endReasonRaw = endReasonRaw }
+                if let updatedAt = dto.updatedAt {
+                    record.updatedAt = StudySyncDates.parseISO8601(updatedAt) ?? record.updatedAt
+                }
             }
         }
 
@@ -635,6 +649,48 @@ enum StudySyncApplier {
                 if let errorTags = dto.errorTags { mistake.errorTags = errorTags }
                 if let errorAnalysis = dto.errorAnalysis { mistake.errorAnalysis = errorAnalysis }
                 if let addedByRaw = dto.addedByRaw { mistake.addedByRaw = addedByRaw }
+                if let questionID = dto.questionID { mistake.questionID = questionID }
+                if let wrongCount = dto.wrongCount { mistake.wrongCount = max(wrongCount, 0) }
+                if let masteredAt = dto.masteredAt {
+                    mistake.masteredAt = StudySyncDates.parseISO8601(masteredAt)
+                }
+                if let lastWrongAt = dto.lastWrongAt {
+                    mistake.lastWrongAt = StudySyncDates.parseISO8601(lastWrongAt)
+                }
+                if let lastCorrectAt = dto.lastCorrectAt {
+                    mistake.lastCorrectAt = StudySyncDates.parseISO8601(lastCorrectAt)
+                }
+                if let correctStreak = dto.correctStreak { mistake.correctStreak = max(correctStreak, 0) }
+                if let sourceSessionIDs = dto.sourceSessionIDs { mistake.sourceSessionIDs = sourceSessionIDs }
+                if let note = dto.note { mistake.note = note }
+            }
+        }
+
+        if let folders = snapshot.questionFolders {
+            var byID = index(fetchAll(StudyQuestionFolder.self, context: context), id: { $0.id })
+            for dto in folders {
+                let folder: StudyQuestionFolder
+                if let existing = byID[dto.id] {
+                    folder = existing
+                } else {
+                    folder = StudyQuestionFolder(
+                        id: dto.id,
+                        courseName: dto.courseName,
+                        source: dto.source,
+                        parentID: dto.parentID,
+                        name: dto.name,
+                        createdAt: StudySyncDates.parseISO8601(dto.createdAt) ?? now,
+                        updatedAt: StudySyncDates.parseISO8601(dto.updatedAt) ?? now
+                    )
+                    context.insert(folder)
+                    byID[dto.id] = folder
+                }
+                folder.courseName = dto.courseName
+                folder.source = dto.source
+                folder.parentID = dto.parentID
+                folder.name = dto.name
+                folder.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? folder.createdAt
+                folder.updatedAt = StudySyncDates.parseISO8601(dto.updatedAt) ?? folder.updatedAt
             }
         }
 
