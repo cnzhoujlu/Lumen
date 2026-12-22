@@ -291,7 +291,11 @@ enum StudyAIImportParser {
                 answerText = value ? "正确" : "错误"
             } else {
                 if type == .blank {
-                    blanks = parseBlanks(raw["blanks"])
+                    let blankGroups = parseBlankGroups(raw["blanks"])
+                    blanks = blankGroups.flatMap { $0 }
+                    if blankGroups.count > 1 {
+                        localWarnings.append("\(label)包含多个空；当前 iOS 会按单空多可接受答案保存")
+                    }
                     if blanks.isEmpty, !answerText.isEmpty {
                         blanks = [answerText]
                         localWarnings.append("\(label)缺少 blanks，已使用 answer 作为可接受答案")
@@ -308,7 +312,7 @@ enum StudyAIImportParser {
             let source = string(raw["source"])
             let classicLevel = StudyClassicLevel(rawValue: string(raw["classicLevel"])) ?? .normal
             let difficulty = int(raw["difficulty"]).map { min(max($0, 1), 5) }
-            let reviewIndex = max(int(raw["reviewIndex"]) ?? 1, 1)
+            let reviewIndex = max(Int((double(raw["reviewIndex"]) ?? 1).rounded()), 1)
             let score = double(raw["score"])
             let tags = stringArray(raw["tags"])
             let answerSource = string(raw["answerSource"])
@@ -527,17 +531,26 @@ enum StudyAIImportParser {
         return value
     }
 
-    private static func parseBlanks(_ value: Any?) -> [String] {
+    private static func parseBlankGroups(_ value: Any?) -> [[String]] {
         guard let items = value as? [Any] else { return [] }
-        var accepted: [String] = []
+        var groups: [[String]] = []
+        var loose: [String] = []
         for item in items {
             if let text = item as? String, !text.isEmpty {
-                accepted.append(text)
+                loose.append(text)
             } else if let dict = item as? [String: Any], let values = dict["accepted"] as? [String] {
-                accepted.append(contentsOf: values.filter { !$0.isEmpty })
+                let accepted = values.filter { !$0.isEmpty }
+                if !accepted.isEmpty { groups.append(accepted) }
             }
         }
-        return accepted
+        if !loose.isEmpty {
+            if groups.isEmpty {
+                groups = [loose]
+            } else {
+                groups.append(loose)
+            }
+        }
+        return groups
     }
 
     private static func parseFlashcardRefs(_ value: Any?) -> [String] {

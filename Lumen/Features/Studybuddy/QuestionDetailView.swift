@@ -10,10 +10,12 @@ struct QuestionDetailView: View {
     @Query private var records: [StudyQuizRecord]
     @Query private var mistakes: [Mistake]
     @Query(sort: \StudyQuestionFolder.name) private var folders: [StudyQuestionFolder]
+    @Query(sort: \MagicCard.title) private var magicCards: [MagicCard]
 
     @State private var showEditor = false
     @State private var showMove = false
     @State private var showDeleteConfirm = false
+    @State private var selectedFlashcard: MagicCard?
 
     private var question: StudyQuestion? {
         questions.first { $0.id == questionID }
@@ -108,6 +110,14 @@ struct QuestionDetailView: View {
                 QuestionMoveSheet(question: question)
                     .presentationDetents([.medium, .large])
             }
+        }
+        .sheet(item: $selectedFlashcard) { card in
+            MagicCardDetailView(card: card) {
+                context.delete(card)
+                try? context.save()
+                selectedFlashcard = nil
+            }
+            .presentationDragIndicator(.visible)
         }
         .alert("删除题目？", isPresented: $showDeleteConfirm) {
             Button("删除", role: .destructive) { deleteQuestion() }
@@ -212,7 +222,47 @@ struct QuestionDetailView: View {
                 LabeledContent("标签", value: question.tags.joined(separator: "、"))
             }
             if !question.flashcardIDs.isEmpty {
-                LabeledContent("关联闪卡", value: "\(question.flashcardIDs.count) 张")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("关联闪卡")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                    ForEach(question.flashcardIDs, id: \.self) { cardID in
+                        if let card = magicCards.first(where: { $0.id == cardID }) {
+                            Button {
+                                selectedFlashcard = card
+                            } label: {
+                                HStack {
+                                    Image(systemName: "rectangle.stack")
+                                        .foregroundStyle(Color.lumenViolet)
+                                    Text(card.title.isEmpty ? "未命名闪卡" : card.title)
+                                        .foregroundStyle(Color.lumenInk)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.lumenInkTertiary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Text("闪卡已删除")
+                                .font(.caption)
+                                .foregroundStyle(Color.lumenInkTertiary)
+                        }
+                    }
+                }
+            }
+            if question.answerSourceRaw != "manual"
+                || question.answerConfidenceRaw != "high"
+                || !question.reviewNote.isEmpty {
+                Divider()
+                LabeledContent("答案来源", value: answerSourceLabel(question.answerSourceRaw))
+                LabeledContent("置信度", value: confidenceLabel(question.answerConfidenceRaw))
+                if !question.reviewNote.isEmpty {
+                    Text("复核备注：\(question.reviewNote)")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                }
             }
         }
         .font(.subheadline)
@@ -349,6 +399,26 @@ struct QuestionDetailView: View {
         context.delete(question)
         try? context.save()
         dismiss()
+    }
+
+    private func answerSourceLabel(_ raw: String) -> String {
+        switch raw {
+        case "original": return "原题答案"
+        case "ai-solved": return "AI 解答"
+        case "searched": return "检索核对"
+        case "manual": return "手动录入"
+        case "unknown": return "来源未知"
+        default: return raw
+        }
+    }
+
+    private func confidenceLabel(_ raw: String) -> String {
+        switch raw {
+        case "low": return "低"
+        case "medium": return "中"
+        case "high": return "高"
+        default: return raw
+        }
     }
 }
 

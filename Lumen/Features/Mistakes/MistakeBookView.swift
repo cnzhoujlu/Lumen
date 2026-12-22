@@ -13,25 +13,37 @@ import UIKit
 struct MistakeBookContent: View {
     @Query(sort: \Mistake.createdAt, order: .reverse) private var mistakes: [Mistake]
     @Query(sort: \StudyQuizRecord.finishedAt, order: .reverse) private var records: [StudyQuizRecord]
+    @Query(sort: \Course.name) private var courseModels: [Course]
 
     @State private var query = ""
     @State private var courseFilter: String?
     @State private var showReviewSetup = false
     @State private var showAddFromBank = false
     @State private var showAIImport = false
+    @State private var resumeRecordID: String?
+    @State private var showResume = false
 
     private var courses: [String] {
-        Array(Set(mistakes.map(\.effectiveCourseName).filter { !$0.isEmpty })).sorted()
+        StudyQuizTitle.uniqueNames(
+            mistakes.map { $0.effectiveCourseName.trimmingCharacters(in: .whitespacesAndNewlines) }
+        )
     }
 
     private var filtered: [Mistake] {
-        mistakes.filter { mistake in
-            let matchesCourse = courseFilter == nil || mistake.effectiveCourseName == courseFilter
+        let base = mistakes.filter { mistake in
+            let matchesCourse = courseFilter == nil
+                || mistake.effectiveCourseName.trimmingCharacters(in: .whitespacesAndNewlines) == courseFilter
             guard matchesCourse else { return false }
             guard !query.isEmpty else { return true }
             return mistake.stem.localizedCaseInsensitiveContains(query)
                 || mistake.effectiveCourseName.localizedCaseInsensitiveContains(query)
                 || mistake.answer.localizedCaseInsensitiveContains(query)
+        }
+        return base.sorted { left, right in
+            let leftDate = left.lastWrongAt ?? left.createdAt
+            let rightDate = right.lastWrongAt ?? right.createdAt
+            if leftDate != rightDate { return leftDate > rightDate }
+            return left.id < right.id
         }
     }
 
@@ -44,7 +56,40 @@ struct MistakeBookContent: View {
     }
     private var recentReviews: [StudyQuizRecord] {
         records.filter { $0.kindRaw == "mistake-review" }
-            .sorted { $0.finishedAt > $1.finishedAt }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var completedReviewSessions: Int {
+        records.filter { $0.kindRaw == "mistake-review" && $0.statusRaw == "completed" }.count
+    }
+    private var inProgressReview: StudyQuizRecord? {
+        records
+            .filter { $0.kindRaw == "mistake-review" && $0.statusRaw == "in_progress" }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .first
+    }
+
+    private var courseGroups: [MistakeCourseGroup] {
+        var byName: [String: Course] = [:]
+        for course in courseModels {
+            let key = course.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if byName[key] == nil { byName[key] = course }
+        }
+        let grouped = Dictionary(grouping: mistakes) {
+            $0.effectiveCourseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return grouped.map { entry in
+            let name = entry.key
+            let matched = byName[name.lowercased()]
+            return MistakeCourseGroup(
+                courseName: name,
+                displayName: matched?.name ?? (name.isEmpty ? "未归属课程" : name),
+                colorKey: matched?.colorKey ?? "blue",
+                teacher: matched?.teacher ?? "",
+                mistakes: entry.value,
+                course: matched
+            )
+        }
+        .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
     private var accuracy: Int {
@@ -54,8 +99,12 @@ struct MistakeBookContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.lg) {
             summaryCard
+            if let inProgressReview {
+                resumeCard(inProgressReview)
+            }
             actionRow
             recentReviewSection
+            courseSection
 
             if mistakes.isEmpty {
                 LumenEmptyState(
@@ -100,6 +149,13 @@ struct MistakeBookContent: View {
         .sheet(isPresented: $showAIImport) {
             StudyAIImportView(target: .mistakes)
                 .presentationDetents([.large])
+        }
+        .fullScreenCover(isPresented: $showResume) {
+            if let resumeRecordID {
+                QuizSessionView(recordID: resumeRecordID, onReturnHome: {
+                    showResume = false
+                })
+            }
         }
     }
 
@@ -151,8 +207,37 @@ struct MistakeBookContent: View {
                 mistakeStat(title: "待复习", value: "\(pendingCount)", tint: Color.lumenCoral)
                 mistakeStat(title: "已掌握", value: "\(masteredCount)", tint: Color.lumenMint)
                 mistakeStat(title: "累计错误", value: "\(totalWrong)", tint: Color.lumenAmber)
-                mistakeStat(title: "复习次数", value: "\(totalReviews)", tint: Color.lumenAccent)
+                mistakeStat(title: "复习次数", value: "\(completedReviewSessions)", tint: Color.lumenAccent)
             }
+        }
+        .lumenCard()
+    }
+
+    private func resumeCard(_ record: StudyQuizRecord) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("进行中的错题复习", systemImage: "play.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+                Spacer()
+                Text(record.resolvedTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenInk)
+                    .lineLimit(1)
+            }
+            Text("\(record.total) 题 · 上次更新 \(StudyQuizFormat.date(record.updatedAt))")
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
+            Button {
+                resumeRecordID = record.id
+                showResume = true
+            } label: {
+                Label("继续复习", systemImage: "arrow.right.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.lumenAccent)
         }
         .lumenCard()
     }
@@ -209,7 +294,7 @@ struct MistakeBookContent: View {
                     .foregroundStyle(Color.lumenInkSecondary)
                     .lumenCard(padding: 12)
             } else {
-                ForEach(Array(recentReviews.prefix(3))) { record in
+                ForEach(Array(recentReviews.prefix(4))) { record in
                     NavigationLink(value: Route.quizRecord(record.id)) {
                         QuizRecordCard(record: record)
                     }
@@ -217,6 +302,73 @@ struct MistakeBookContent: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var courseSection: some View {
+        if !courseGroups.isEmpty {
+            SectionHeader(title: "课程错题", subtitle: "按课程进入查看、筛选和开始复习")
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: LumenSpacing.md),
+                    GridItem(.flexible(), spacing: LumenSpacing.md),
+                ],
+                spacing: LumenSpacing.md
+            ) {
+                ForEach(courseGroups) { group in
+                    NavigationLink(destination: MistakeCourseView(
+                        courseName: group.courseName,
+                        displayName: group.displayName,
+                        colorKey: group.colorKey,
+                        teacher: group.teacher
+                    )) {
+                        courseTile(group)
+                    }
+                    .buttonStyle(LumenPressStyle())
+                    .accessibilityIdentifier("mistake.course.\(group.displayName)")
+                }
+            }
+        }
+    }
+
+    private func courseTile(_ group: MistakeCourseGroup) -> some View {
+        let color = Color.lumenAccent(group.colorKey)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(String(group.displayName.prefix(1)))
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(color)
+                    )
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+            Text(group.displayName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.lumenInk)
+                .lineLimit(2)
+            if !group.teacher.isEmpty {
+                Text(group.teacher)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(1)
+            }
+            Text("\(group.mistakes.count) 道错题")
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkSecondary)
+            if group.dueCount > 0 {
+                Text("\(group.dueCount) 道待复习")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenCoral)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumenCard(padding: 14)
     }
 
     private var filterRow: some View {
@@ -268,7 +420,7 @@ struct MistakeBookView: View {
 
 // MARK: - Card
 
-private struct MistakeCard: View {
+struct MistakeCard: View {
     let mistake: Mistake
 
     var body: some View {
@@ -352,10 +504,12 @@ struct MistakeDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastCenter.self) private var toast
     @Query private var mistakes: [Mistake]
+    @Query(sort: \StudyQuizRecord.finishedAt, order: .reverse) private var records: [StudyQuizRecord]
 
     @State private var showDeleteConfirm = false
     @State private var showPractice = false
     @State private var practiceRecordID: String?
+    @State private var noteDraft = ""
 
     private var mistake: Mistake? {
         mistakes.first { $0.id == mistakeID }
@@ -404,8 +558,22 @@ struct MistakeDetailView: View {
                         }
                     }
 
+                    if let latest = latestWrongAttempt(for: mistake) {
+                        sectionCard(title: "错答记录") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("最近一次错答：\(latest.session.resolvedTitle) · \(latest.session.typeLabel) · \(StudyQuizFormat.date(latest.item.answeredAt ?? latest.session.finishedAt))")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.lumenInkSecondary)
+                                Text(latest.item.userAnswer.isEmpty ? "未记录答案" : latest.item.userAnswer)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.lumenCoral)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+
                     if !mistake.userAnswer.isEmpty {
-                        sectionCard(title: "我的错答") {
+                        sectionCard(title: "资料中的错答") {
                             Text(mistake.userAnswer)
                                 .font(.subheadline)
                                 .foregroundStyle(Color.lumenCoral)
@@ -440,12 +608,25 @@ struct MistakeDetailView: View {
                         }
                     }
 
+                    archiveCard(mistake)
+                    noteEditor(mistake)
+                    sourceRecordsSection(mistake)
+
                     reviewCard(mistake)
+
+                    if let questionID = mistake.questionID {
+                        NavigationLink(destination: QuestionDetailView(questionID: questionID)) {
+                            Label("查看或编辑题库题目", systemImage: "square.and.pencil")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(Color.lumenAccent)
+                    }
 
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
-                        Label("删除这道错题", systemImage: "trash")
+                        Label("移出错题本", systemImage: "trash")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
@@ -471,16 +652,21 @@ struct MistakeDetailView: View {
         // the answer/explanation cards.
         .toolbar(.hidden, for: .tabBar)
         .accessibilityIdentifier("mistake.detail")
-        .confirmationDialog("删除这道错题？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
+        .onAppear {
+            noteDraft = mistake?.note ?? ""
+        }
+        .confirmationDialog("移出错题本？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("移出错题本", role: .destructive) {
                 if let mistake {
                     context.delete(mistake)
                     try? context.save()
                 }
-                toast.show("错题已删除")
+                toast.show("已移出错题本")
                 dismiss()
             }
             Button("取消", role: .cancel) {}
+        } message: {
+            Text("只删除这条错题档案，题目仍保留在题库，历史自测和复习记录也会保留。")
         }
         .fullScreenCover(isPresented: $showPractice) {
             if let practiceRecordID {
@@ -590,6 +776,19 @@ struct MistakeDetailView: View {
             }
             .buttonStyle(.bordered)
             .tint(Color.lumenAccent)
+            Button {
+                mistake.masteredAt = mistake.masteredAt == nil ? .now : nil
+                try? context.save()
+                toast.show(mistake.masteredAt == nil ? "已恢复为待复习" : "已标记为已掌握")
+            } label: {
+                Label(
+                    mistake.masteredAt == nil ? "标记已掌握" : "恢复待复习",
+                    systemImage: mistake.masteredAt == nil ? "checkmark.seal" : "arrow.uturn.backward.circle"
+                )
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .tint(Color.lumenMint)
             HStack(spacing: LumenSpacing.md) {
                 Button {
                     record(mistake, correct: true)
@@ -665,5 +864,131 @@ struct MistakeDetailView: View {
         )
         practiceRecordID = record.id
         showPractice = true
+    }
+
+    private func archiveCard(_ mistake: Mistake) -> some View {
+        var facts: [String] = []
+        if let lastWrongAt = mistake.lastWrongAt {
+            facts.append("最近答错：\(StudyQuizFormat.date(lastWrongAt))")
+        }
+        if let lastCorrectAt = mistake.lastCorrectAt {
+            facts.append("最近答对：\(StudyQuizFormat.date(lastCorrectAt))")
+        }
+        facts.append("加入时间：\(StudyQuizFormat.date(mistake.createdAt))")
+        if let masteredAt = mistake.masteredAt {
+            facts.append("掌握时间：\(StudyQuizFormat.date(masteredAt))")
+        }
+        return sectionCard(title: "错题档案") {
+            VStack(alignment: .leading, spacing: 8) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        archiveTag(mistake.masteredAt == nil ? "待复习" : "已掌握",
+                                   color: mistake.masteredAt == nil ? Color.lumenCoral : Color.lumenMint)
+                        archiveTag("错 \(max(mistake.wrongCount, mistake.reviewCount - mistake.correctCount)) 次",
+                                   color: Color.lumenCoral)
+                        archiveTag("对 \(mistake.correctCount) 次", color: Color.lumenMint)
+                        archiveTag("连续答对 \(mistake.correctStreak) 次", color: Color.lumenAccent)
+                        archiveTag(MistakeReviewLabels.addedBy(mistake.addedByRaw), color: Color.lumenViolet)
+                    }
+                }
+                .scrollIndicators(.hidden)
+                if !facts.isEmpty {
+                    Text(facts.joined(separator: " · "))
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func archiveTag(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(color.opacity(0.12)))
+    }
+
+    private func noteEditor(_ mistake: Mistake) -> some View {
+        sectionCard(title: "我的备注") {
+            VStack(alignment: .leading, spacing: 8) {
+                TextEditor(text: $noteDraft)
+                    .font(.subheadline)
+                    .padding(6)
+                    .frame(minHeight: 80)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.lumenSurfaceAlt)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
+                    )
+                Button {
+                    mistake.note = noteDraft
+                    try? context.save()
+                    toast.show("备注已保存")
+                } label: {
+                    Label("保存备注", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sourceRecordsSection(_ mistake: Mistake) -> some View {
+        let linked = sourceRecords(for: mistake)
+        if !linked.isEmpty {
+            sectionCard(title: "来源记录") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(linked, id: \.id) { record in
+                        NavigationLink(value: Route.quizRecord(record.id)) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(record.resolvedTitle)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(Color.lumenInk)
+                                    Text("\(record.typeLabel) · \(StudyQuizFormat.date(record.finishedAt))")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.lumenInkSecondary)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.lumenInkTertiary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func sourceRecords(for mistake: Mistake) -> [StudyQuizRecord] {
+        let byID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
+        return mistake.sourceSessionIDs.compactMap { byID[$0] }.prefix(8).map { $0 }
+    }
+
+    private func latestWrongAttempt(for mistake: Mistake) -> (session: StudyQuizRecord, item: StudyQuizItem)? {
+        guard let questionID = mistake.questionID else { return nil }
+        var latest: (session: StudyQuizRecord, item: StudyQuizItem)?
+        for record in records {
+            guard let state = record.sessionState else { continue }
+            for item in state.items where item.questionID == questionID && item.result == "wrong" {
+                guard let answeredAt = item.answeredAt else { continue }
+                if let current = latest,
+                   let currentAnsweredAt = current.item.answeredAt,
+                   currentAnsweredAt >= answeredAt {
+                    continue
+                }
+                latest = (record, item)
+            }
+        }
+        return latest
     }
 }

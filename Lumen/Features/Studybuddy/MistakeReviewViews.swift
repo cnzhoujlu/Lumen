@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 
 struct MistakeReviewSetupView: View {
+    let lockedCourseName: String?
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \Mistake.createdAt, order: .reverse) private var mistakes: [Mistake]
@@ -11,13 +13,25 @@ struct MistakeReviewSetupView: View {
     @State private var countText = ""
     @State private var limitTime = false
     @State private var timeLimitMinutes = 30
-    @State private var shuffleOptions = false
+    @State private var shuffleOptions = true
     @State private var showSession = false
     @State private var sessionRecordID: String?
     @State private var errorMessage: String?
 
+    init(lockedCourseName: String? = nil) {
+        self.lockedCourseName = lockedCourseName
+    }
+
     private var pool: [Mistake] {
-        mistakes.filter { includeMastered || $0.masteredAt == nil }
+        mistakes.filter { mistake in
+            let courseMatches: Bool
+            if let lockedCourseName {
+                courseMatches = mistake.effectiveCourseName.trimmingCharacters(in: .whitespacesAndNewlines) == lockedCourseName
+            } else {
+                courseMatches = true
+            }
+            return courseMatches && (includeMastered || mistake.masteredAt == nil)
+        }
     }
 
     private var orderedPool: [Mistake] {
@@ -62,6 +76,9 @@ struct MistakeReviewSetupView: View {
         NavigationStack {
             Form {
                 Section {
+                    if let lockedCourseName {
+                        LabeledContent("课程范围", value: lockedCourseName.isEmpty ? "未归属课程" : lockedCourseName)
+                    }
                     Picker("复习范围", selection: $includeMastered) {
                         Text("仅待复习").tag(false)
                         Text("全部（含已掌握）").tag(true)
@@ -202,6 +219,8 @@ struct MistakeReviewSetupView: View {
 }
 
 struct MistakeAddFromBankView: View {
+    let lockedCourseName: String?
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \StudyQuestion.updatedAt, order: .reverse) private var questions: [StudyQuestion]
@@ -210,6 +229,10 @@ struct MistakeAddFromBankView: View {
 
     @State private var query = ""
     @State private var selected = Set<String>()
+
+    init(lockedCourseName: String? = nil) {
+        self.lockedCourseName = lockedCourseName
+    }
 
     private var stats: [String: StudyQuestionStats] {
         StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
@@ -237,12 +260,20 @@ struct MistakeAddFromBankView: View {
         return questions
             .filter { !alreadyAdded($0) }
             .filter { question in
+                guard let lockedCourseName else { return true }
+                return question.courseName.trimmingCharacters(in: .whitespacesAndNewlines) == lockedCourseName
+            }
+            .filter { question in
                 guard !keyword.isEmpty else { return true }
                 return question.displayTitle.localizedCaseInsensitiveContains(keyword)
                     || question.stem.localizedCaseInsensitiveContains(keyword)
                     || question.courseName.localizedCaseInsensitiveContains(keyword)
                     || question.tags.contains { $0.localizedCaseInsensitiveContains(keyword) }
             }
+    }
+
+    private var allVisibleSelected: Bool {
+        !available.isEmpty && available.allSatisfy { selected.contains($0.id) }
     }
 
     var body: some View {
@@ -271,6 +302,24 @@ struct MistakeAddFromBankView: View {
                         .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
                 )
                 .padding([.horizontal, .top], LumenSpacing.lg)
+                HStack {
+                    Text("只列出尚未加入错题本的题目；手动加入不会增加错误次数。")
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                    Spacer(minLength: 8)
+                    Button(allVisibleSelected ? "取消全选" : "全选当前结果") {
+                        if allVisibleSelected {
+                            for question in available { selected.remove(question.id) }
+                        } else {
+                            for question in available { selected.insert(question.id) }
+                        }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.lumenAccent)
+                    .disabled(available.isEmpty)
+                }
+                .padding(.horizontal, LumenSpacing.lg)
 
                 if available.isEmpty {
                     LumenEmptyState(
@@ -339,7 +388,7 @@ struct MistakeAddFromBankView: View {
                 lastReviewedAt: .distantPast,
                 questionID: question.id,
                 wrongCount: 0,
-                addedByRaw: "from-question-bank"
+                addedByRaw: "manual"
             )
             context.insert(mistake)
         }

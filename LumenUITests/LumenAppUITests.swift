@@ -107,6 +107,18 @@ final class LumenAppUITests: XCTestCase {
                 "错题本最近复习缺少错题本重练标签"
             )
             attach(app, name: "18-错题本最近复习")
+
+            let mistakeCourse = app.descendants(matching: .any)
+                .matching(identifier: "mistake.course.高等数学")
+                .firstMatch
+            XCTAssertTrue(reveal(mistakeCourse, in: app), "错题课程入口不可见")
+            mistakeCourse.tap()
+            XCTAssertTrue(app.navigationBars["高等数学"].waitForExistence(timeout: 5), "错题课程详情未打开")
+            XCTAssertTrue(app.buttons["开始复习"].waitForExistence(timeout: 5), "错题课程缺少开始复习")
+            XCTAssertTrue(app.buttons["从题库添加"].waitForExistence(timeout: 5), "错题课程缺少从题库添加")
+            attach(app, name: "19-错题课程")
+            goBack(in: app)
+            wait(seconds: 1)
         }
         let selfTestSegment = app.segmentedControls.buttons["自测"]
         for _ in 0..<6 {
@@ -126,7 +138,7 @@ final class LumenAppUITests: XCTestCase {
         XCTAssertTrue(source.waitForExistence(timeout: 10), "来源自动文件夹缺失")
         source.tap()
         XCTAssertTrue(reveal(app.staticTexts["力的单位"], in: app), "来源题目未显示")
-        attach(app, name: "19-题库来源")
+        attach(app, name: "20-题库来源")
 
         goBack(in: app)
         goBack(in: app)
@@ -150,7 +162,7 @@ final class LumenAppUITests: XCTestCase {
             reveal(app.staticTexts["极限"], in: app),
             "子文件夹未显示"
         )
-        attach(app, name: "20-题库子文件夹")
+        attach(app, name: "21-题库子文件夹")
     }
 
     // MARK: - Sign in

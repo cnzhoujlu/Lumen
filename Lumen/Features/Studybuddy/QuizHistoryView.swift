@@ -136,6 +136,15 @@ struct QuizHistoryView: View {
                         .foregroundStyle(Color.lumenInkSecondary)
                 }
                 QuizRecordList(records: selfTestRecords)
+                if selfTestRecords.isEmpty {
+                    NavigationLink(value: Route.questionBank) {
+                        Label("去开始自测", systemImage: "play.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.lumenAccent)
+                }
             }
             .padding(LumenSpacing.lg)
             .padding(.bottom, 120)

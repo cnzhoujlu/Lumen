@@ -144,8 +144,8 @@ struct QuestionBankHomeView: View {
         records
             .filter { $0.kindRaw == "self-test" }
             .sorted {
-                if $0.finishedAt != $1.finishedAt { return $0.finishedAt > $1.finishedAt }
-                return $0.updatedAt > $1.updatedAt
+                if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
+                return $0.finishedAt > $1.finishedAt
             }
     }
 
@@ -292,10 +292,19 @@ struct QuestionBankHomeView: View {
             if let inProgress = inProgressRecords.first {
                 resumeCard(inProgress)
             }
-            HStack(spacing: LumenSpacing.sm) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: LumenSpacing.sm),
+                    GridItem(.flexible(), spacing: LumenSpacing.sm),
+                    GridItem(.flexible(), spacing: LumenSpacing.sm),
+                    GridItem(.flexible(), spacing: LumenSpacing.sm),
+                ],
+                spacing: LumenSpacing.sm
+            ) {
                 StudyStatTile(title: "题库", value: "\(questions.count)", tint: Color.lumenAccent)
                 StudyStatTile(title: "收藏", value: "\(questions.filter(\.favorite).count)", tint: Color.lumenAmber)
-                StudyStatTile(title: "待复习", value: "\(questions.filter(\.needsReview).count)", tint: Color.lumenCoral)
+                StudyStatTile(title: "错题", value: "\(mistakes.count)", tint: Color.lumenCoral)
+                StudyStatTile(title: "自测", value: "\(selfTestRecords.count)", tint: Color.lumenMint)
             }
             Button {
                 showSetup = true
@@ -327,20 +336,25 @@ struct QuestionBankHomeView: View {
                     }
                 }
 
-                if !selfTestRecords.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("最近自测")
-                            .font(.headline)
-                        Spacer()
-                        NavigationLink(value: Route.quizHistory) {
-                            Label("全部自测", systemImage: "arrow.right")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .buttonStyle(LumenPressStyle())
-                        .foregroundStyle(Color.lumenAccent)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("最近自测")
+                        .font(.headline)
+                    Spacer()
+                    NavigationLink(value: Route.quizHistory) {
+                        Label("全部自测", systemImage: "arrow.right")
+                            .font(.caption.weight(.semibold))
                     }
+                    .buttonStyle(LumenPressStyle())
+                    .foregroundStyle(Color.lumenAccent)
+                }
+                if selfTestRecords.isEmpty {
+                    Text("还没有自测记录。可以从上方开始一次自测。")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .lumenCard(padding: 12)
+                } else {
                     LazyVStack(spacing: LumenSpacing.sm) {
-                        ForEach(Array(selfTestRecords.prefix(3))) { record in
+                        ForEach(Array(selfTestRecords.prefix(4))) { record in
                             NavigationLink(value: Route.quizRecord(record.id)) {
                                 QuizRecordCard(record: record)
                             }
@@ -417,6 +431,12 @@ struct QuestionBankHomeView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.lumenInk)
                 .lineLimit(2)
+            if let teacher = group.course?.teacher, !teacher.isEmpty {
+                Text(teacher)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(1)
+            }
             Text("\(group.questions.count) 道题目")
                 .font(.caption2)
                 .foregroundStyle(Color.lumenInkSecondary)

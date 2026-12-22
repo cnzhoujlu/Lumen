@@ -752,6 +752,12 @@ enum StudyMistakeRecorder {
                     mistake.questionID = snapshot.id
                 }
             } else if result != "correct" || mode == .mistakeReview {
+                let sourceTag: String
+                switch mode {
+                case .mistakeReview: sourceTag = "mistake-review"
+                case .manualAdd: sourceTag = "settlement"
+                case .selfTest: sourceTag = "self-test"
+                }
                 let mistake = Mistake(
                     courseName: snapshot.courseName,
                     questionType: mistakeType(for: snapshot.type),
@@ -770,7 +776,7 @@ enum StudyMistakeRecorder {
                     lastCorrectAt: result == "correct" ? now : nil,
                     correctStreak: result == "correct" ? 1 : 0,
                     sourceSessionIDs: [record.id],
-                    addedByRaw: mode == .mistakeReview ? "mistake-review" : "self-test"
+                    addedByRaw: sourceTag
                 )
                 context.insert(mistake)
                 working.append(mistake)

@@ -20,8 +20,8 @@ struct StudybuddyHomeView: View {
         quizRecords
             .filter { $0.kindRaw == "self-test" }
             .sorted {
-                if $0.finishedAt != $1.finishedAt { return $0.finishedAt > $1.finishedAt }
-                return $0.updatedAt > $1.updatedAt
+                if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
+                return $0.finishedAt > $1.finishedAt
             }
     }
 
@@ -128,7 +128,7 @@ struct StudybuddyHomeView: View {
                 HStack(spacing: LumenSpacing.md) {
                     statPill("\(questions.count)", "题库")
                     statPill("\(mistakes.count)", "错题")
-                    statPill("\(quizRecords.count)", "自测")
+                    statPill("\(selfTestRecords.count)", "自测")
                     Spacer(minLength: 0)
                 }
             }

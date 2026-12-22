@@ -150,6 +150,7 @@ enum StudyAIPromptBuilder {
         let dedupe = StudyAIOptions.label(StudyAIOptions.dedupe, settings.dedupe)
         let solveMissing = StudyAIOptions.label(StudyAIOptions.solveMissing, settings.solveMissing)
         let sourceFallback = StudyAIOptions.label(StudyAIOptions.sourceFallback, settings.sourceFallback)
+        let sourceOverride = settings.sourceOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         let scoreMissing = StudyAIOptions.label(StudyAIOptions.scoreMissing, settings.scoreMissing)
         let date = dateStrings()
         let matchSection = settings.matchFlashcards
@@ -187,6 +188,7 @@ enum StudyAIPromptBuilder {
             - 资料中没有答案时：\(solveMissing)
             - 关联闪卡：\(settings.matchFlashcards ? "匹配已有闪卡（见下方闪卡参考文件说明）" : "不进行闪卡匹配，留空即可")
             - 来源缺失时：\(sourceFallback)
+            - 本轮强制来源：\(sourceOverride.isEmpty ? "未强制；由 AI 根据资料判断" : "「\(sourceOverride)」；本批所有题目的 source 必须使用该值")
             - 分值缺失时：\(scoreMissing)
             - 补充要求：\(extra)
             - 当前提取日期：\(date.0)
@@ -199,7 +201,7 @@ enum StudyAIPromptBuilder {
             5. 答案优先级：资料中明确的标准答案/解析优先匹配原答案（answerSource: original）；没有时由 AI 自行解答（ai-solved）；使用搜索核对时标 searched；不确定的在 reviewNote 标出并降低 answerConfidence。
             6. 拍照/截图必须做 OCR 复核，重点核对上下标、分式、根号、正负号、不等号、单位、选项编号与否定词。检查批改痕迹是否被误当成题干。
             7. 难度（1–5 整数）与经典度（must/classic/normal/innovative/rare）由你综合题目来源、步骤、概念深度、出现频率、教材强调程度判断；不要只凭学生做错就判难。
-            8. 来源：优先从文件标题、文件名、试卷标题、页眉页脚识别；不能编造。
+            8. 来源：优先从文件标题、文件名、试卷标题、页眉页脚识别；不能编造。若本轮设置了强制来源，所有题目的 source 必须逐字使用该值；未强制时不得按文件、图片、截图、页码、题号、小节或题型拆分来源，也不得在来源末尾追加括号说明。
             9. 自动识别课程：优先使用可用课程库中的名称；明确属于其他课程时在题目级 course 覆盖。
             10. 去重：同批资料内部去重，并与此前明确提供的题库/错题参考去重；保留原答案/解析更可靠、图片更完整、来源更明确的一条。
             11. 标签：提取章节、知识点、方法名等；标题简短；hint 只在明显且不泄题时填写。
@@ -245,6 +247,7 @@ enum StudyAIPromptBuilder {
         - 资料中没有答案时：\(solveMissing)
         - 关联闪卡：\(settings.matchFlashcards ? "匹配已有闪卡（见下方闪卡参考文件说明）" : "不进行闪卡匹配，留空即可")
         - 来源缺失时：\(sourceFallback)
+        - 本轮强制来源：\(sourceOverride.isEmpty ? "未强制；由 AI 根据资料判断" : "「\(sourceOverride)」；本批所有题目的 source 必须使用该值")
         - 分值缺失时：\(scoreMissing)
         - 补充要求：\(extra)
         - 当前提取日期：\(date.0)
@@ -255,7 +258,7 @@ enum StudyAIPromptBuilder {
         3. 答案优先级：资料中明确的标准答案/解析优先匹配原答案（answerSource: original）；没有时由 AI 自行解答（ai-solved）；使用搜索核对时标 searched；不确定的在 reviewNote 标出并降低 answerConfidence。
         4. 拍照/截图必须做 OCR 复核，重点核对上下标、分式、根号、正负号、不等号、单位、选项编号与否定词。识别不确定的写入 reviewNote，必要时从原图裁剪清晰图片嵌入题目/选项/答案/解析。
         5. 难度（1–5 整数）与经典度（must/classic/normal/innovative/rare）由你综合题目来源、步骤、概念深度、出现频率、教材强调程度判断；不要只凭题目长度或用户是否做错来判断。
-        6. 来源：优先从文件标题、文件名、试卷标题、页眉页脚识别；不能编造。
+        6. 来源：优先从文件标题、文件名、试卷标题、页眉页脚识别；不能编造。若本轮设置了强制来源，所有题目的 source 必须逐字使用该值；未强制时不得按文件、图片、截图、页码、题号、小节或题型拆分来源，也不得在来源末尾追加括号说明。
         7. 自动识别课程：优先使用可用课程库中的名称；明确属于其他课程时在题目级 course 覆盖。
         8. 去重：同批资料内部以及（若提供了当前题库参考文件）与现有题库去重；保留有原答案/原解析、图片完整、来源明确的一条；不要误删真正的变式题。
         9. 标签：提取章节、知识点、方法名等；标题简短；hint 只在明显且不泄题时填写。

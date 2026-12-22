@@ -197,10 +197,65 @@ struct StudyQuizPromptSettings: Codable, Equatable {
     var solveMissing = "solve"
     var matchFlashcards = true
     var sourceFallback = "auto"
+    var sourceOverride = ""
     var scoreMissing = "empty"
     var mistakeRule = "clear"
     var recordWrongAnswer = true
     var errorAnalysis = "brief"
+
+    private enum CodingKeys: String, CodingKey {
+        case focus, exclude, typeFilterMode, types, answerDepth, language, imagePolicy
+        case defaultCourse, extra, maxQuestions, dedupe, solveMissing, matchFlashcards
+        case sourceFallback, sourceOverride, scoreMissing, mistakeRule, recordWrongAnswer, errorAnalysis
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        focus = try container.decodeIfPresent(String.self, forKey: .focus) ?? ""
+        exclude = try container.decodeIfPresent(String.self, forKey: .exclude) ?? ""
+        typeFilterMode = try container.decodeIfPresent(String.self, forKey: .typeFilterMode) ?? "all"
+        types = try container.decodeIfPresent([String].self, forKey: .types) ?? []
+        answerDepth = try container.decodeIfPresent(String.self, forKey: .answerDepth) ?? "high"
+        language = try container.decodeIfPresent(String.self, forKey: .language) ?? "follow"
+        imagePolicy = try container.decodeIfPresent(String.self, forKey: .imagePolicy) ?? "source-only"
+        defaultCourse = try container.decodeIfPresent(String.self, forKey: .defaultCourse) ?? ""
+        extra = try container.decodeIfPresent(String.self, forKey: .extra) ?? ""
+        maxQuestions = try container.decodeIfPresent(String.self, forKey: .maxQuestions) ?? ""
+        dedupe = try container.decodeIfPresent(String.self, forKey: .dedupe) ?? "standard"
+        solveMissing = try container.decodeIfPresent(String.self, forKey: .solveMissing) ?? "solve"
+        matchFlashcards = try container.decodeIfPresent(Bool.self, forKey: .matchFlashcards) ?? true
+        sourceFallback = try container.decodeIfPresent(String.self, forKey: .sourceFallback) ?? "auto"
+        sourceOverride = try container.decodeIfPresent(String.self, forKey: .sourceOverride) ?? ""
+        scoreMissing = try container.decodeIfPresent(String.self, forKey: .scoreMissing) ?? "empty"
+        mistakeRule = try container.decodeIfPresent(String.self, forKey: .mistakeRule) ?? "clear"
+        recordWrongAnswer = try container.decodeIfPresent(Bool.self, forKey: .recordWrongAnswer) ?? true
+        errorAnalysis = try container.decodeIfPresent(String.self, forKey: .errorAnalysis) ?? "brief"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(focus, forKey: .focus)
+        try container.encode(exclude, forKey: .exclude)
+        try container.encode(typeFilterMode, forKey: .typeFilterMode)
+        try container.encode(types, forKey: .types)
+        try container.encode(answerDepth, forKey: .answerDepth)
+        try container.encode(language, forKey: .language)
+        try container.encode(imagePolicy, forKey: .imagePolicy)
+        try container.encode(defaultCourse, forKey: .defaultCourse)
+        try container.encode(extra, forKey: .extra)
+        try container.encode(maxQuestions, forKey: .maxQuestions)
+        try container.encode(dedupe, forKey: .dedupe)
+        try container.encode(solveMissing, forKey: .solveMissing)
+        try container.encode(matchFlashcards, forKey: .matchFlashcards)
+        try container.encode(sourceFallback, forKey: .sourceFallback)
+        try container.encode(sourceOverride, forKey: .sourceOverride)
+        try container.encode(scoreMissing, forKey: .scoreMissing)
+        try container.encode(mistakeRule, forKey: .mistakeRule)
+        try container.encode(recordWrongAnswer, forKey: .recordWrongAnswer)
+        try container.encode(errorAnalysis, forKey: .errorAnalysis)
+    }
 
     static func load() -> StudyQuizPromptSettings {
         guard let data = UserDefaults.standard.data(forKey: "lumen.study.ai.quizPrompt.v1"),

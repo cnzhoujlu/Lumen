@@ -561,7 +561,9 @@ enum StudySyncApplier {
                 question.source = dto.source
                 question.classicLevelRaw = dto.classicLevelRaw
                 question.difficulty = dto.difficulty
-                question.reviewIndex = max(dto.reviewIndex, 1)
+                if let reviewIndex = dto.reviewIndex {
+                    question.reviewIndex = max(Int(reviewIndex.rounded()), 1)
+                }
                 question.score = dto.score
                 question.tags = dto.tags
                 question.favorite = dto.favorite

@@ -304,6 +304,7 @@ private func optionLetter(_ index: Int) -> String {
 struct QuestionEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \MagicCard.title) private var magicCards: [MagicCard]
 
     let question: StudyQuestion?
 
@@ -322,11 +323,13 @@ struct QuestionEditorView: View {
     @State private var hasDifficulty: Bool
     @State private var difficulty: Int
     @State private var reviewIndex: Int
+    @State private var scoreText: String
     @State private var tagsText: String
     @State private var favorite: Bool
     @State private var pinned: Bool
     @State private var needsReview: Bool
     @State private var folderID: String?
+    @State private var flashcardIDs: [String]
     @State private var errorMessage: String?
 
     init(
@@ -355,10 +358,12 @@ struct QuestionEditorView: View {
         _hasDifficulty = State(initialValue: question?.difficulty != nil)
         _difficulty = State(initialValue: question?.difficulty ?? 3)
         _reviewIndex = State(initialValue: question?.reviewIndex ?? 1)
+        _scoreText = State(initialValue: question?.score.map { String($0) } ?? "")
         _tagsText = State(initialValue: (question?.tags ?? []).joined(separator: ", "))
         _favorite = State(initialValue: question?.favorite ?? false)
         _pinned = State(initialValue: question?.pinned ?? false)
         _needsReview = State(initialValue: question?.needsReview ?? false)
+        _flashcardIDs = State(initialValue: question?.flashcardIDs ?? [])
     }
 
     var body: some View {
@@ -445,9 +450,34 @@ struct QuestionEditorView: View {
                         Stepper("难度：\(difficulty) / 5", value: $difficulty, in: 1...5)
                     }
                     Stepper("复习指数：\(reviewIndex)", value: $reviewIndex, in: 1...999)
+                    TextField("分值（可选）", text: $scoreText)
+                        .keyboardType(.decimalPad)
                     Toggle("收藏", isOn: $favorite)
                     Toggle("置顶", isOn: $pinned)
                     Toggle("标记待复习", isOn: $needsReview)
+                }
+
+                Section("关联闪卡") {
+                    if magicCards.isEmpty {
+                        Text("当前还没有闪卡。")
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                    } else {
+                        StudyMultiSelectMenu(
+                            title: "关联闪卡",
+                            options: magicCards.map {
+                                StudyMultiSelectOption(
+                                    id: $0.id,
+                                    label: $0.title.isEmpty ? "未命名闪卡" : $0.title
+                                )
+                            },
+                            selection: Binding(
+                                get: { Set(flashcardIDs) },
+                                set: { flashcardIDs = Array($0).sorted() }
+                            ),
+                            emptySummary: "未关联"
+                        )
+                    }
                 }
             }
             .navigationTitle(question == nil ? "添加题目" : "编辑题目")
@@ -524,6 +554,16 @@ struct QuestionEditorView: View {
         }
 
         let tags = tagsText.split(whereSeparator: { $0 == "," || $0 == "，" }).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let trimmedScore = scoreText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scoreValue: Double?
+        if trimmedScore.isEmpty {
+            scoreValue = nil
+        } else if let parsed = Double(trimmedScore), parsed >= 0, parsed <= 1_000_000 {
+            scoreValue = parsed
+        } else {
+            errorMessage = "分值必须是 0 到 1000000 之间的数字"
+            return
+        }
         let originalCourse = question?.courseName
         let originalSource = question?.source
         let target: StudyQuestion
@@ -547,7 +587,9 @@ struct QuestionEditorView: View {
         target.classicLevel = classicLevel
         target.difficulty = hasDifficulty ? difficulty : nil
         target.reviewIndex = max(reviewIndex, 1)
+        target.score = scoreValue
         target.tags = tags
+        target.flashcardIDs = flashcardIDs
         target.favorite = favorite
         target.pinned = pinned
         target.needsReview = needsReview

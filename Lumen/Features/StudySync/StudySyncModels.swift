@@ -596,7 +596,7 @@ struct StudySyncQuestionDTO: Codable {
     let source: String
     let classicLevelRaw: String
     let difficulty: Int?
-    let reviewIndex: Int
+    let reviewIndex: Double?
     let score: Double?
     let tags: [String]
     let favorite: Bool
@@ -874,7 +874,7 @@ enum StudySyncPayloadBuilder {
                     source: $0.source,
                     classicLevelRaw: $0.classicLevelRaw,
                     difficulty: $0.difficulty,
-                    reviewIndex: $0.reviewIndex,
+                    reviewIndex: Double($0.reviewIndex),
                     score: $0.score,
                     tags: $0.tags,
                     favorite: $0.favorite,

@@ -35,6 +35,9 @@ enum StudyBuddyDataRepair {
         }
 
         for mistake in mistakes {
+            if mistake.addedByRaw == "from-question-bank" {
+                mistake.addedByRaw = "manual"
+            }
             if mistake.questionID == nil {
                 mistake.questionID = questions.first {
                     $0.stem == mistake.stem

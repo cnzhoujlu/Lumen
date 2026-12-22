@@ -245,6 +245,7 @@ struct StudyAIImportView: View {
                     Text(option.label).tag(option.value)
                 }
             }
+            TextField("本轮强制来源（留空不强制）", text: $quizSettings.sourceOverride)
             Picker("分值缺失时", selection: $quizSettings.scoreMissing) {
                 ForEach(StudyAIOptions.scoreMissing) { option in
                     Text(option.label).tag(option.value)
