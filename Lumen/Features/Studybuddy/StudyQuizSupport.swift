@@ -137,7 +137,7 @@ struct StudyQuizConfig: Codable, Equatable {
     var classicLevels: [String] = []
     var minDifficulty: Int? = nil
     var maxDifficulty: Int? = nil
-    var minReviewIndex: Int = 1
+    var minReviewIndex: Double = 1
     var answerStatus: String = "all"
     var tags: [String] = []
     var questionCount: Int? = nil
@@ -159,13 +159,15 @@ struct StudyQuizQuestionSnapshot: Codable, Hashable {
     let answer: String
     let answerBoolean: Bool?
     let blanks: [String]
+    let blankGroups: [[String]]?
     let analysis: String
     let hint: String
     let source: String
     let classicLevelRaw: String
     let difficulty: Int?
-    let reviewIndex: Int
+    let reviewIndex: Double
     let tags: [String]
+    let imageFileNames: [String]?
 
     init(question: StudyQuestion) {
         id = question.id
@@ -177,13 +179,15 @@ struct StudyQuizQuestionSnapshot: Codable, Hashable {
         answer = question.answer
         answerBoolean = question.answerBoolean
         blanks = question.blanks
+        blankGroups = question.type == .blank ? question.effectiveBlankGroups : nil
         analysis = question.analysis
         hint = question.hint
         source = question.source
         classicLevelRaw = question.classicLevelRaw
         difficulty = question.difficulty
-        reviewIndex = question.reviewIndex
+        reviewIndex = question.effectiveReviewIndex
         tags = question.tags
+        imageFileNames = question.imageFileNames.isEmpty ? nil : question.imageFileNames
     }
 
     init(mistake: Mistake) {
@@ -202,7 +206,8 @@ struct StudyQuizQuestionSnapshot: Codable, Hashable {
         options = mistake.options
         answer = mistake.answer
         answerBoolean = mistake.questionType == .judge ? mistake.answer.contains("正确") : nil
-        blanks = mistake.questionType == .fill ? [mistake.answer] : []
+        blanks = mistake.questionType == .fill ? mistake.effectiveBlankGroups.flatMap { $0 } : []
+        blankGroups = mistake.questionType == .fill ? mistake.effectiveBlankGroups : nil
         analysis = mistake.explanation
         hint = ""
         source = ""
@@ -210,6 +215,7 @@ struct StudyQuizQuestionSnapshot: Codable, Hashable {
         difficulty = nil
         reviewIndex = 1
         tags = []
+        imageFileNames = mistake.imageFileNames.isEmpty ? nil : mistake.imageFileNames
     }
 
     var type: StudyQuestionType {
@@ -223,10 +229,34 @@ struct StudyQuizQuestionSnapshot: Codable, Hashable {
         case .judge:
             return answerBoolean == true ? "正确" : "错误"
         case .blank:
-            return blanks.isEmpty ? answer : blanks.joined(separator: " / ")
+            let groups = effectiveBlankGroups
+            if groups.count > 1 {
+                return groups.enumerated()
+                    .map { "空\($0.offset + 1)：\($0.element.joined(separator: " / "))" }
+                    .joined(separator: "；")
+            }
+            if let first = groups.first {
+                return first.joined(separator: " / ")
+            }
+            return answer
         default:
             return answer
         }
+    }
+
+    var effectiveBlankGroups: [[String]] {
+        guard type == .blank else { return [] }
+        let groups = StudyBlankGroups.normalize(blankGroups ?? [])
+        if !groups.isEmpty { return groups }
+        if !blanks.isEmpty { return [blanks] }
+        if !answer.isEmpty {
+            let parts = answer
+                .split(separator: "|")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !parts.isEmpty { return [parts] }
+        }
+        return []
     }
 }
 
@@ -235,6 +265,7 @@ struct StudyQuizItem: Codable, Identifiable, Hashable {
     var optionOrder: [Int] = []
     var selectedOptions: [Int] = []
     var textAnswer: String = ""
+    var blankAnswers: [String]? = nil
     var userAnswer: String = ""
     var result: String? = nil
     var selfAssessed: Bool? = nil
@@ -246,9 +277,12 @@ struct StudyQuizItem: Codable, Identifiable, Hashable {
 
     var id: String { questionID }
     var isAnswered: Bool {
-        result != nil
-            || markedUnknown == true
-            || userAnswer.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+        if result != nil || markedUnknown == true { return true }
+        if userAnswer.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty { return true }
+        if let blankAnswers {
+            return blankAnswers.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
+        }
+        return false
     }
     var isCorrect: Bool? {
         if let result { return result == "correct" }
@@ -448,11 +482,16 @@ enum StudyQuizEvaluator {
             let expected = snapshot.answerBoolean ?? snapshot.answer.contains("正确")
             return item.textAnswer == (expected ? "true" : "false")
         case .blank:
-            let accepted = snapshot.blanks.isEmpty
-                ? snapshot.answer.split(separator: "|").map(String.init)
-                : snapshot.blanks
-            let normalized = normalizeBlank(item.textAnswer)
-            return accepted.contains { normalizeBlank($0) == normalized }
+            let groups = snapshot.effectiveBlankGroups
+            let answers = item.blankAnswers ?? [item.textAnswer]
+            guard !groups.isEmpty, answers.count >= groups.count else { return false }
+            for (index, accepted) in groups.enumerated() {
+                let normalized = normalizeBlank(answers[index])
+                if !accepted.contains(where: { normalizeBlank($0) == normalized }) {
+                    return false
+                }
+            }
+            return true
         case .proof, .solution, .drawing, .other:
             return item.selfAssessed ?? false
         }
@@ -466,6 +505,19 @@ enum StudyQuizEvaluator {
             if item.textAnswer == "true" { return "正确" }
             if item.textAnswer == "false" { return "错误" }
             return ""
+        case .blank:
+            if let answers = item.blankAnswers {
+                let trimmed = answers.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                guard trimmed.contains(where: { !$0.isEmpty }) else { return "" }
+                if trimmed.count > 1 {
+                    return trimmed.enumerated()
+                        .map { "空\($0.offset + 1)：\($0.element)" }
+                        .joined(separator: "；")
+                }
+                if let first = trimmed.first, !first.isEmpty { return first }
+                return ""
+            }
+            return item.textAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         default:
             return item.textAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -635,7 +687,7 @@ enum StudyQuizSessionFactory {
             if let max = config.maxDifficulty, let value = question.difficulty, value > max { return false }
             if let min = config.minDifficulty, question.difficulty == nil { return false }
             if let max = config.maxDifficulty, question.difficulty == nil { return false }
-            if question.reviewIndex < config.minReviewIndex { return false }
+            if question.effectiveReviewIndex < config.minReviewIndex { return false }
             if !config.tags.isEmpty, Set(question.tags).isDisjoint(with: config.tags) { return false }
             let s = stats[question.id]
             switch config.answerStatus {
@@ -681,7 +733,7 @@ enum StudyQuizSessionFactory {
             case .difficulty:
                 return (left.difficulty ?? 0) < (right.difficulty ?? 0)
             case .reviewIndex:
-                return left.reviewIndex < right.reviewIndex
+                return left.effectiveReviewIndex < right.effectiveReviewIndex
             case .score:
                 return (left.score ?? 0) < (right.score ?? 0)
             case .source:
@@ -723,6 +775,12 @@ enum StudyMistakeRecorder {
 
             let mistake = findMistake(snapshot: snapshot, questionID: item.questionID, in: working)
             if let mistake {
+                if snapshot.type == .blank, mistake.blankGroups.isEmpty {
+                    mistake.blankGroups = snapshot.effectiveBlankGroups
+                }
+                if mistake.imageFileNames.isEmpty, let images = snapshot.imageFileNames, !images.isEmpty {
+                    mistake.imageFileNames = images
+                }
                 if mode == .mistakeReview, result == "correct" {
                     mistake.reviewCount += 1
                     mistake.correctCount += 1
@@ -764,8 +822,9 @@ enum StudyMistakeRecorder {
                     stem: snapshot.stem,
                     options: snapshot.options,
                     answer: snapshot.correctAnswerText,
+                    blankGroups: snapshot.type == .blank ? snapshot.effectiveBlankGroups : [],
                     explanation: snapshot.analysis,
-                    imageFileNames: [],
+                    imageFileNames: snapshot.imageFileNames ?? [],
                     createdAt: record.startedAt,
                     reviewCount: 1,
                     correctCount: result == "correct" ? 1 : 0,

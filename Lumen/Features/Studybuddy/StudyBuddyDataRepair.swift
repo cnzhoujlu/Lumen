@@ -2,8 +2,8 @@ import Foundation
 import SwiftData
 
 /// Lightweight, idempotent repair for records written before the Studybuddy
-/// parity fields existed. It only fills missing values and never deletes or
-/// overwrites user content.
+/// parity fields existed. It fills missing values and normalizes known legacy
+/// enum values without deleting data or rewriting user-authored question text.
 enum StudyBuddyDataRepair {
     static func repair(container: ModelContainer) {
         let context = ModelContext(container)
@@ -34,9 +34,20 @@ enum StudyBuddyDataRepair {
             }
         }
 
+        for question in questions where question.reviewIndexDecimal == nil {
+            question.reviewIndexDecimal = question.effectiveReviewIndex
+        }
+
         for mistake in mistakes {
             if mistake.addedByRaw == "from-question-bank" {
                 mistake.addedByRaw = "manual"
+            }
+            if mistake.addedByRaw == "self-test",
+               let firstSourceID = mistake.sourceSessionIDs.first,
+               let sourceRecord = recordsByID[firstSourceID],
+               sourceRecord.kindRaw == "self-test",
+               sourceRecord.sessionState?.config.autoAddMistakes == false {
+                mistake.addedByRaw = "settlement"
             }
             if mistake.questionID == nil {
                 mistake.questionID = questions.first {

@@ -555,7 +555,13 @@ enum StudySyncApplier {
                 question.options = dto.options
                 question.answer = dto.answer
                 question.answerBoolean = dto.answerBoolean
+                let previousBlanks = question.blanks
                 question.blanks = dto.blanks
+                if let blankGroups = dto.blankGroups {
+                    question.blankGroups = blankGroups
+                } else if question.type == .blank, dto.blanks != previousBlanks {
+                    question.blankGroupsJSON = ""
+                }
                 question.analysis = dto.analysis
                 question.hint = dto.hint
                 question.source = dto.source
@@ -563,6 +569,7 @@ enum StudySyncApplier {
                 question.difficulty = dto.difficulty
                 if let reviewIndex = dto.reviewIndex {
                     question.reviewIndex = max(Int(reviewIndex.rounded()), 1)
+                    question.reviewIndexDecimal = max(reviewIndex, 1)
                 }
                 question.score = dto.score
                 question.tags = dto.tags
@@ -574,6 +581,12 @@ enum StudySyncApplier {
                 question.reviewNote = dto.reviewNote
                 if let flashcardIDs = dto.flashcardIDs {
                     question.flashcardIDs = flashcardIDs
+                }
+                if let imageFileNames = dto.imageFileNames {
+                    question.imageFileNames = imageFileNames
+                }
+                if let attachmentNames = dto.attachmentNames {
+                    question.attachmentNames = attachmentNames
                 }
                 if let folderID = dto.folderID {
                     question.folderID = folderID
@@ -641,6 +654,9 @@ enum StudySyncApplier {
                 mistake.stem = dto.stem
                 mistake.options = dto.options
                 mistake.answer = dto.answer
+                if let blankGroups = dto.blankGroups {
+                    mistake.blankGroups = blankGroups
+                }
                 mistake.explanation = dto.explanation
                 mistake.imageFileNames = dto.imageFileNames
                 mistake.createdAt = StudySyncDates.parseISO8601(dto.createdAt) ?? now

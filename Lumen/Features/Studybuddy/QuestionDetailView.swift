@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct QuestionDetailView: View {
     let questionID: String
@@ -16,6 +17,7 @@ struct QuestionDetailView: View {
     @State private var showMove = false
     @State private var showDeleteConfirm = false
     @State private var selectedFlashcard: MagicCard?
+    @State private var previewMediaURL: URL?
 
     private var question: StudyQuestion? {
         questions.first { $0.id == questionID }
@@ -67,6 +69,7 @@ struct QuestionDetailView: View {
             if let question {
                 VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                     questionHeader(question)
+                    mediaSection(question)
                     answerCard(question)
                     metadataCard(question)
                     statisticsCard(question)
@@ -119,6 +122,14 @@ struct QuestionDetailView: View {
             }
             .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: Binding(
+            get: { previewMediaURL != nil },
+            set: { if !$0 { previewMediaURL = nil } }
+        )) {
+            if let previewMediaURL {
+                QuickLookView(url: previewMediaURL)
+            }
+        }
         .alert("删除题目？", isPresented: $showDeleteConfirm) {
             Button("删除", role: .destructive) { deleteQuestion() }
             Button("取消", role: .cancel) {}
@@ -154,14 +165,81 @@ struct QuestionDetailView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(Color.lumenInk)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(question.stem)
-                .font(.body)
-                .foregroundStyle(Color.lumenInk)
-                .fixedSize(horizontal: false, vertical: true)
+            StudyMarkdownText(markdown: question.stem)
                 .textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lumenCard()
+    }
+
+    @ViewBuilder
+    private func mediaSection(_ question: StudyQuestion) -> some View {
+        if !question.imageFileNames.isEmpty || !question.attachmentNames.isEmpty {
+            VStack(alignment: .leading, spacing: LumenSpacing.md) {
+                if !question.imageFileNames.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("题目图片")
+                            .font(.headline)
+                        ScrollView(.horizontal) {
+                            HStack(alignment: .top, spacing: 10) {
+                                ForEach(question.imageFileNames, id: \.self) { name in
+                                    if let image = UIImage(contentsOfFile: LumenFiles.studyImageURL(name).path) {
+                                        Button {
+                                            previewMediaURL = LumenFiles.studyImageURL(name)
+                                        } label: {
+                                            Image(uiImage: image)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(maxWidth: 280, maxHeight: 220)
+                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        }
+                                        .buttonStyle(.plain)
+                                    } else {
+                                        Label(name, systemImage: "photo")
+                                            .font(.caption)
+                                            .foregroundStyle(Color.lumenInkSecondary)
+                                    }
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lumenCard()
+                }
+                if !question.attachmentNames.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("附件")
+                            .font(.headline)
+                        ForEach(question.attachmentNames, id: \.self) { name in
+                            HStack(spacing: 8) {
+                                Button {
+                                    previewMediaURL = LumenFiles.magicURL(name)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "paperclip")
+                                            .foregroundStyle(Color.lumenAccent)
+                                        Text(name)
+                                            .font(.subheadline)
+                                            .foregroundStyle(Color.lumenInk)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                ShareLink(item: LumenFiles.magicURL(name)) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.lumenInkSecondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lumenCard()
+                }
+            }
+        }
     }
 
     private func answerCard(_ question: StudyQuestion) -> some View {
@@ -179,23 +257,21 @@ struct QuestionDetailView: View {
                                 .foregroundStyle(isCorrect ? Color.white : Color.lumenAccent)
                                 .frame(width: 24, height: 24)
                                 .background(Circle().fill(isCorrect ? Color.lumenMint : Color.lumenAccentSoft))
-                            Text(option)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.lumenInk)
+                            StudyMarkdownText(markdown: option)
                         }
                     }
                 }
             }
-            Text("正确答案：\(question.correctAnswerText)")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.lumenMint)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("正确答案")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenMint)
+                StudyMarkdownText(markdown: question.correctAnswerText)
+            }
             if !question.analysis.isEmpty {
                 Text("解析")
                     .font(.subheadline.weight(.semibold))
-                Text(question.analysis)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.lumenInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                StudyMarkdownText(markdown: question.analysis)
             }
             if !question.hint.isEmpty {
                 Text("提示：\(question.hint)")
@@ -216,7 +292,7 @@ struct QuestionDetailView: View {
             LabeledContent("文件夹", value: folderText)
             LabeledContent("经典度", value: question.classicLevel.label)
             LabeledContent("难度", value: question.difficulty.map { String($0) } ?? "未设置")
-            LabeledContent("复习指数", value: "\(question.reviewIndex)")
+            LabeledContent("复习指数", value: question.reviewIndexText)
             LabeledContent("分值", value: question.score.map { String(format: "%.1f", $0) } ?? "未设置")
             if !question.tags.isEmpty {
                 LabeledContent("标签", value: question.tags.joined(separator: "、"))

@@ -289,13 +289,9 @@ struct QuizRecordDetailView: View {
                                     .font(.caption)
                                     .foregroundStyle(Color.lumenInkSecondary)
                             }
-                            Text("正确答案：\(snapshot.correctAnswerText)")
-                                .font(.caption)
-                                .foregroundStyle(Color.lumenMint)
+                            StudyMarkdownText(markdown: "**正确答案：**" + snapshot.correctAnswerText)
                             if !snapshot.analysis.isEmpty {
-                                Text(snapshot.analysis)
-                                    .font(.caption2)
-                                    .foregroundStyle(Color.lumenInkSecondary)
+                                StudyMarkdownText(markdown: snapshot.analysis)
                                     .lineLimit(3)
                             }
                         }

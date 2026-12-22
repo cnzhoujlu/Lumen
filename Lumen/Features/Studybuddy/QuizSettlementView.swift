@@ -273,14 +273,9 @@ struct QuizSettlementView: View {
                         Text("解析")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.lumenInkSecondary)
-                        Text(snapshot.analysis)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.lumenInk)
-                            .fixedSize(horizontal: false, vertical: true)
+                        StudyMarkdownText(markdown: snapshot.analysis)
                     }
-                    Text("正确答案：\(snapshot.correctAnswerText)")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenMint)
+                    StudyMarkdownText(markdown: "**正确答案：**" + snapshot.correctAnswerText)
                     if !snapshot.source.isEmpty || !snapshot.courseName.isEmpty {
                         Text([snapshot.courseName, snapshot.source].filter { $0.nonEmpty }.joined(separator: " · "))
                             .font(.caption2)

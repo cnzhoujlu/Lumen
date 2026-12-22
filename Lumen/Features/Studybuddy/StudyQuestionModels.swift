@@ -1,6 +1,37 @@
 import Foundation
 import SwiftData
 
+enum StudyBlankGroups {
+    static func decode(_ json: String) -> [[String]] {
+        guard let data = json.data(using: .utf8),
+              let values = try? JSONDecoder().decode([[String]].self, from: data) else {
+            return []
+        }
+        return normalize(values)
+    }
+
+    static func encode(_ groups: [[String]]) -> String {
+        let values = normalize(groups)
+        guard !values.isEmpty,
+              let data = try? JSONEncoder().encode(values) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func normalize(_ groups: [[String]]) -> [[String]] {
+        groups
+            .map { group in
+                group
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+            }
+            .filter { !$0.isEmpty }
+    }
+
+    static func flatten(_ groups: [[String]]) -> [String] {
+        normalize(groups).flatMap { $0 }
+    }
+}
+
 enum StudyQuestionType: String, Codable, CaseIterable, Identifiable {
     case single, multiple, blank, judge, proof, solution, drawing, other
 
@@ -63,12 +94,14 @@ final class StudyQuestion {
     var answer: String
     var answerBoolean: Bool?
     var blanks: [String]
+    var blankGroupsJSON: String = ""
     var analysis: String
     var hint: String
     var source: String
     var classicLevelRaw: String
     var difficulty: Int?
     var reviewIndex: Int
+    var reviewIndexDecimal: Double? = nil
     var score: Double?
     var tags: [String]
     var favorite: Bool
@@ -78,6 +111,8 @@ final class StudyQuestion {
     var answerConfidenceRaw: String
     var reviewNote: String
     var flashcardIDs: [String] = []
+    var attachmentNames: [String] = []
+    var imageFileNames: [String] = []
     var folderID: String? = nil
     var createdAt: Date
     var updatedAt: Date
@@ -92,12 +127,14 @@ final class StudyQuestion {
         answer: String = "",
         answerBoolean: Bool? = nil,
         blanks: [String] = [],
+        blankGroups: [[String]] = [],
         analysis: String = "",
         hint: String = "",
         source: String = "",
         classicLevel: StudyClassicLevel = .normal,
         difficulty: Int? = nil,
         reviewIndex: Int = 1,
+        reviewIndexDecimal: Double? = nil,
         score: Double? = nil,
         tags: [String] = [],
         favorite: Bool = false,
@@ -107,6 +144,8 @@ final class StudyQuestion {
         answerConfidenceRaw: String = "medium",
         reviewNote: String = "",
         flashcardIDs: [String] = [],
+        attachmentNames: [String] = [],
+        imageFileNames: [String] = [],
         folderID: String? = nil,
         createdAt: Date = .now,
         updatedAt: Date = .now
@@ -119,13 +158,16 @@ final class StudyQuestion {
         self.options = options
         self.answer = answer
         self.answerBoolean = answerBoolean
-        self.blanks = blanks
+        let normalizedGroups = StudyBlankGroups.normalize(blankGroups)
+        self.blanks = blanks.isEmpty ? StudyBlankGroups.flatten(normalizedGroups) : blanks
+        self.blankGroupsJSON = StudyBlankGroups.encode(blankGroups)
         self.analysis = analysis
         self.hint = hint
         self.source = source
         self.classicLevelRaw = classicLevel.rawValue
         self.difficulty = difficulty
         self.reviewIndex = max(reviewIndex, 1)
+        self.reviewIndexDecimal = reviewIndexDecimal.map { max($0, 1) }
         self.score = score
         self.tags = tags
         self.favorite = favorite
@@ -135,6 +177,8 @@ final class StudyQuestion {
         self.answerConfidenceRaw = answerConfidenceRaw
         self.reviewNote = reviewNote
         self.flashcardIDs = flashcardIDs
+        self.attachmentNames = attachmentNames
+        self.imageFileNames = imageFileNames
         self.folderID = folderID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -164,10 +208,59 @@ final class StudyQuestion {
         case .judge:
             return answerBoolean == true ? "正确" : "错误"
         case .blank:
-            return blanks.isEmpty ? answer : blanks.joined(separator: " / ")
+            let groups = effectiveBlankGroups
+            if groups.count > 1 {
+                return groups.enumerated()
+                    .map { "空\($0.offset + 1)：\($0.element.joined(separator: " / "))" }
+                    .joined(separator: "；")
+            }
+            if let first = groups.first {
+                return first.joined(separator: " / ")
+            }
+            return answer
         default:
             return answer
         }
+    }
+
+    var blankGroups: [[String]] {
+        get { StudyBlankGroups.decode(blankGroupsJSON) }
+        set {
+            let groups = StudyBlankGroups.normalize(newValue)
+            blankGroupsJSON = StudyBlankGroups.encode(groups)
+            if type == .blank {
+                blanks = StudyBlankGroups.flatten(groups)
+            }
+        }
+    }
+
+    var effectiveBlankGroups: [[String]] {
+        guard type == .blank else { return [] }
+        let groups = StudyBlankGroups.normalize(blankGroups)
+        if !groups.isEmpty { return groups }
+        if !blanks.isEmpty { return [blanks] }
+        if !answer.isEmpty {
+            let parts = answer
+                .split(separator: "|")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !parts.isEmpty { return [parts] }
+        }
+        return []
+    }
+
+    var effectiveReviewIndex: Double {
+        max(reviewIndexDecimal ?? Double(reviewIndex), 1)
+    }
+
+    var reviewIndexText: String {
+        let value = effectiveReviewIndex
+        if value == value.rounded() {
+            return String(Int(value))
+        }
+        return String(format: "%.2f", value)
+            .replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\.$", with: "", options: .regularExpression)
     }
 }
 

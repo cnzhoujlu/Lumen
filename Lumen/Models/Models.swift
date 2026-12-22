@@ -641,6 +641,7 @@ final class Mistake {
     var stem: String
     var options: [String]
     var answer: String
+    var blankGroupsJSON: String = ""
     var explanation: String
     var imageFileNames: [String]
     var createdAt: Date
@@ -668,6 +669,7 @@ final class Mistake {
         stem: String = "",
         options: [String] = [],
         answer: String = "",
+        blankGroups: [[String]] = [],
         explanation: String = "",
         imageFileNames: [String] = [],
         createdAt: Date = .now,
@@ -694,6 +696,7 @@ final class Mistake {
         self.stem = stem
         self.options = options
         self.answer = answer
+        self.blankGroupsJSON = StudyBlankGroups.encode(blankGroups)
         self.explanation = explanation
         self.imageFileNames = imageFileNames
         self.createdAt = createdAt
@@ -721,6 +724,25 @@ final class Mistake {
     }
 
     var effectiveCourseName: String { course?.name ?? courseName }
+
+    var blankGroups: [[String]] {
+        get { StudyBlankGroups.decode(blankGroupsJSON) }
+        set { blankGroupsJSON = StudyBlankGroups.encode(newValue) }
+    }
+
+    var effectiveBlankGroups: [[String]] {
+        guard questionType == .fill else { return [] }
+        let groups = StudyBlankGroups.normalize(blankGroups)
+        if !groups.isEmpty { return groups }
+        if !answer.isEmpty {
+            let parts = answer
+                .split(separator: "|")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !parts.isEmpty { return [parts] }
+        }
+        return []
+    }
 
     var accuracy: Double {
         reviewCount == 0 ? 0 : Double(correctCount) / Double(reviewCount)

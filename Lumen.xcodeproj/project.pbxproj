@@ -399,6 +399,10 @@
 			isa = PBXBuildFile;
 			fileRef = 44BD93828D859D38FFD7C32D /* StudyBuddyZip.swift */;
 		};
+		71E8D985AAD713549D6BA21D /* StudyMarkdownText.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 017432585DA448397035C098 /* StudyMarkdownText.swift */;
+		};
 		1AA51A5FAA15FFFD35A7B58D /* StudyQuestionModels.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */;
@@ -1151,6 +1155,12 @@
 			path = "StudyBuddyZip.swift";
 			sourceTree = "<group>";
 		};
+		017432585DA448397035C098 /* StudyMarkdownText.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudyMarkdownText.swift";
+			sourceTree = "<group>";
+		};
 		50AD3ABCF427F987BD507395 /* StudyQuestionModels.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1705,6 +1715,7 @@
 				81416C0032A5063BD09CB577,
 				A4379A33A8BFD58A87EFFAFF,
 				44BD93828D859D38FFD7C32D,
+				017432585DA448397035C098,
 				50AD3ABCF427F987BD507395,
 				E17CA24D5CD2C56DE57C5538,
 				D5F560C960614F56DEAAF990,
@@ -2131,6 +2142,7 @@
 				42436053DB97CB527C2153FB,
 				6240EF4A68007EDA1207E875,
 				2A2D9A65D241C880FA0E1192,
+				71E8D985AAD713549D6BA21D,
 				1AA51A5FAA15FFFD35A7B58D,
 				F14906D404E91FC4F91EAD25,
 				774423A5F8C9004F54FC7DF4,

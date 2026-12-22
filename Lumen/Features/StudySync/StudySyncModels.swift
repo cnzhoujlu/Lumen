@@ -591,6 +591,7 @@ struct StudySyncQuestionDTO: Codable {
     let answer: String
     let answerBoolean: Bool?
     let blanks: [String]
+    let blankGroups: [[String]]?
     let analysis: String
     let hint: String
     let source: String
@@ -606,6 +607,8 @@ struct StudySyncQuestionDTO: Codable {
     let answerConfidenceRaw: String
     let reviewNote: String
     let flashcardIDs: [String]?
+    let imageFileNames: [String]?
+    let attachmentNames: [String]?
     let folderID: String?
     let createdAt: String
     let updatedAt: String
@@ -639,6 +642,7 @@ struct StudySyncMistakeDTO: Codable {
     let stem: String
     let options: [String]
     let answer: String
+    let blankGroups: [[String]]?
     let explanation: String
     let imageFileNames: [String]
     let createdAt: String
@@ -869,12 +873,13 @@ enum StudySyncPayloadBuilder {
                     answer: $0.answer,
                     answerBoolean: $0.answerBoolean,
                     blanks: $0.blanks,
+                    blankGroups: $0.type == .blank ? $0.effectiveBlankGroups : nil,
                     analysis: $0.analysis,
                     hint: $0.hint,
                     source: $0.source,
                     classicLevelRaw: $0.classicLevelRaw,
                     difficulty: $0.difficulty,
-                    reviewIndex: Double($0.reviewIndex),
+                    reviewIndex: $0.effectiveReviewIndex,
                     score: $0.score,
                     tags: $0.tags,
                     favorite: $0.favorite,
@@ -884,6 +889,8 @@ enum StudySyncPayloadBuilder {
                     answerConfidenceRaw: $0.answerConfidenceRaw,
                     reviewNote: $0.reviewNote,
                     flashcardIDs: $0.flashcardIDs,
+                    imageFileNames: $0.imageFileNames.isEmpty ? nil : $0.imageFileNames,
+                    attachmentNames: $0.attachmentNames.isEmpty ? nil : $0.attachmentNames,
                     folderID: $0.folderID,
                     createdAt: StudySyncDates.iso8601($0.createdAt),
                     updatedAt: StudySyncDates.iso8601($0.updatedAt)
@@ -919,6 +926,7 @@ enum StudySyncPayloadBuilder {
                     stem: $0.stem,
                     options: $0.options,
                     answer: $0.answer,
+                    blankGroups: $0.questionType == .fill ? $0.effectiveBlankGroups : nil,
                     explanation: $0.explanation,
                     imageFileNames: $0.imageFileNames,
                     createdAt: StudySyncDates.iso8601($0.createdAt),

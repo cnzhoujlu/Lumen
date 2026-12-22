@@ -526,10 +526,7 @@ struct MistakeDetailView: View {
                     }
 
                     sectionCard(title: "题目") {
-                        Text(mistake.stem)
-                            .font(.body)
-                            .foregroundStyle(Color.lumenInk)
-                            .fixedSize(horizontal: false, vertical: true)
+                        StudyMarkdownText(markdown: mistake.stem)
                     }
 
                     if !mistake.options.isEmpty {
@@ -543,18 +540,18 @@ struct MistakeDetailView: View {
                     }
 
                     sectionCard(title: "正确答案") {
-                        Text(mistake.answer.isEmpty ? "尚未填写" : mistake.answer)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(mistake.answer.isEmpty ? Color.lumenInkTertiary : Color.lumenMint)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if mistake.answer.isEmpty {
+                            Text("尚未填写")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(Color.lumenInkTertiary)
+                        } else {
+                            StudyMarkdownText(markdown: mistake.answer)
+                        }
                     }
 
                     if !mistake.explanation.isEmpty {
                         sectionCard(title: "解析 / 易错点") {
-                            Text(mistake.explanation)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.lumenInk)
-                                .fixedSize(horizontal: false, vertical: true)
+                            StudyMarkdownText(markdown: mistake.explanation)
                         }
                     }
 
@@ -601,10 +598,7 @@ struct MistakeDetailView: View {
 
                     if !mistake.errorAnalysis.isEmpty {
                         sectionCard(title: "错因分析") {
-                            Text(mistake.errorAnalysis)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.lumenInk)
-                                .fixedSize(horizontal: false, vertical: true)
+                            StudyMarkdownText(markdown: mistake.errorAnalysis)
                         }
                     }
 
@@ -715,7 +709,7 @@ struct MistakeDetailView: View {
             HStack(spacing: LumenSpacing.md) {
                 ForEach(mistake.imageFileNames.prefix(3), id: \.self) { name in
                     Group {
-                        if let image = UIImage(contentsOfFile: LumenFiles.mistakeImageURL(name).path) {
+                    if let image = UIImage(contentsOfFile: LumenFiles.studyImageURL(name).path) {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFill()

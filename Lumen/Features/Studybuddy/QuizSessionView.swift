@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import Combine
 import Foundation
+import UIKit
 
 struct QuizSessionView: View {
     var onReturnHome: (() -> Void)?
@@ -22,6 +23,7 @@ struct QuizSessionView: View {
 
     @State private var selectedOptions: Set<Int> = []
     @State private var textAnswer = ""
+    @State private var blankAnswers: [String] = []
     @State private var judgeAnswer: Bool? = nil
     @State private var revealed = false
     @State private var questionStartedAt = Date()
@@ -61,7 +63,7 @@ struct QuizSessionView: View {
         case .judge:
             return judgeAnswer != nil
         case .blank:
-            return textAnswer.nonEmpty
+            return blankAnswers.contains { $0.nonEmpty }
         case .proof, .solution, .drawing, .other:
             return true
         }
@@ -308,11 +310,24 @@ struct QuizSessionView: View {
                         .lineLimit(1)
                 }
             }
-            Text(snapshot.stem)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Color.lumenInk)
-                .fixedSize(horizontal: false, vertical: true)
+            StudyMarkdownText(markdown: snapshot.stem)
                 .textSelection(.enabled)
+            if let imageFileNames = snapshot.imageFileNames, !imageFileNames.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(imageFileNames, id: \.self) { name in
+                            if let image = UIImage(contentsOfFile: LumenFiles.studyImageURL(name).path) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(maxWidth: 280, maxHeight: 200)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
             answerInput(item: item, snapshot: snapshot, state: state)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -346,22 +361,45 @@ struct QuizSessionView: View {
             }
             .disabled(!canEdit || state.paused)
         case .blank:
-            TextField("填写答案", text: $textAnswer)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(.horizontal, 12)
-                .frame(minHeight: 46)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.lumenSurfaceAlt)
-                )
-                .disabled(!canEdit || state.paused)
-                .onChange(of: textAnswer) { _, _ in
-                    if canEdit, !state.paused {
-                        commitDraft()
-                        clearMarkedUnknownForCurrent()
+            let groups = snapshot.effectiveBlankGroups
+            let count = max(groups.count, 1)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(0..<count, id: \.self) { index in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if count > 1 {
+                            Text("第 \(index + 1) 空")
+                                .font(.caption2)
+                                .foregroundStyle(Color.lumenInkSecondary)
+                        }
+                        TextField(count > 1 ? "填写第 \(index + 1) 空" : "填写答案", text: Binding(
+                            get: { index < blankAnswers.count ? blankAnswers[index] : "" },
+                            set: { value in
+                                if blankAnswers.count <= index {
+                                    blankAnswers.append(contentsOf: Array(repeating: "", count: index + 1 - blankAnswers.count))
+                                }
+                                if blankAnswers.indices.contains(index) {
+                                    blankAnswers[index] = value
+                                }
+                            }
+                        ))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 46)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.lumenSurfaceAlt)
+                        )
                     }
                 }
+            }
+            .disabled(!canEdit || state.paused)
+            .onChange(of: blankAnswers) { _, _ in
+                if canEdit, !state.paused {
+                    commitDraft()
+                    clearMarkedUnknownForCurrent()
+                }
+            }
         case .proof, .solution, .drawing, .other:
             TextEditor(text: $textAnswer)
                 .font(.body)
@@ -402,11 +440,7 @@ struct QuizSessionView: View {
                     .background(
                         Circle().fill(selected ? Color.lumenAccent : Color.lumenAccentSoft)
                     )
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.lumenInk)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                StudyMarkdownText(markdown: text)
                 if selected {
                     Image(systemName: multiple ? "checkmark.square.fill" : "checkmark.circle.fill")
                         .foregroundStyle(Color.lumenAccent)
@@ -566,15 +600,10 @@ struct QuizSessionView: View {
                     .foregroundStyle(Color.lumenInk)
             }
             if !snapshot.correctAnswerText.isEmpty {
-                Text("正确答案：\(correctDisplay(snapshot))")
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenMint)
+                StudyMarkdownText(markdown: "**正确答案：**" + correctDisplay(snapshot))
             }
             if !snapshot.analysis.isEmpty {
-                Text(snapshot.analysis)
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                StudyMarkdownText(markdown: snapshot.analysis)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -590,15 +619,9 @@ struct QuizSessionView: View {
             Text("参考答案")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.lumenInkSecondary)
-            Text(correctDisplay(snapshot))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.lumenMint)
-                .fixedSize(horizontal: false, vertical: true)
+            StudyMarkdownText(markdown: "**" + correctDisplay(snapshot) + "**")
             if !snapshot.analysis.isEmpty {
-                Text(snapshot.analysis)
-                    .font(.caption)
-                    .foregroundStyle(Color.lumenInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                StudyMarkdownText(markdown: snapshot.analysis)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -664,6 +687,7 @@ struct QuizSessionView: View {
         guard state.items.indices.contains(index) else {
             selectedOptions = []
             textAnswer = ""
+            blankAnswers = []
             judgeAnswer = nil
             revealed = false
             return
@@ -672,6 +696,14 @@ struct QuizSessionView: View {
         let snapshot = state.questionSnapshots[item.questionID]
         selectedOptions = Set(item.selectedOptions)
         textAnswer = snapshot?.type == .judge ? "" : item.textAnswer
+        if snapshot?.type == .blank {
+            let count = max(snapshot?.effectiveBlankGroups.count ?? 1, 1)
+            var answers = item.blankAnswers ?? [item.textAnswer]
+            while answers.count < count { answers.append("") }
+            blankAnswers = answers
+        } else {
+            blankAnswers = []
+        }
         if snapshot?.type == .judge {
             judgeAnswer = item.textAnswer == "true" ? true : (item.textAnswer == "false" ? false : nil)
         } else {
@@ -693,10 +725,19 @@ struct QuizSessionView: View {
             } else {
                 item.textAnswer = ""
             }
+            item.blankAnswers = nil
         case .single, .multiple:
             item.textAnswer = ""
+            item.blankAnswers = nil
+        case .blank:
+            let count = max(snapshot.effectiveBlankGroups.count, 1)
+            var answers = blankAnswers
+            while answers.count < count { answers.append("") }
+            item.blankAnswers = answers
+            item.textAnswer = answers.first ?? ""
         default:
             item.textAnswer = textAnswer
+            item.blankAnswers = nil
         }
         item.userAnswer = StudyQuizEvaluator.userAnswerText(item: item, snapshot: snapshot)
         return item
@@ -787,6 +828,7 @@ struct QuizSessionView: View {
         let now = Date()
         updated.userAnswer = "不会"
         updated.textAnswer = "不会"
+        updated.blankAnswers = nil
         updated.markedUnknown = true
         updated.selfAssessed = snapshot.type.isSelfAssessed ? false : nil
         if workingState.config.gradingMode == "immediate" || snapshot.type.isSelfAssessed {
@@ -812,6 +854,7 @@ struct QuizSessionView: View {
             workingState.items[currentIndex].result = nil
             workingState.items[currentIndex].selectedOptions = []
             workingState.items[currentIndex].textAnswer = ""
+            workingState.items[currentIndex].blankAnswers = nil
             workingState.items[currentIndex].userAnswer = ""
             workingState.items[currentIndex].selfAssessed = nil
             workingState.items[currentIndex].markedUnknown = nil
@@ -819,6 +862,7 @@ struct QuizSessionView: View {
         }
         selectedOptions = []
         textAnswer = ""
+        blankAnswers = []
         judgeAnswer = nil
         revealed = false
         saveProgress()

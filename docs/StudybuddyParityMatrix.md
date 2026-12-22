@@ -58,6 +58,10 @@ platform difference.
 | Question detail: answer, analysis, source/course/tags/metadata, stats, linked mistakes/records | 本轮完成 | `QuestionDetailView` |
 | Question detail: answer source/confidence/review note and full flashcard detail links | 本轮完成 | `QuestionDetailView`, `MagicCardDetailView` |
 | Question editor: score and flashcard references | 本轮完成 | `QuestionEditorView` |
+| Fill-in multi-blank: per-blank accepted answers in editor, AI import, snapshots, grading, session UI and sync | 本轮完成 | `StudyQuestion.effectiveBlankGroups`, `StudyQuizQuestionSnapshot`, `QuizSessionView`, `StudyAIImportParser` |
+| Review index numeric value 1...1e9 with decimals, legacy Int mirror, editor/setup, import and sync | 本轮完成 | `StudyQuestion.reviewIndexDecimal`, `QuizSetupView`, `QuestionEditorView`, `StudySyncApplier` |
+| Markdown subset editor and rendering for stem/options/analysis/self-assessed answer | 本轮完成 | `MarkdownEditorView`, `StudyMarkdownText`, question/session/detail views |
+| Question images and document attachments: file/photo import, editor list, AI import, detail gallery, QuickLook/share | 本轮完成 | `QuestionEditorView`, `QuestionDetailView`, `StudyAIImportParser`, `LumenFiles` |
 | Favorite / pin / needsReview / delete | 本轮完成 | `QuestionDetailView`, list editing |
 | AI import retained and lands in the same course/source view | 已有 | `QuestionBankHomeView`, `StudyAIImportView` |
 | Question/mistake AI prompt: forced source (`sourceOverride`) and saved prompt settings compatibility | 本轮完成 | `StudyAIPromptBuilder`, `StudyQuizPromptSettings`, `StudyAIImportView` |
@@ -103,6 +107,7 @@ platform difference.
 | Mistake course view add-from-bank and course-locked review | 本轮完成 | `MistakeCourseView`, `MistakeReviewSetupView`, `MistakeAddFromBankView` |
 | Add from bank: search, multi-select, select-all current results, course lock, no wrong count | 本轮完成 | `MistakeAddFromBankView` |
 | Mistake detail: latest wrong attempt, archive chips/facts, editable note, source records, mark mastered/restore due, linked question detail/edit, remove-from-book wording | 本轮完成 | `MistakeDetailView` |
+| Question images carried into mistake records; shared resolver reads question and mistake image directories | 本轮完成 | `StudyQuestion.imageFileNames`, `Mistake.imageFileNames`, `LumenFiles.studyImageURL` |
 | Mistake root review count = completed mistake-review sessions | 本轮完成 | `MistakeBookContent.completedReviewSessions` |
 | Legacy `from-question-bank` mistake source is normalized to manual and still matches the manual filter | 本轮完成 | `StudyBuddyDataRepair`, `MistakeReviewLabels`, `MistakeReviewFilter` |
 | Course mistake filter | 本轮完成 | course tiles + course view filters |
@@ -117,6 +122,7 @@ platform difference.
 | `StudySyncQuestionDTO.folderID` optional | 本轮完成 | persist/return folderID |
 | `StudySyncSnapshotDTO.questionFolders` optional + payload collection | 本轮完成 | persist folder tree; do not delete folders when absent |
 | New mistake parity fields synced as optional DTO fields | 本轮完成 | persist/return questionID, wrongCount, masteredAt, lastWrongAt, lastCorrectAt, correctStreak, sourceSessionIDs, note |
+| Optional question/mistake `blankGroups`, question `imageFileNames`/`attachmentNames`, and numeric `reviewIndex` synced | 本轮完成 | older desktop ignores unknown optional fields; local grouping/media names preserved when absent |
 | Existing four collections and `/v2` endpoints untouched | 本轮完成 | protocol still 2 |
 
 ### Desktop follow-up sample
@@ -162,10 +168,11 @@ platform difference.
 | Xcode build / simulator test | 未在本 Windows 环境执行 |
 | New UI test `testStudybuddyParityFlow` | 已加入；未在 Xcode 中执行 |
 | Pure logic unit-test target | 缺失；当前工程只有 `LumenUITests` |
-| Question rich-text editor / rendered HTML | 既有能力限制，本轮未扩展（纯文本编辑与展示） |
-| Question attachments (PDF/DOCX/Markdown) | 既有能力限制，本轮未扩展 |
-| Question images/attachments in AI question packs | 既有能力限制，本轮未扩展 |
-| Fill-in questions with multiple blanks (each blank has its own accepted answers) | 剩余结构差异：iOS 的 `StudyQuestion.blanks` / `StudyQuizItem` 目前按单空多选答案处理，AI 导入和编辑会合并多空；本轮 AI 导入已增加多空提示，但不改模型结构 |
-| Review index decimal precision/range (desktop accepts numeric values with 0.1 step and sync sends numeric values) | 剩余结构差异：iOS 本地仍使用 `Int`，本轮不改 SwiftData 属性类型；同步层已改为接收数值并按四舍五入落库，避免整批同步因小数值解码失败 |
+| Question rich-text editor / rendered HTML | 部分完成：支持 Markdown 子集编辑与渲染；尚未实现桌面端完整的 HTML/WYSIWYG 与块级内联图片排版 |
+| Question attachments (PDF/DOCX/Markdown) | 本轮完成本地导入、保存、QuickLook/分享和 AI 导入；附件/图片文件本身不随 StudySync 同步，当前桌面端也不发送这些可选名称 |
+| Question images/attachments in AI question packs | 本轮完成：图片保存为题目图片并在详情/答题页展示；多图以图片区展示，不保证桌面端的内联排版 |
+| Fill-in questions with multiple blanks (each blank has its own accepted answers) | 本轮完成本地编辑、AI 导入、会话答题、快照、错题与可选同步字段；桌面端同步协议仍会传输扁平化 `blanks` |
+| Review index decimal precision/range (desktop accepts numeric values with 0.1 step and sync sends numeric values) | 本轮完成：新增 `reviewIndexDecimal`，保留 `reviewIndex` Int 兼容镜像；1–1e9 范围、小数编辑/导入/同步与排序已接入 |
 | Mistake course fallback filters for old mistakes without a linked question | 部分；type/status/addedBy 可用，classic/difficulty/source/tag 需要关联题库题目 |
-| Pre-parity iOS settlement-added mistakes stored as `addedByRaw = "self-test"` | 数据迁移限制：无法可靠区分“自测自动收录”和“结算页手动加入”，旧记录继续显示为“自测自动”；新记录按桌面端写入 `settlement` |
+| Mistake record document attachments | 部分；图片已复制到错题，文档附件仍通过“查看或编辑题库题目”入口查看 |
+| Pre-parity iOS settlement-added mistakes stored as `addedByRaw = "self-test"` | 尽力迁移：启动时检查首个来源会话的 `autoAddMistakes`；明确关闭自动收错题的旧记录迁移为 `settlement`，无法判断的仍保留 `self-test` |

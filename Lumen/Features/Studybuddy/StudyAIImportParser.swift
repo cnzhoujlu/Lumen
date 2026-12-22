@@ -233,12 +233,21 @@ enum StudyAIImportParser {
         for (index, raw) in rawQuestions.enumerated() {
             let label = "第 \(index + 1) 题"
             var localWarnings: [String] = []
+            var imageFileNames: [String] = []
+            var attachmentNames: [String] = []
             guard let typeValue = string(raw["type"]).nilIfEmpty,
                   let type = StudyQuestionType(rawValue: typeValue) else {
                 warnings.append("\(label)的 type 无效，已跳过")
                 continue
             }
-            let stem = string(raw["stem"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            var stem = string(raw["stem"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            stem = importImages(
+                in: stem,
+                payloadFiles: payload.files,
+                label: label,
+                imageFileNames: &imageFileNames,
+                warnings: &localWarnings
+            )
             guard !stem.isEmpty else {
                 warnings.append("\(label)缺少 stem，已跳过")
                 continue
@@ -255,8 +264,16 @@ enum StudyAIImportParser {
 
             var options: [String] = []
             var answerText = string(raw["answer"])
+            answerText = importImages(
+                in: answerText,
+                payloadFiles: payload.files,
+                label: label,
+                imageFileNames: &imageFileNames,
+                warnings: &localWarnings
+            )
             var answerBoolean: Bool?
             var blanks: [String] = []
+            var blankGroups: [[String]] = []
             var answerLetters = ""
             if type.isChoice {
                 guard let rawOptions = raw["options"] as? [[String: Any]], rawOptions.count >= 2 else {
@@ -265,7 +282,15 @@ enum StudyAIImportParser {
                 }
                 var correctCount = 0
                 for (optionIndex, option) in rawOptions.enumerated() {
-                    let content = string(option["content"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    var content = string(option["content"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    content = importImages(
+                        in: content,
+                        payloadFiles: payload.files,
+                        label: label,
+                        imageFileNames: &imageFileNames,
+                        warnings: &localWarnings
+                    )
+                    content = content.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !content.isEmpty else {
                         localWarnings.append("\(label)第 \(optionIndex + 1) 个选项为空")
                         continue
@@ -291,13 +316,11 @@ enum StudyAIImportParser {
                 answerText = value ? "正确" : "错误"
             } else {
                 if type == .blank {
-                    let blankGroups = parseBlankGroups(raw["blanks"])
+                    blankGroups = parseBlankGroups(raw["blanks"])
                     blanks = blankGroups.flatMap { $0 }
-                    if blankGroups.count > 1 {
-                        localWarnings.append("\(label)包含多个空；当前 iOS 会按单空多可接受答案保存")
-                    }
                     if blanks.isEmpty, !answerText.isEmpty {
                         blanks = [answerText]
+                        blankGroups = [[answerText]]
                         localWarnings.append("\(label)缺少 blanks，已使用 answer 作为可接受答案")
                     }
                 }
@@ -307,12 +330,26 @@ enum StudyAIImportParser {
                 }
             }
 
-            let analysis = string(raw["analysis"])
-            let hint = string(raw["hint"])
+            var analysis = string(raw["analysis"])
+            analysis = importImages(
+                in: analysis,
+                payloadFiles: payload.files,
+                label: label,
+                imageFileNames: &imageFileNames,
+                warnings: &localWarnings
+            )
+            var hint = string(raw["hint"])
+            hint = importImages(
+                in: hint,
+                payloadFiles: payload.files,
+                label: label,
+                imageFileNames: &imageFileNames,
+                warnings: &localWarnings
+            )
             let source = string(raw["source"])
             let classicLevel = StudyClassicLevel(rawValue: string(raw["classicLevel"])) ?? .normal
             let difficulty = int(raw["difficulty"]).map { min(max($0, 1), 5) }
-            let reviewIndex = max(Int((double(raw["reviewIndex"]) ?? 1).rounded()), 1)
+            let reviewIndexValue = min(max(double(raw["reviewIndex"]) ?? 1, 1), 1_000_000_000)
             let score = double(raw["score"])
             let tags = stringArray(raw["tags"])
             let answerSource = string(raw["answerSource"])
@@ -321,9 +358,20 @@ enum StudyAIImportParser {
             let needsReview = (bool(raw["needsReview"]) ?? false) || answerConfidence == "low"
             let flashcardIDs = parseFlashcardRefs(raw["flashcards"])
 
-            if raw["attachments"] != nil || raw["images"] != nil {
-                localWarnings.append("\(label)的图片附件已跳过（当前手机端题目详情暂不支持题目图片）")
-            }
+            importAttachments(
+                from: raw["attachments"],
+                payloadFiles: payload.files,
+                label: label,
+                attachmentNames: &attachmentNames,
+                warnings: &localWarnings
+            )
+            importRawImageList(
+                raw["images"],
+                payloadFiles: payload.files,
+                label: label,
+                imageFileNames: &imageFileNames,
+                warnings: &localWarnings
+            )
 
             let mistake = parseMistake(raw["mistake"])
             if target == .mistakes, mistake == nil {
@@ -338,19 +386,23 @@ enum StudyAIImportParser {
                 answer: answerText,
                 answerBoolean: answerBoolean,
                 blanks: blanks,
+                blankGroups: blankGroups,
                 analysis: analysis,
                 hint: hint,
                 source: source,
                 classicLevel: classicLevel,
                 difficulty: difficulty,
-                reviewIndex: reviewIndex,
+                reviewIndex: max(Int(reviewIndexValue.rounded()), 1),
+                reviewIndexDecimal: reviewIndexValue,
                 score: score,
                 tags: tags,
                 needsReview: needsReview,
                 answerSourceRaw: answerSource.isEmpty ? "unknown" : answerSource,
                 answerConfidenceRaw: answerConfidence.isEmpty ? "medium" : answerConfidence,
                 reviewNote: reviewNote,
-                flashcardIDs: flashcardIDs
+                flashcardIDs: flashcardIDs,
+                attachmentNames: attachmentNames,
+                imageFileNames: imageFileNames
             )
             drafts.append(StudyQuizQuestionDraft(question: question, mistake: mistake, warnings: localWarnings))
         }
@@ -438,7 +490,9 @@ enum StudyAIImportParser {
                     stem: questionToUse.stem,
                     options: questionToUse.options,
                     answer: questionToUse.correctAnswerText,
+                    blankGroups: questionToUse.type == .blank ? questionToUse.effectiveBlankGroups : [],
                     explanation: questionToUse.analysis,
+                    imageFileNames: questionToUse.imageFileNames,
                     createdAt: draft.mistake?.wrongAt ?? .now,
                     questionID: questionToUse.id,
                     wrongCount: 1,
@@ -459,6 +513,12 @@ enum StudyAIImportParser {
                     if !meta.errorAnalysis.isEmpty { mistake.errorAnalysis = meta.errorAnalysis }
                     mistake.addedByRaw = "ai-import"
                     if mistake.questionID == nil { mistake.questionID = questionToUse.id }
+                    if questionToUse.type == .blank, mistake.blankGroups.isEmpty {
+                        mistake.blankGroups = questionToUse.effectiveBlankGroups
+                    }
+                    if mistake.imageFileNames.isEmpty, !questionToUse.imageFileNames.isEmpty {
+                        mistake.imageFileNames = questionToUse.imageFileNames
+                    }
                     changed = true
                 }
             }
@@ -551,6 +611,112 @@ enum StudyAIImportParser {
             }
         }
         return groups
+    }
+
+    private static let markdownImageRegex = try? NSRegularExpression(
+        pattern: #"!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)"#
+    )
+
+    private static func importImages(
+        in text: String,
+        payloadFiles: [String: Data],
+        label: String,
+        imageFileNames: inout [String],
+        warnings: inout [String]
+    ) -> String {
+        guard let regex = markdownImageRegex, !text.isEmpty else { return text }
+        let nsText = text as NSString
+        let range = NSRange(location: 0, length: nsText.length)
+        let matches = regex.matches(in: text, range: range)
+        guard !matches.isEmpty else { return text }
+
+        let mutable = NSMutableString(string: text)
+        for match in matches {
+            guard match.numberOfRanges > 2 else { continue }
+            let rawPath = nsText.substring(with: match.range(at: 2))
+            let path = rawPath.removingPercentEncoding ?? rawPath
+            if let data = payloadFiles[path] ?? payloadFiles[rawPath] {
+                if let saved = LumenFiles.saveMagicFile(data: data, preferredName: path) {
+                    if !imageFileNames.contains(saved) { imageFileNames.append(saved) }
+                } else {
+                    warnings.append("\(label)的图片保存失败：\(path)")
+                }
+            } else {
+                warnings.append("\(label)的图片资源不存在：\(path)")
+            }
+        }
+        for match in matches.reversed() {
+            let alt = nsText.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            mutable.replaceCharacters(in: match.range, with: alt.isEmpty ? "图片" : alt)
+        }
+        return mutable as String
+    }
+
+    private static func importAttachments(
+        from value: Any?,
+        payloadFiles: [String: Data],
+        label: String,
+        attachmentNames: inout [String],
+        warnings: inout [String]
+    ) {
+        guard let items = value as? [Any] else { return }
+        for item in items {
+            guard attachmentNames.count < 40 else { break }
+            var path = ""
+            var displayName = ""
+            if let dict = item as? [String: Any] {
+                path = string(dict["path"])
+                displayName = string(dict["name"])
+            } else if let text = item as? String {
+                path = text
+            }
+            guard !path.isEmpty else { continue }
+            let decodedPath = path.removingPercentEncoding ?? path
+            guard let data = payloadFiles[path] ?? payloadFiles[decodedPath] else {
+                warnings.append("\(label)的附件不存在：\(path)")
+                continue
+            }
+            let preferredName = displayName.isEmpty
+                ? (decodedPath as NSString).lastPathComponent
+                : displayName
+            if let saved = LumenFiles.saveMagicFile(data: data, preferredName: preferredName) {
+                if !attachmentNames.contains(saved) { attachmentNames.append(saved) }
+            } else {
+                warnings.append("\(label)的附件保存失败：\(preferredName)")
+            }
+        }
+    }
+
+    private static func importRawImageList(
+        _ value: Any?,
+        payloadFiles: [String: Data],
+        label: String,
+        imageFileNames: inout [String],
+        warnings: inout [String]
+    ) {
+        guard let items = value as? [Any] else { return }
+        for item in items {
+            guard imageFileNames.count < 40 else { break }
+            let path: String
+            if let text = item as? String {
+                path = text
+            } else if let dict = item as? [String: Any] {
+                path = string(dict["path"])
+            } else {
+                path = ""
+            }
+            guard !path.isEmpty else { continue }
+            let decodedPath = path.removingPercentEncoding ?? path
+            guard let data = payloadFiles[path] ?? payloadFiles[decodedPath] else {
+                warnings.append("\(label)的图片资源不存在：\(path)")
+                continue
+            }
+            if let saved = LumenFiles.saveMagicFile(data: data, preferredName: decodedPath) {
+                if !imageFileNames.contains(saved) { imageFileNames.append(saved) }
+            } else {
+                warnings.append("\(label)的图片保存失败：\(decodedPath)")
+            }
+        }
     }
 
     private static func parseFlashcardRefs(_ value: Any?) -> [String] {

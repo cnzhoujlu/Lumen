@@ -176,7 +176,11 @@ struct QuizSetupView: View {
         if let min = config.minDifficulty, let max = config.maxDifficulty, min > max {
             return "难度下限不能大于上限"
         }
-        if config.minReviewIndex < 1 { return "复习指数不能小于 1" }
+        if !config.minReviewIndex.isFinite
+            || config.minReviewIndex < 1
+            || config.minReviewIndex > 1_000_000_000 {
+            return "复习指数必须在 1 到 1000000000 之间"
+        }
         if let minutes = config.timeLimitMinutes, minutes < 1 || minutes > 1440 {
             return "限时必须在 1–1440 分钟之间"
         }
@@ -253,7 +257,8 @@ struct QuizSetupView: View {
                             Text("\(value)").tag(Optional(value))
                         }
                     }
-                    Stepper("复习指数至少 \(config.minReviewIndex)", value: $config.minReviewIndex, in: 1...20)
+                    TextField("复习指数至少", value: $config.minReviewIndex, format: .number)
+                        .keyboardType(.decimalPad)
                     Picker("作答状态", selection: $config.answerStatus) {
                         Text("全部").tag("all")
                         Text("未练过").tag("unattempted")

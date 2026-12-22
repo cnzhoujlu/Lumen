@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
+import PhotosUI
+import UIKit
 
 struct LegacyQuestionBankHomeView: View {
     @Environment(\.modelContext) private var context
@@ -301,6 +304,22 @@ private func optionLetter(_ index: Int) -> String {
 
 // MARK: - Editor
 
+private enum QuestionMarkdownField: Identifiable {
+    case stem
+    case answer
+    case analysis
+    case option(Int)
+
+    var id: String {
+        switch self {
+        case .stem: return "stem"
+        case .answer: return "answer"
+        case .analysis: return "analysis"
+        case .option(let index): return "option-\(index)"
+        }
+    }
+}
+
 struct QuestionEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -315,14 +334,14 @@ struct QuestionEditorView: View {
     @State private var options: [String]
     @State private var answer: String
     @State private var answerBoolean: Bool
-    @State private var blanksText: String
+    @State private var blankGroupsText: [String]
     @State private var analysis: String
     @State private var hint: String
     @State private var source: String
     @State private var classicLevel: StudyClassicLevel
     @State private var hasDifficulty: Bool
     @State private var difficulty: Int
-    @State private var reviewIndex: Int
+    @State private var reviewIndex: Double
     @State private var scoreText: String
     @State private var tagsText: String
     @State private var favorite: Bool
@@ -330,6 +349,12 @@ struct QuestionEditorView: View {
     @State private var needsReview: Bool
     @State private var folderID: String?
     @State private var flashcardIDs: [String]
+    @State private var attachmentNames: [String]
+    @State private var imageFileNames: [String]
+    @State private var showAttachmentImporter = false
+    @State private var photoSelection: PhotosPickerItem?
+    @State private var markdownTarget: QuestionMarkdownField?
+    @State private var markdownDraft = ""
     @State private var errorMessage: String?
 
     init(
@@ -350,20 +375,27 @@ struct QuestionEditorView: View {
         }())
         _answer = State(initialValue: question?.answer ?? "")
         _answerBoolean = State(initialValue: question?.answerBoolean ?? true)
-        _blanksText = State(initialValue: (question?.blanks ?? []).joined(separator: "|"))
+        let initialBlankGroups = question?.effectiveBlankGroups ?? []
+        _blankGroupsText = State(
+            initialValue: initialBlankGroups.isEmpty
+                ? [""]
+                : initialBlankGroups.map { $0.joined(separator: "|") }
+        )
         _analysis = State(initialValue: question?.analysis ?? "")
         _hint = State(initialValue: question?.hint ?? "")
         _source = State(initialValue: question?.source ?? presetSource ?? "")
         _classicLevel = State(initialValue: question?.classicLevel ?? .normal)
         _hasDifficulty = State(initialValue: question?.difficulty != nil)
         _difficulty = State(initialValue: question?.difficulty ?? 3)
-        _reviewIndex = State(initialValue: question?.reviewIndex ?? 1)
+        _reviewIndex = State(initialValue: question?.effectiveReviewIndex ?? 1)
         _scoreText = State(initialValue: question?.score.map { String($0) } ?? "")
         _tagsText = State(initialValue: (question?.tags ?? []).joined(separator: ", "))
         _favorite = State(initialValue: question?.favorite ?? false)
         _pinned = State(initialValue: question?.pinned ?? false)
         _needsReview = State(initialValue: question?.needsReview ?? false)
         _flashcardIDs = State(initialValue: question?.flashcardIDs ?? [])
+        _attachmentNames = State(initialValue: question?.attachmentNames ?? [])
+        _imageFileNames = State(initialValue: question?.imageFileNames ?? [])
     }
 
     var body: some View {
@@ -384,6 +416,7 @@ struct QuestionEditorView: View {
                 Section("题干") {
                     TextEditor(text: $stem)
                         .frame(minHeight: 100)
+                    markdownButton("Markdown 编辑题干", target: .stem)
                     TextField("提示（可选）", text: $hint)
                 }
 
@@ -400,6 +433,14 @@ struct QuestionEditorView: View {
                                         if index < options.count { options[index] = value }
                                     }
                                 ))
+                                Button {
+                                    openMarkdown(.option(index))
+                                } label: {
+                                    Image(systemName: "textformat")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Color.lumenAccent)
                                 if options.count > 2 {
                                     Button(role: .destructive) {
                                         options.remove(at: index)
@@ -427,13 +468,48 @@ struct QuestionEditorView: View {
                     case .judge:
                         Toggle("答案为「正确」", isOn: $answerBoolean)
                     case .blank:
-                        TextField("可接受答案（用 | 分隔）", text: $blanksText)
+                        ForEach(blankGroupsText.indices, id: \.self) { index in
+                            HStack(alignment: .top, spacing: 8) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if blankGroupsText.count > 1 {
+                                        Text("第 \(index + 1) 空")
+                                            .font(.caption2)
+                                            .foregroundStyle(Color.lumenInkSecondary)
+                                    }
+                                    TextField("可接受答案（用 | 分隔）", text: Binding(
+                                        get: { index < blankGroupsText.count ? blankGroupsText[index] : "" },
+                                        set: { value in
+                                            if index < blankGroupsText.count {
+                                                blankGroupsText[index] = value
+                                            }
+                                        }
+                                    ))
+                                }
+                                if blankGroupsText.count > 1 {
+                                    Button(role: .destructive) {
+                                        blankGroupsText.remove(at: index)
+                                    } label: {
+                                        Image(systemName: "minus.circle")
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        Button {
+                            blankGroupsText.append("")
+                        } label: {
+                            Label("添加空", systemImage: "plus.circle")
+                        }
                     case .proof, .solution, .drawing, .other:
                         TextEditor(text: $answer)
                             .frame(minHeight: 80)
                     }
+                    if type == .proof || type == .solution || type == .drawing || type == .other {
+                        markdownButton("Markdown 编辑答案", target: .answer)
+                    }
                     TextEditor(text: $analysis)
                         .frame(minHeight: 70)
+                    markdownButton("Markdown 编辑解析", target: .analysis)
                     Text("解析（可选）")
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkTertiary)
@@ -449,12 +525,42 @@ struct QuestionEditorView: View {
                     if hasDifficulty {
                         Stepper("难度：\(difficulty) / 5", value: $difficulty, in: 1...5)
                     }
-                    Stepper("复习指数：\(reviewIndex)", value: $reviewIndex, in: 1...999)
+                    TextField("复习指数（至少 1）", value: $reviewIndex, format: .number)
+                        .keyboardType(.decimalPad)
                     TextField("分值（可选）", text: $scoreText)
                         .keyboardType(.decimalPad)
                     Toggle("收藏", isOn: $favorite)
                     Toggle("置顶", isOn: $pinned)
                     Toggle("标记待复习", isOn: $needsReview)
+                }
+
+                Section("图片与附件") {
+                    PhotosPicker(selection: $photoSelection, matching: .images) {
+                        Label("从相册添加图片", systemImage: "photo.on.rectangle")
+                    }
+                    Button {
+                        showAttachmentImporter = true
+                    } label: {
+                        Label("添加图片或附件", systemImage: "paperclip")
+                    }
+                    if imageFileNames.isEmpty && attachmentNames.isEmpty {
+                        Text("暂无图片或附件。")
+                            .font(.caption)
+                            .foregroundStyle(Color.lumenInkSecondary)
+                    }
+                    ForEach(imageFileNames, id: \.self) { name in
+                        mediaRow(title: "图片", name: name) {
+                            imageFileNames.removeAll { $0 == name }
+                        }
+                    }
+                    ForEach(attachmentNames, id: \.self) { name in
+                        mediaRow(title: "附件", name: name) {
+                            attachmentNames.removeAll { $0 == name }
+                        }
+                    }
+                    Text("图片会显示在题目详情中；附件可在详情中打开或分享。")
+                        .font(.caption2)
+                        .foregroundStyle(Color.lumenInkTertiary)
                 }
 
                 Section("关联闪卡") {
@@ -499,6 +605,97 @@ struct QuestionEditorView: View {
             } message: {
                 Text(errorMessage ?? "")
             }
+            .sheet(item: $markdownTarget) { target in
+                MarkdownEditorView(text: $markdownDraft) {
+                    applyMarkdown(target)
+                }
+            }
+            .fileImporter(
+                isPresented: $showAttachmentImporter,
+                allowedContentTypes: [.image, .pdf, .plainText, .data],
+                allowsMultipleSelection: true
+            ) { result in
+                guard case .success(let urls) = result else { return }
+                let imageExtensions: Set<String> = [
+                    "png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "bmp", "tiff",
+                ]
+                for url in urls {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: url) else { continue }
+                    let fileName = url.lastPathComponent.isEmpty ? "未命名文件" : url.lastPathComponent
+                    guard let saved = LumenFiles.saveMagicFile(data: data, preferredName: fileName) else {
+                        continue
+                    }
+                    if imageExtensions.contains(url.pathExtension.lowercased()) {
+                        imageFileNames.append(saved)
+                    } else {
+                        attachmentNames.append(saved)
+                    }
+                }
+            }
+            .onChange(of: photoSelection) { _, item in
+                guard let item else { return }
+                Task { @MainActor in
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data),
+                       let jpeg = image.jpegData(compressionQuality: 0.86),
+                       let saved = LumenFiles.saveMagicFile(
+                           data: jpeg,
+                           preferredName: "question-image-\(UUID().uuidString.prefix(8)).jpg"
+                       ) {
+                        imageFileNames.append(saved)
+                    }
+                    photoSelection = nil
+                }
+            }
+        }
+    }
+
+    private func mediaRow(title: String, name: String, onRemove: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: title == "图片" ? "photo" : "paperclip")
+                .foregroundStyle(Color.lumenAccent)
+            Text(name)
+                .font(.caption)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button(role: .destructive, action: onRemove) {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func markdownButton(_ title: String, target: QuestionMarkdownField) -> some View {
+        Button {
+            openMarkdown(target)
+        } label: {
+            Label(title, systemImage: "textformat")
+                .font(.caption)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    private func openMarkdown(_ target: QuestionMarkdownField) {
+        switch target {
+        case .stem: markdownDraft = stem
+        case .answer: markdownDraft = answer
+        case .analysis: markdownDraft = analysis
+        case .option(let index):
+            markdownDraft = options.indices.contains(index) ? options[index] : ""
+        }
+        markdownTarget = target
+    }
+
+    private func applyMarkdown(_ target: QuestionMarkdownField) {
+        switch target {
+        case .stem: stem = markdownDraft
+        case .answer: answer = markdownDraft
+        case .analysis: analysis = markdownDraft
+        case .option(let index):
+            if options.indices.contains(index) { options[index] = markdownDraft }
         }
     }
 
@@ -509,7 +706,15 @@ struct QuestionEditorView: View {
             return
         }
         let trimmedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        let acceptedBlanks = blanksText.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let parsedBlankGroups = blankGroupsText
+            .map { row in
+                row
+                    .split(separator: "|")
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+            }
+            .filter { !$0.isEmpty }
+        let acceptedBlanks = parsedBlankGroups.flatMap { $0 }
         switch type {
         case .single, .multiple:
             let valid = Set(trimmedAnswer.uppercased().filter { $0.isLetter })
@@ -522,8 +727,8 @@ struct QuestionEditorView: View {
                 return
             }
         case .blank:
-            if acceptedBlanks.isEmpty {
-                errorMessage = "填空题至少需要一个可接受答案"
+            if parsedBlankGroups.isEmpty {
+                errorMessage = "填空题至少需要一个空，且每个空至少有一个可接受答案"
                 return
             }
         case .judge:
@@ -581,15 +786,26 @@ struct QuestionEditorView: View {
         target.answer = trimmedAnswer
         target.answerBoolean = type == .judge ? answerBoolean : nil
         target.blanks = type == .blank ? acceptedBlanks : []
+        target.blankGroups = type == .blank ? parsedBlankGroups : []
+        if type == .blank, trimmedAnswer.isEmpty {
+            target.answer = target.correctAnswerText
+        }
         target.analysis = analysis.trimmingCharacters(in: .whitespacesAndNewlines)
         target.hint = hint.trimmingCharacters(in: .whitespacesAndNewlines)
         target.source = source.trimmingCharacters(in: .whitespacesAndNewlines)
         target.classicLevel = classicLevel
         target.difficulty = hasDifficulty ? difficulty : nil
-        target.reviewIndex = max(reviewIndex, 1)
+        guard reviewIndex.isFinite, reviewIndex >= 1, reviewIndex <= 1_000_000_000 else {
+            errorMessage = "复习指数必须在 1 到 1000000000 之间"
+            return
+        }
+        target.reviewIndex = max(Int(reviewIndex.rounded()), 1)
+        target.reviewIndexDecimal = reviewIndex
         target.score = scoreValue
         target.tags = tags
         target.flashcardIDs = flashcardIDs
+        target.attachmentNames = attachmentNames
+        target.imageFileNames = imageFileNames
         target.favorite = favorite
         target.pinned = pinned
         target.needsReview = needsReview
@@ -927,7 +1143,9 @@ private struct SelfTestSessionView: View {
                     stem: question.stem,
                     options: question.options,
                     answer: question.correctAnswerText,
+                    blankGroups: question.type == .blank ? question.effectiveBlankGroups : [],
                     explanation: question.analysis,
+                    imageFileNames: question.imageFileNames,
                     createdAt: finishedAt,
                     reviewCount: 1,
                     correctCount: 0,

@@ -33,6 +33,16 @@ enum LumenFiles {
         mistakes.appendingPathComponent(fileName)
     }
 
+    /// Question images live in the MagicCards asset directory, while manually
+    /// created mistake images live in Mistakes. Resolve either location.
+    static func studyImageURL(_ fileName: String) -> URL {
+        let magic = magicURL(fileName)
+        if FileManager.default.fileExists(atPath: magic.path) { return magic }
+        let mistake = mistakeImageURL(fileName)
+        if FileManager.default.fileExists(atPath: mistake.path) { return mistake }
+        return magic
+    }
+
     /// Copies a security-scoped file into the library and returns its stored name
     /// and size. The caller owns the returned name.
     @discardableResult
