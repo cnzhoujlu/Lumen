@@ -312,7 +312,7 @@ final class StudyQuizRecord {
     var statusRaw: String = "completed"
     var elapsedMs: Int = 0
     var endReasonRaw: String? = nil
-    var updatedAt: Date = .now
+    var updatedAt: Date = Date.now
 
     init(
         id: String = UUID().uuidString,

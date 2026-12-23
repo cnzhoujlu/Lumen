@@ -714,7 +714,7 @@ struct QuizSessionView: View {
     }
 
     private func buildItemFromDraft() -> StudyQuizItem? {
-        guard var state, state.items.indices.contains(currentIndex),
+        guard let state, state.items.indices.contains(currentIndex),
               let snapshot = state.questionSnapshots[state.items[currentIndex].questionID] else { return nil }
         var item = state.items[currentIndex]
         item.selectedOptions = Array(selectedOptions).sorted()

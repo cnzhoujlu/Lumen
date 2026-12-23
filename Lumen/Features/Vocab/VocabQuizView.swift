@@ -723,7 +723,7 @@ struct VocabQuizView: View {
     // MARK: Flow
 
     private func submit() {
-        guard phase == .asking, let word = current else { return }
+        guard phase == .asking, current != nil else { return }
         guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let isCorrect = matches(answer, word)
         word.seenCount += 1

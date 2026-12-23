@@ -685,8 +685,8 @@ enum StudyQuizSessionFactory {
             if !config.classicLevels.isEmpty, !config.classicLevels.contains(question.classicLevelRaw) { return false }
             if let min = config.minDifficulty, let value = question.difficulty, value < min { return false }
             if let max = config.maxDifficulty, let value = question.difficulty, value > max { return false }
-            if let min = config.minDifficulty, question.difficulty == nil { return false }
-            if let max = config.maxDifficulty, question.difficulty == nil { return false }
+            if config.minDifficulty != nil, question.difficulty == nil { return false }
+            if config.maxDifficulty != nil, question.difficulty == nil { return false }
             if question.effectiveReviewIndex < config.minReviewIndex { return false }
             if !config.tags.isEmpty, Set(question.tags).isDisjoint(with: config.tags) { return false }
             let s = stats[question.id]

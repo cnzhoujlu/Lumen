@@ -772,7 +772,7 @@ struct QuestionEditorView: View {
         let originalCourse = question?.courseName
         let originalSource = question?.source
         let target: StudyQuestion
-        if let question {
+        if question != nil {
             target = question
         } else {
             target = StudyQuestion()
