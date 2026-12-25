@@ -102,6 +102,7 @@ struct MainTabView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                PhoneWatchSession.shared.publishSnapshot()
                 Task {
                     await syncNow()
                     if let allExams = try? context.fetch(FetchDescriptor<Exam>()) {
