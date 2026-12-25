@@ -62,7 +62,7 @@ final class StudySyncClient {
         } catch {
             throw StudySyncFailure(kind: .server, message: "无法生成同步数据。")
         }
-        guard body.count <= 4 * 1024 * 1024 else {
+        guard body.count <= StudySyncProtocol.maxPayloadBytes else {
             throw StudySyncFailure(kind: .payloadTooLarge, message: StudySyncMessages.payloadTooLarge)
         }
 

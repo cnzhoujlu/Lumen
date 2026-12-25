@@ -136,10 +136,6 @@ struct QuestionBankHomeView: View {
     @State private var resumeRecordID: String?
     @State private var showResume = false
 
-    private var stats: [String: StudyQuestionStats] {
-        StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
-    }
-
     private var selfTestRecords: [StudyQuizRecord] {
         records
             .filter { $0.kindRaw == "self-test" }
@@ -185,23 +181,14 @@ struct QuestionBankHomeView: View {
         .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
-    private func unattemptedCount(_ group: StudyCourseGroup) -> Int {
-        group.questions.filter { (stats[$0.id]?.attempts ?? 0) == 0 }.count
-    }
-
-    private func wrongCount(_ group: StudyCourseGroup) -> Int {
-        group.questions.filter {
-            (stats[$0.id]?.wrong ?? 0) > 0
-                || StudyQuizSessionFactory.mistakeMatches(question: $0, mistakes: mistakes)
-        }.count
-    }
-
     var body: some View {
+        let stats = StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
+        let mistakeIndex = StudyMistakeIndex(mistakes)
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                 workspacePicker
                 if section == 0 {
-                    selfTestContent
+                    selfTestContent(stats: stats, mistakeIndex: mistakeIndex)
                 } else if section == 1 {
                     mistakeContent
                 } else {
@@ -287,8 +274,14 @@ struct QuestionBankHomeView: View {
         .pickerStyle(.segmented)
     }
 
-    private var selfTestContent: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.lg) {
+    private func selfTestContent(
+        stats: [String: StudyQuestionStats],
+        mistakeIndex: StudyMistakeIndex
+    ) -> some View {
+        let recent = Array(recentQuestions.prefix(4))
+        let groups = courseGroups
+        let favoriteCount = questions.filter(\.favorite).count
+        return VStack(alignment: .leading, spacing: LumenSpacing.lg) {
             if let inProgress = inProgressRecords.first {
                 resumeCard(inProgress)
             }
@@ -302,7 +295,7 @@ struct QuestionBankHomeView: View {
                 spacing: LumenSpacing.sm
             ) {
                 StudyStatTile(title: "题库", value: "\(questions.count)", tint: Color.lumenAccent)
-                StudyStatTile(title: "收藏", value: "\(questions.filter(\.favorite).count)", tint: Color.lumenAmber)
+                StudyStatTile(title: "收藏", value: "\(favoriteCount)", tint: Color.lumenAmber)
                 StudyStatTile(title: "错题", value: "\(mistakes.count)", tint: Color.lumenCoral)
                 StudyStatTile(title: "自测", value: "\(selfTestRecords.count)", tint: Color.lumenMint)
             }
@@ -328,7 +321,7 @@ struct QuestionBankHomeView: View {
             } else {
                 SectionHeader(title: "最近添加", subtitle: "按置顶和添加时间排序")
                 LazyVStack(spacing: LumenSpacing.sm) {
-                    ForEach(Array(recentQuestions.prefix(4))) { question in
+                    ForEach(recent) { question in
                         NavigationLink(destination: QuestionDetailView(questionID: question.id)) {
                             StudyQuestionRow(question: question, stats: stats[question.id])
                         }
@@ -365,13 +358,13 @@ struct QuestionBankHomeView: View {
 
                 SectionHeader(title: "课程", subtitle: "按课程 → 来源 → 文件夹浏览")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: LumenSpacing.md), GridItem(.flexible(), spacing: LumenSpacing.md)], spacing: LumenSpacing.md) {
-                    ForEach(courseGroups) { group in
+                    ForEach(groups) { group in
                         NavigationLink(destination: QuestionBankCourseView(
                             courseName: group.rawName,
                             displayName: group.displayName,
                             colorKey: group.course?.colorKey ?? "blue"
                         )) {
-                            courseTile(group)
+                            courseTile(group, stats: stats, mistakeIndex: mistakeIndex)
                         }
                         .buttonStyle(LumenPressStyle())
                         .accessibilityIdentifier("questionbank.course.\(group.rawName.isEmpty ? "unassigned" : group.rawName)")
@@ -410,8 +403,16 @@ struct QuestionBankHomeView: View {
         .lumenCard()
     }
 
-    private func courseTile(_ group: StudyCourseGroup) -> some View {
+    private func courseTile(
+        _ group: StudyCourseGroup,
+        stats: [String: StudyQuestionStats],
+        mistakeIndex: StudyMistakeIndex
+    ) -> some View {
         let color = Color.lumenAccent(group.course?.colorKey ?? "blue")
+        let unattempted = group.questions.filter { (stats[$0.id]?.attempts ?? 0) == 0 }.count
+        let wrong = group.questions.filter {
+            (stats[$0.id]?.wrong ?? 0) > 0 || mistakeIndex.matches($0)
+        }.count
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(String(group.displayName.prefix(1)))
@@ -441,12 +442,12 @@ struct QuestionBankHomeView: View {
                 .font(.caption2)
                 .foregroundStyle(Color.lumenInkSecondary)
             HStack(spacing: 6) {
-                if unattemptedCount(group) > 0 {
-                    Text("\(unattemptedCount(group)) 未练")
+                if unattempted > 0 {
+                    Text("\(unattempted) 未练")
                         .foregroundStyle(Color.lumenInkSecondary)
                 }
-                if wrongCount(group) > 0 {
-                    Text("\(wrongCount(group)) 错题")
+                if wrong > 0 {
+                    Text("\(wrong) 错题")
                         .foregroundStyle(Color.lumenCoral)
                 }
                 Spacer(minLength: 0)

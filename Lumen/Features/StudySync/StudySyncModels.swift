@@ -7,6 +7,12 @@ import SwiftData
 enum StudySyncProtocol {
     static let version = 2
     static let appName = "Lumen"
+    /// Phone-side cap for the encoded `POST /v2/sync` JSON body.
+    /// 16 MiB leaves room for ~1500 questions plus a modest set of inlined
+    /// flashcard backgrounds, while remaining small enough for an iPhone to
+    /// hold the request, decoded snapshot, and apply buffers in memory.
+    static let maxPayloadBytes = 16 * 1024 * 1024
+    static let maxPayloadMegabytes = maxPayloadBytes / (1024 * 1024)
 }
 
 struct StudySyncPairing: Codable, Equatable {
@@ -1013,7 +1019,7 @@ enum StudySyncMessages {
     static let unsupportedVersion = "二维码协议版本不受支持，请更新手机端或电脑端后重试。"
     static let protocolMismatch = "电脑端协议版本不一致，请更新 Lumen Studybuddy 或手机端后重试。"
     static let healthNotReady = "电脑端未准备好接收同步，请稍后重试。"
-    static let payloadTooLarge = "同步数据超过 4 MB 上限，请减少数据后重试。"
+    static let payloadTooLarge = "同步数据超过 \(StudySyncProtocol.maxPayloadMegabytes) MB 上限，请减少数据后重试。"
     static let invalidResponse = "电脑端返回了无法识别的响应。"
     static let decoding = "电脑端返回的数据无法解析，请确认 Lumen Studybuddy 版本。"
     static let notPaired = "还没有配对电脑端，请先扫码连接。"
