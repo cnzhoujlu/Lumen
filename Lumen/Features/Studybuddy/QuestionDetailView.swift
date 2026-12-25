@@ -23,12 +23,9 @@ struct QuestionDetailView: View {
         questions.first { $0.id == questionID }
     }
 
-    private var statsMap: [String: StudyQuestionStats] {
-        StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
-    }
-
     private var stats: StudyQuestionStats {
-        statsMap[questionID] ?? StudyQuestionStats()
+        StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)[questionID]
+            ?? StudyQuestionStats()
     }
 
     private var relatedMistakes: [Mistake] {
@@ -65,6 +62,7 @@ struct QuestionDetailView: View {
     }
 
     var body: some View {
+        let questionStats = stats
         ScrollView {
             if let question {
                 VStack(alignment: .leading, spacing: LumenSpacing.lg) {
@@ -72,7 +70,7 @@ struct QuestionDetailView: View {
                     mediaSection(question)
                     answerCard(question)
                     metadataCard(question)
-                    statisticsCard(question)
+                    statisticsCard(question, stats: questionStats)
                     actionsCard(question)
                     linkedSection(question)
                 }
@@ -345,7 +343,7 @@ struct QuestionDetailView: View {
         .lumenCard()
     }
 
-    private func statisticsCard(_ question: StudyQuestion) -> some View {
+    private func statisticsCard(_ question: StudyQuestion, stats: StudyQuestionStats) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("作答统计")
                 .font(.headline)

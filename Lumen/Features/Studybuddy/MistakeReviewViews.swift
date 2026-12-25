@@ -234,10 +234,6 @@ struct MistakeAddFromBankView: View {
         self.lockedCourseName = lockedCourseName
     }
 
-    private var stats: [String: StudyQuestionStats] {
-        StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
-    }
-
     private var existingQuestionIDs: Set<String> {
         Set(mistakes.compactMap(\.questionID))
     }
@@ -277,6 +273,7 @@ struct MistakeAddFromBankView: View {
     }
 
     var body: some View {
+        let stats = StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {

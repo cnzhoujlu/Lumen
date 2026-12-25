@@ -50,6 +50,38 @@ enum StudyQuizTitle {
     }
 }
 
+/// Decodes `detailJSON` once per record payload. Question-bank screens rebuild
+/// statistics often; without this cache each rebuild re-parses every quiz snapshot.
+enum StudyQuizSessionStateCache {
+    private static let lock = NSLock()
+    private static var storage: [String: (fingerprint: Int, state: StudyQuizSessionState?)] = [:]
+
+    static func state(for record: StudyQuizRecord) -> StudyQuizSessionState? {
+        let json = record.detailJSON
+        guard let data = json.data(using: .utf8), !json.isEmpty else { return nil }
+        let fingerprint = json.hashValue
+        let key = record.id
+
+        lock.lock()
+        if let cached = storage[key], cached.fingerprint == fingerprint {
+            lock.unlock()
+            return cached.state
+        }
+        lock.unlock()
+
+        let decoded = try? JSONDecoder().decode(StudyQuizSessionState.self, from: data)
+
+        lock.lock()
+        storage[key] = (fingerprint, decoded)
+        if storage.count > 256 {
+            storage.removeAll(keepingCapacity: true)
+            storage[key] = (fingerprint, decoded)
+        }
+        lock.unlock()
+        return decoded
+    }
+}
+
 enum StudyQuizLabel {
     static func typeLabel(for record: StudyQuizRecord) -> String {
         if record.kindRaw == "mistake-review" {
@@ -81,8 +113,7 @@ enum StudyQuizLabel {
 
 extension StudyQuizRecord {
     var sessionState: StudyQuizSessionState? {
-        guard let data = detailJSON.data(using: .utf8), !detailJSON.isEmpty else { return nil }
-        return try? JSONDecoder().decode(StudyQuizSessionState.self, from: data)
+        StudyQuizSessionStateCache.state(for: self)
     }
 
     var resolvedTitle: String {
@@ -403,12 +434,18 @@ enum StudyQuestionStatistics {
                 statsByID[item.questionID] = stats
             }
         }
+        var questionIDByStemKey: [String: String] = [:]
+        questionIDByStemKey.reserveCapacity(questions.count)
+        for question in questions {
+            let key = stemKey(courseName: question.courseName, stem: question.stem)
+            if questionIDByStemKey[key] == nil {
+                questionIDByStemKey[key] = question.id
+            }
+        }
+
         for mistake in mistakes {
-            let matchedQuestionID = mistake.questionID ?? questions.first {
-                $0.stem == mistake.stem
-                    && $0.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        == mistake.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-            }?.id
+            let matchedQuestionID = mistake.questionID
+                ?? questionIDByStemKey[stemKey(courseName: mistake.courseName, stem: mistake.stem)]
             guard let id = matchedQuestionID else { continue }
             var stats = statsByID[id] ?? StudyQuestionStats()
             stats.wrong = max(stats.wrong, max(mistake.wrongCount, mistake.reviewCount - mistake.correctCount))
@@ -418,6 +455,38 @@ enum StudyQuestionStatistics {
             statsByID[id] = stats
         }
         return statsByID
+    }
+
+    static func stemKey(courseName: String, stem: String) -> String {
+        "\(courseName.trimmingCharacters(in: .whitespacesAndNewlines))\u{1e}\(stem)"
+    }
+}
+
+struct StudyMistakeIndex {
+    private let questionIDs: Set<String>
+    private let stemKeys: Set<String>
+
+    init(_ mistakes: [Mistake]) {
+        var ids = Set<String>()
+        var keys = Set<String>()
+        ids.reserveCapacity(mistakes.count)
+        keys.reserveCapacity(mistakes.count)
+        for mistake in mistakes {
+            if let questionID = mistake.questionID {
+                ids.insert(questionID)
+            } else {
+                keys.insert(StudyQuestionStatistics.stemKey(courseName: mistake.courseName, stem: mistake.stem))
+            }
+        }
+        questionIDs = ids
+        stemKeys = keys
+    }
+
+    func matches(_ question: StudyQuestion) -> Bool {
+        if questionIDs.contains(question.id) { return true }
+        return stemKeys.contains(
+            StudyQuestionStatistics.stemKey(courseName: question.courseName, stem: question.stem)
+        )
     }
 }
 
@@ -662,11 +731,12 @@ enum StudyQuizSessionFactory {
         stats: [String: StudyQuestionStats],
         mistakes: [Mistake]
     ) -> [StudyQuestion] {
+        let mistakeIndex = StudyMistakeIndex(mistakes)
         return questions.filter { question in
             filter.matches(
                 question,
                 stats: stats[question.id],
-                isMistake: mistakeMatches(question: question, mistakes: mistakes)
+                isMistake: mistakeIndex.matches(question)
             )
         }
     }
@@ -677,6 +747,7 @@ enum StudyQuizSessionFactory {
         stats: [String: StudyQuestionStats],
         mistakes: [Mistake]
     ) -> [StudyQuestion] {
+        let mistakeIndex = StudyMistakeIndex(mistakes)
         return questions.filter { question in
             let questionCourse = question.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
             if !config.courseNames.isEmpty, !config.courseNames.contains(questionCourse) { return false }
@@ -694,7 +765,7 @@ enum StudyQuizSessionFactory {
             case "unattempted":
                 if (s?.attempts ?? 0) > 0 { return false }
             case "wrong":
-                if (s?.wrong ?? 0) == 0, !mistakeMatches(question: question, mistakes: mistakes) { return false }
+                if (s?.wrong ?? 0) == 0, !mistakeIndex.matches(question) { return false }
             case "favorite":
                 if !question.favorite { return false }
             default:
@@ -705,12 +776,7 @@ enum StudyQuizSessionFactory {
     }
 
     static func mistakeMatches(question: StudyQuestion, mistakes: [Mistake]) -> Bool {
-        mistakes.contains { mistake in
-            if let questionID = mistake.questionID { return questionID == question.id }
-            return mistake.stem == question.stem
-                && mistake.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    == question.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        StudyMistakeIndex(mistakes).matches(question)
     }
 
     static func sortQuestions(

@@ -38,6 +38,15 @@ enum StudyBuddyDataRepair {
             question.reviewIndexDecimal = question.effectiveReviewIndex
         }
 
+        var questionIDByStemKey: [String: String] = [:]
+        questionIDByStemKey.reserveCapacity(questions.count)
+        for question in questions {
+            let key = StudyQuestionStatistics.stemKey(courseName: question.courseName, stem: question.stem)
+            if questionIDByStemKey[key] == nil {
+                questionIDByStemKey[key] = question.id
+            }
+        }
+
         for mistake in mistakes {
             if mistake.addedByRaw == "from-question-bank" {
                 mistake.addedByRaw = "manual"
@@ -50,11 +59,9 @@ enum StudyBuddyDataRepair {
                 mistake.addedByRaw = "settlement"
             }
             if mistake.questionID == nil {
-                mistake.questionID = questions.first {
-                    $0.stem == mistake.stem
-                        && $0.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                            == mistake.courseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                }?.id
+                mistake.questionID = questionIDByStemKey[
+                    StudyQuestionStatistics.stemKey(courseName: mistake.courseName, stem: mistake.stem)
+                ]
             }
             if mistake.reviewCount > 0 || mistake.correctCount > 0 {
                 mistake.wrongCount = max(mistake.wrongCount, mistake.reviewCount - mistake.correctCount)

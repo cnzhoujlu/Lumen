@@ -91,15 +91,11 @@ struct QuestionBankCourseView: View {
         }
     }
 
-    private var stats: [String: StudyQuestionStats] {
-        StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
-    }
-
     private var filtering: Bool {
         filter.isActive || filter.text.nonEmpty
     }
 
-    private var displayedQuestions: [StudyQuestion] {
+    private func displayedQuestions(stats: [String: StudyQuestionStats]) -> [StudyQuestion] {
         let matched = StudyQuizSessionFactory.filteredQuestions(scopedQuestions, filter: filter, stats: stats, mistakes: mistakes)
         return StudyQuizSessionFactory.sortQuestions(matched, key: sortKey, descending: sortDescending, stats: stats)
     }
@@ -111,12 +107,15 @@ struct QuestionBankCourseView: View {
             .sorted { $0.source.localizedCaseInsensitiveCompare($1.source) == .orderedAscending }
     }
 
-    private var noSourceQuestions: [StudyQuestion] {
+    private func noSourceQuestions(stats: [String: StudyQuestionStats]) -> [StudyQuestion] {
         let matched = scopedQuestions.filter { !$0.source.nonEmpty }
         return StudyQuizSessionFactory.sortQuestions(matched, key: sortKey, descending: sortDescending, stats: stats)
     }
 
     var body: some View {
+        let stats = StudyQuestionStatistics.build(records: records, mistakes: mistakes, questions: questions)
+        let displayed = displayedQuestions(stats: stats)
+        let unsourced = noSourceQuestions(stats: stats)
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.md) {
                 if !filtering {
@@ -130,7 +129,7 @@ struct QuestionBankCourseView: View {
                 )
 
                 if filtering {
-                    filterResults
+                    filterResults(questions: displayed, stats: stats)
                 } else if scopedQuestions.isEmpty {
                     LumenEmptyState(
                         title: "这门课程还没有题目",
@@ -139,7 +138,7 @@ struct QuestionBankCourseView: View {
                     )
                     .lumenCard()
                 } else {
-                    courseSections
+                    courseSections(unsourced: unsourced, stats: stats)
                 }
             }
             .padding(LumenSpacing.lg)
@@ -191,8 +190,8 @@ struct QuestionBankCourseView: View {
     }
 
     @ViewBuilder
-    private var filterResults: some View {
-        if displayedQuestions.isEmpty {
+    private func filterResults(questions: [StudyQuestion], stats: [String: StudyQuestionStats]) -> some View {
+        if questions.isEmpty {
             LumenEmptyState(
                 title: "没有匹配的题目",
                 message: "换个关键词或筛选条件试试。",
@@ -200,12 +199,12 @@ struct QuestionBankCourseView: View {
             )
             .lumenCard()
         } else {
-            StudyQuestionNavigationList(questions: displayedQuestions, stats: stats, showsCourse: false)
+            StudyQuestionNavigationList(questions: questions, stats: stats, showsCourse: false)
         }
     }
 
     @ViewBuilder
-    private var courseSections: some View {
+    private func courseSections(unsourced: [StudyQuestion], stats: [String: StudyQuestionStats]) -> some View {
         if !sourceGroups.isEmpty {
             SectionHeader(title: "来源", subtitle: "自动按题目来源聚合")
             LazyVStack(spacing: LumenSpacing.sm) {
@@ -224,9 +223,9 @@ struct QuestionBankCourseView: View {
                 }
             }
         }
-        if !noSourceQuestions.isEmpty {
-            SectionHeader(title: "未归属来源", subtitle: "\(noSourceQuestions.count) 道题目")
-            StudyQuestionNavigationList(questions: noSourceQuestions, stats: stats, showsCourse: false)
+        if !unsourced.isEmpty {
+            SectionHeader(title: "未归属来源", subtitle: "\(unsourced.count) 道题目")
+            StudyQuestionNavigationList(questions: unsourced, stats: stats, showsCourse: false)
         }
     }
 }
