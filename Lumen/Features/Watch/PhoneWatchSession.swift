@@ -68,6 +68,12 @@ final class PhoneWatchSession: NSObject, ObservableObject {
         let session = WCSession.default
         refreshSessionFlags(session)
         guard session.activationState == .activated else { return }
+        #if os(iOS)
+        guard session.isPaired else {
+            lastError = nil
+            return
+        }
+        #endif
 
         do {
             let data = try JSONEncoder().encode(snapshot)
@@ -75,12 +81,12 @@ final class PhoneWatchSession: NSObject, ObservableObject {
             if forceMessage, session.isReachable {
                 session.sendMessage([WatchSyncKeys.snapshot: data], replyHandler: nil) { [weak self] error in
                     Task { @MainActor in
-                        self?.lastError = error.localizedDescription
+                        self?.lastError = Self.friendlyError(error)
                     }
                 }
             }
         } catch {
-            lastError = error.localizedDescription
+            lastError = Self.friendlyError(error)
         }
     }
 
@@ -118,6 +124,17 @@ final class PhoneWatchSession: NSObject, ObservableObject {
         }
         WidgetCenter.shared.reloadAllTimelines()
         publishSnapshot()
+    }
+
+    private static func friendlyError(_ error: Error) -> String {
+        let text = error.localizedDescription
+        if text.localizedCaseInsensitiveContains("not paired") {
+            return "尚未配对 Apple Watch"
+        }
+        if text.localizedCaseInsensitiveContains("not installed") {
+            return "手表上还没有安装 Lumen"
+        }
+        return text
     }
 
     static func makeSnapshot(container: ModelContainer) -> WatchDailySnapshot {
@@ -217,7 +234,7 @@ extension PhoneWatchSession: WCSessionDelegate {
         Task { @MainActor in
             self.refreshSessionFlags(session)
             if let error {
-                self.lastError = error.localizedDescription
+                self.lastError = Self.friendlyError(error)
             }
             self.publishSnapshot()
         }
