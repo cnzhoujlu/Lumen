@@ -50,6 +50,8 @@ struct RouteDestination: View {
             TimetableImportView()
         case .notificationSettings:
             NotificationSettingsView()
+        case .watchSettings:
+            WatchSettingsView()
         case .privacySettings:
             PrivacySettingsView()
         case .readingSettings:

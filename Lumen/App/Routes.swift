@@ -38,6 +38,7 @@ enum Route: Hashable {
 
     // Settings
     case notificationSettings
+    case watchSettings
     case privacySettings
     case readingSettings
     case developerPreview

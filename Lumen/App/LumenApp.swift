@@ -17,6 +17,9 @@ struct LumenApp: App {
         // No-op for normal launches: the manager checks CI / UITEST_SEED first.
         MockDataManager.seedIfNeeded(container: container)
         StudyBuddyDataRepair.repair(container: container)
+        MainActor.assumeIsolated {
+            PhoneWatchSession.shared.start(container: container)
+        }
     }
 
     var body: some Scene {

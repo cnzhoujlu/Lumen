@@ -128,6 +128,9 @@ private struct SettingsForm: View {
                 NavigationLink(value: Route.notificationSettings) {
                     LabeledContent("提醒设置", value: prefs.notificationsEnabled ? "已开启" : "已关闭")
                 }
+                NavigationLink(value: Route.watchSettings) {
+                    LabeledContent("Apple Watch", value: PhoneWatchSession.shared.isWatchAppInstalled ? "已连接" : "同步日常安排")
+                }
                 Button {
                     showToolOrder = true
                 } label: {

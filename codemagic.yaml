@@ -32,6 +32,12 @@ workflows:
           app-store-connect fetch-signing-files "com.cnzhou.lumen" \
             --type IOS_APP_STORE \
             --create
+          app-store-connect fetch-signing-files "com.cnzhou.lumen.widget" \
+            --type IOS_APP_STORE \
+            --create
+          app-store-connect fetch-signing-files "com.cnzhou.lumen.watchkitapp" \
+            --type IOS_APP_STORE \
+            --create
           keychain add-certificates
 
       - name: Set up code signing settings
