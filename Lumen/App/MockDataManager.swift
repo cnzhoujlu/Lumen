@@ -178,12 +178,13 @@ enum MockDataManager {
             q1.id: StudyQuizQuestionSnapshot(question: q1),
             q2.id: StudyQuizQuestionSnapshot(question: q2),
             q3.id: StudyQuizQuestionSnapshot(question: q3),
+            q4.id: StudyQuizQuestionSnapshot(question: q4),
         ]
         var config = StudyQuizConfig()
-        config.questionCount = 2
+        config.questionCount = 4
         config.gradingMode = "immediate"
         config.autoAddMistakes = false
-        var items = StudyQuizSessionFactory.items(for: [q1.id, q2.id], snapshots: snapshots, config: config)
+        var items = StudyQuizSessionFactory.items(for: [q1.id, q2.id, q3.id, q4.id], snapshots: snapshots, config: config)
         if items.indices.contains(0) {
             items[0].selectedOptions = [1]
             items[0].userAnswer = "B"
@@ -192,15 +193,30 @@ enum MockDataManager {
             items[0].elapsedMs = 12_000
         }
         if items.indices.contains(1) {
-            items[1].selectedOptions = [0]
-            items[1].userAnswer = "A"
+            items[1].selectedOptions = [3]
+            items[1].userAnswer = "D"
             items[1].result = "wrong"
             items[1].answeredAt = Date().addingTimeInterval(-20)
             items[1].elapsedMs = 18_000
         }
+        if items.indices.contains(2) {
+            items[2].textAnswer = "true"
+            items[2].userAnswer = "正确"
+            items[2].result = "correct"
+            items[2].answeredAt = Date().addingTimeInterval(-15)
+            items[2].elapsedMs = 8_000
+        }
+        if items.indices.contains(3) {
+            items[3].blankAnswers = ["3"]
+            items[3].textAnswer = "3"
+            items[3].userAnswer = "3"
+            items[3].result = "wrong"
+            items[3].answeredAt = Date().addingTimeInterval(-8)
+            items[3].elapsedMs = 10_000
+        }
         let state = StudyQuizSessionState(
             config: config,
-            questionIDs: [q1.id, q2.id],
+            questionIDs: [q1.id, q2.id, q3.id, q4.id],
             items: items,
             questionSnapshots: snapshots,
             elapsedMs: 60_000
@@ -211,10 +227,10 @@ enum MockDataManager {
             kind: "self-test",
             startedAt: finished.addingTimeInterval(-660),
             finishedAt: finished,
-            total: 2,
-            correct: 1,
-            wrong: 1,
-            questionIDs: [q1.id, q2.id],
+            total: 4,
+            correct: 2,
+            wrong: 2,
+            questionIDs: [q1.id, q2.id, q3.id, q4.id],
             detailJSON: StudyQuizSessionFactory.encode(state),
             title: "2024 期末 · 自测",
             defaultTitle: "2024 期末",
@@ -228,8 +244,8 @@ enum MockDataManager {
         let mistakeItems = [
             StudyQuizItem(
                 questionID: q2.id,
-                selectedOptions: [0],
-                userAnswer: "A",
+                selectedOptions: [3],
+                userAnswer: "D",
                 result: "wrong",
                 elapsedMs: 9_000,
                 answeredAt: finished.addingTimeInterval(-30)

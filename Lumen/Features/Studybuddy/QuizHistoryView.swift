@@ -261,64 +261,12 @@ struct QuizRecordDetailView: View {
     @ViewBuilder
     private func sessionDetail(_ record: StudyQuizRecord) -> some View {
         if let state = record.sessionState {
-            VStack(alignment: .leading, spacing: LumenSpacing.md) {
-                HStack {
-                    Text("题目明细")
-                        .font(.headline)
-                    Spacer()
-                    Text("已判定 \(state.items.filter { $0.result != nil }.count)/\(state.items.count)")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                }
-                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, item in
-                    if let snapshot = state.questionSnapshots[item.questionID] {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
-                                Text("\(index + 1)")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(Color.lumenInkSecondary)
-                                Text(snapshot.stem.replacingOccurrences(of: "\n", with: " "))
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.lumenInk)
-                                    .lineLimit(2)
-                                Spacer(minLength: 0)
-                                resultBadge(item)
-                            }
-                            if !item.userAnswer.isEmpty {
-                                Text("我的答案：\(item.userAnswer)")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.lumenInkSecondary)
-                            }
-                            StudyMarkdownText(markdown: "**正确答案：**" + snapshot.correctAnswerText)
-                            if !snapshot.analysis.isEmpty {
-                                StudyMarkdownText(markdown: snapshot.analysis)
-                                    .lineLimit(3)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lumenCard(padding: 12)
-                    }
-                }
-            }
+            QuizReviewQuestionList(state: state, title: "题目明细")
         } else {
             Text("这条记录来自旧版本，没有逐题明细。")
                 .font(.caption)
                 .foregroundStyle(Color.lumenInkSecondary)
                 .lumenCard()
-        }
-    }
-
-    @ViewBuilder
-    private func resultBadge(_ item: StudyQuizItem) -> some View {
-        switch item.result {
-        case "correct":
-            Text("对").font(.caption2.weight(.bold)).foregroundStyle(Color.lumenMint)
-        case "wrong":
-            Text("错").font(.caption2.weight(.bold)).foregroundStyle(Color.lumenCoral)
-        case "unanswered":
-            Text("未做").font(.caption2.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
-        default:
-            Text("未判定").font(.caption2.weight(.bold)).foregroundStyle(Color.lumenAmber)
         }
     }
 }
