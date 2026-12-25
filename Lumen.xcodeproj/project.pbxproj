@@ -363,6 +363,10 @@
 			isa = PBXBuildFile;
 			fileRef = 7EA3CE3340EE0C811029499C /* QuizHistoryView.swift */;
 		};
+		867C04DB90D5C904ACC4A264 /* QuizReviewViews.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 60A189C8115A16018902D483 /* QuizReviewViews.swift */;
+		};
 		8282897C18629734AEF37EDC /* QuizSessionView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = 57C0233A4718B3F3CAE12F1A /* QuizSessionView.swift */;
@@ -1101,6 +1105,12 @@
 			path = "QuizHistoryView.swift";
 			sourceTree = "<group>";
 		};
+		60A189C8115A16018902D483 /* QuizReviewViews.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "QuizReviewViews.swift";
+			sourceTree = "<group>";
+		};
 		57C0233A4718B3F3CAE12F1A /* QuizSessionView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -1706,6 +1716,7 @@
 				D51562B49152E8B625AE3037,
 				C2AED1BAE41F1274474D5DD4,
 				7EA3CE3340EE0C811029499C,
+				60A189C8115A16018902D483,
 				57C0233A4718B3F3CAE12F1A,
 				502183497BD631CEEF8CE14E,
 				A4C31C5DCE43E1C006020865,
@@ -2133,6 +2144,7 @@
 				114F4DBB1CADF73EC092854E,
 				10C94228158339741CCE26F4,
 				870B6257CEB58F26054B48FF,
+				867C04DB90D5C904ACC4A264,
 				8282897C18629734AEF37EDC,
 				E2D044AB67F5C20BD2351745,
 				5DF83C67CFCE973069032401,

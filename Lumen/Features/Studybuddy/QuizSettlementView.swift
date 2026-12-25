@@ -244,107 +244,12 @@ struct QuizSettlementView: View {
     @ViewBuilder
     private var detailSection: some View {
         if let state {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("逐题明细")
-                        .font(.headline)
-                    Spacer()
-                    Text("\(state.items.count) 题")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                }
-                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, item in
-                    settlementItem(index: index, item: item, snapshot: state.questionSnapshots[item.questionID], state: state)
-                }
-            }
+            QuizReviewQuestionList(state: state, title: "逐题明细")
         } else {
             Text("这条记录来自旧版本，没有逐题明细。")
                 .font(.caption)
                 .foregroundStyle(Color.lumenInkSecondary)
                 .lumenCard()
-        }
-    }
-
-    private func settlementItem(index: Int, item: StudyQuizItem, snapshot: StudyQuizQuestionSnapshot?, state: StudyQuizSessionState) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 8) {
-                if let snapshot {
-                    if !snapshot.analysis.isEmpty {
-                        Text("解析")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.lumenInkSecondary)
-                        StudyMarkdownText(markdown: snapshot.analysis)
-                    }
-                    StudyMarkdownText(markdown: "**正确答案：**" + snapshot.correctAnswerText)
-                    if !snapshot.source.isEmpty || !snapshot.courseName.isEmpty {
-                        Text([snapshot.courseName, snapshot.source].filter { $0.nonEmpty }.joined(separator: " · "))
-                            .font(.caption2)
-                            .foregroundStyle(Color.lumenInkTertiary)
-                    }
-                } else {
-                    Text("题目快照不可用")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                }
-                if !item.userAnswer.isEmpty {
-                    Text("我的答案：\(item.userAnswer)")
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 8)
-        } label: {
-            HStack(alignment: .top, spacing: 8) {
-                Text(String(format: "%02d", index + 1))
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(Color.lumenInkTertiary)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(snapshot?.title.nonEmpty == true ? (snapshot?.title ?? "") : (snapshot?.stem ?? "题目已删除"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.lumenInk)
-                        .lineLimit(2)
-                    if let snapshot {
-                        Text(snapshot.stem)
-                            .font(.caption2)
-                            .foregroundStyle(Color.lumenInkSecondary)
-                            .lineLimit(2)
-                    }
-                }
-                Spacer(minLength: 0)
-                settlementBadge(item)
-            }
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.lumenSurface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-        )
-    }
-
-    @ViewBuilder
-    private func settlementBadge(_ item: StudyQuizItem) -> some View {
-        switch item.result {
-        case "correct":
-            Text("正确")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.lumenMint)
-        case "wrong":
-            Text("错误")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.lumenCoral)
-        case "unanswered":
-            Text("未做")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.lumenInkTertiary)
-        default:
-            Text("未判定")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.lumenAmber)
         }
     }
 
