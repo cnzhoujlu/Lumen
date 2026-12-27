@@ -8,6 +8,7 @@ struct LumenApp: App {
     @State private var navigation = AppNavigation()
     @State private var auth = AuthStore()
     @StateObject private var entitlements = EntitlementStore.shared
+    @State private var showLaunchSplash = true
 
     init() {
         let container = LumenSchema.container
@@ -24,8 +25,17 @@ struct LumenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LocalizedRoot {
-                RootGate()
+            ZStack {
+                LocalizedRoot {
+                    RootGate()
+                }
+                if showLaunchSplash {
+                    LaunchSplashView {
+                        showLaunchSplash = false
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
+                }
             }
             .environment(toast)
             .environment(navigation)

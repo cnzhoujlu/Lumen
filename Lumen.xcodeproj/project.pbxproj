@@ -15,6 +15,14 @@
 			isa = PBXBuildFile;
 			fileRef = 192C2DAF9994164EC7D42862 /* LumenApp.swift */;
 		};
+		C0FFEE0000000000000001 /* LaunchSplashView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C0FFEE0000000000000002 /* LaunchSplashView.swift */;
+		};
+		C0FFEE0000000000000003 /* StudybuddyLoadGate.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C0FFEE0000000000000004 /* StudybuddyLoadGate.swift */;
+		};
 		2E7D2CFA9774A2D1ACD45DD4 /* LumenContainer.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EAA439B46B728B0F842907DE /* LumenContainer.swift */;
@@ -680,6 +688,18 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "LumenApp.swift";
+			sourceTree = "<group>";
+		};
+		C0FFEE0000000000000002 /* LaunchSplashView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LaunchSplashView.swift";
+			sourceTree = "<group>";
+		};
+		C0FFEE0000000000000004 /* StudybuddyLoadGate.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudybuddyLoadGate.swift";
 			sourceTree = "<group>";
 		};
 		EAA439B46B728B0F842907DE /* LumenContainer.swift */ = {
@@ -1639,6 +1659,7 @@
 			children = (
 				754BD1191FE64216F8660BE2,
 				192C2DAF9994164EC7D42862,
+				C0FFEE0000000000000002,
 				EAA439B46B728B0F842907DE,
 				D0286A3FF3A9FA4BF1002D3A,
 				C26EF9BDF70BB622C51EA5F2,
@@ -1947,6 +1968,7 @@
 				50AD3ABCF427F987BD507395,
 				E17CA24D5CD2C56DE57C5538,
 				D5F560C960614F56DEAAF990,
+				C0FFEE0000000000000004,
 			);
 			name = Studybuddy;
 			path = "Studybuddy";
@@ -2345,6 +2367,8 @@
 			files = (
 				25811CCFFA1BDE862C650111,
 				862605B28D0F8CC13891B5DD,
+				C0FFEE0000000000000001,
+				C0FFEE0000000000000003,
 				2E7D2CFA9774A2D1ACD45DD4,
 				DF12A9B16C2516260967DD59,
 				8A44732701C6166FEACBB9F1,

@@ -208,7 +208,8 @@ final class PhoneWatchSession: NSObject, ObservableObject {
                     dueSecond: assignment.dueSecond,
                     notes: assignment.notes,
                     done: assignment.done,
-                    updatedAt: assignment.updatedAt
+                    updatedAt: assignment.updatedAt,
+                    showOnHome: assignment.showOnHome
                 )
             },
             exams: exams.map { exam in
@@ -222,7 +223,8 @@ final class PhoneWatchSession: NSObject, ObservableObject {
                     location: exam.location,
                     notes: exam.notes,
                     done: exam.done,
-                    updatedAt: exam.updatedAt
+                    updatedAt: exam.updatedAt,
+                    showOnHome: exam.showOnHome
                 )
             }
         )

@@ -97,6 +97,45 @@ struct WatchAssignment: Codable, Equatable, Identifiable {
     var notes: String
     var done: Bool
     var updatedAt: Date
+    var showOnHome: Bool
+
+    init(
+        id: String,
+        title: String,
+        courseName: String,
+        dueDate: Date,
+        dueMinute: Int,
+        dueSecond: Int,
+        notes: String,
+        done: Bool,
+        updatedAt: Date,
+        showOnHome: Bool = true
+    ) {
+        self.id = id
+        self.title = title
+        self.courseName = courseName
+        self.dueDate = dueDate
+        self.dueMinute = dueMinute
+        self.dueSecond = dueSecond
+        self.notes = notes
+        self.done = done
+        self.updatedAt = updatedAt
+        self.showOnHome = showOnHome
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        courseName = try container.decode(String.self, forKey: .courseName)
+        dueDate = try container.decode(Date.self, forKey: .dueDate)
+        dueMinute = try container.decode(Int.self, forKey: .dueMinute)
+        dueSecond = try container.decode(Int.self, forKey: .dueSecond)
+        notes = try container.decode(String.self, forKey: .notes)
+        done = try container.decode(Bool.self, forKey: .done)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        showOnHome = try container.decodeIfPresent(Bool.self, forKey: .showOnHome) ?? true
+    }
 
     var dueDateTime: Date {
         Calendar.current.date(
@@ -119,6 +158,48 @@ struct WatchExam: Codable, Equatable, Identifiable {
     var notes: String
     var done: Bool
     var updatedAt: Date
+    var showOnHome: Bool
+
+    init(
+        id: String,
+        title: String,
+        courseName: String,
+        date: Date,
+        startMinute: Int,
+        endMinute: Int,
+        location: String,
+        notes: String,
+        done: Bool,
+        updatedAt: Date,
+        showOnHome: Bool = true
+    ) {
+        self.id = id
+        self.title = title
+        self.courseName = courseName
+        self.date = date
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+        self.location = location
+        self.notes = notes
+        self.done = done
+        self.updatedAt = updatedAt
+        self.showOnHome = showOnHome
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        courseName = try container.decode(String.self, forKey: .courseName)
+        date = try container.decode(Date.self, forKey: .date)
+        startMinute = try container.decode(Int.self, forKey: .startMinute)
+        endMinute = try container.decode(Int.self, forKey: .endMinute)
+        location = try container.decode(String.self, forKey: .location)
+        notes = try container.decode(String.self, forKey: .notes)
+        done = try container.decode(Bool.self, forKey: .done)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        showOnHome = try container.decodeIfPresent(Bool.self, forKey: .showOnHome) ?? true
+    }
 
     var startDateTime: Date {
         Calendar.current.date(bySettingHour: startMinute / 60, minute: startMinute % 60, second: 0, of: date) ?? date
@@ -127,6 +208,19 @@ struct WatchExam: Codable, Equatable, Identifiable {
     var endDateTime: Date {
         Calendar.current.date(bySettingHour: endMinute / 60, minute: endMinute % 60, second: 0, of: date) ?? startDateTime
     }
+}
+
+enum WatchUrgentKind: String, Equatable {
+    case assignment
+    case exam
+}
+
+struct WatchUrgentItem: Equatable {
+    var kind: WatchUrgentKind
+    var title: String
+    var detail: String
+    var target: Date
+    var accentKey: String
 }
 
 enum WatchMutation: Codable, Equatable {
@@ -257,6 +351,127 @@ enum WatchDailyEngine {
         let current = today.first { minute >= $0.startMinute && minute < $0.endMinute }
         let next = today.first { $0.startMinute > minute }
         return (current, next)
+    }
+
+    /// Mirrors the phone home "最紧迫" rule: hide the card while a class is in
+    /// progress or the next class / schedule starts within two hours, then pick
+    /// the sooner of the home-visible assignment or exam. A tie prefers the exam.
+    static func mostUrgent(snapshot: WatchDailySnapshot, now: Date) -> WatchUrgentItem? {
+        if homeAgendaCurrent(snapshot: snapshot, now: now) != nil { return nil }
+        if let nextStart = homeAgendaNextStart(snapshot: snapshot, now: now),
+           nextStart.timeIntervalSince(now) <= 120 * 60 {
+            return nil
+        }
+
+        let assignment = homeAssignments(snapshot: snapshot, now: now).first
+        let exam = homeExams(snapshot: snapshot, now: now).first
+
+        switch (assignment, exam) {
+        case let (assignment?, exam?):
+            if exam.startDateTime < assignment.dueDateTime {
+                return examItem(exam)
+            }
+            if assignment.dueDateTime < exam.startDateTime {
+                return assignmentItem(assignment)
+            }
+            return examItem(exam)
+        case let (assignment?, nil):
+            return assignmentItem(assignment)
+        case let (nil, exam?):
+            return examItem(exam)
+        default:
+            return nil
+        }
+    }
+
+    static func homeAssignments(snapshot: WatchDailySnapshot, now: Date) -> [WatchAssignment] {
+        let open = snapshot.assignments.filter { !$0.done && $0.showOnHome }
+        let upcoming = open.filter { $0.dueDateTime >= now }.sorted { $0.dueDateTime < $1.dueDateTime }
+        let overdue = open.filter { $0.dueDateTime < now }.sorted { $0.dueDateTime > $1.dueDateTime }
+        return upcoming + overdue
+    }
+
+    static func homeExams(snapshot: WatchDailySnapshot, now: Date) -> [WatchExam] {
+        snapshot.exams
+            .filter { !$0.done && $0.showOnHome && $0.startDateTime >= now }
+            .sorted { $0.startDateTime < $1.startDateTime }
+    }
+
+    static func remainingLabel(to target: Date, now: Date) -> String {
+        let total = max(Int(target.timeIntervalSince(now)), 0)
+        let days = total / 86_400
+        let hours = (total % 86_400) / 3_600
+        let minutes = (total % 3_600) / 60
+        if days > 0 { return "\(days)天\(hours)小时" }
+        if hours > 0 { return "\(hours)小时\(minutes)分" }
+        return "\(minutes)分钟"
+    }
+
+    static func deadlineLabel(_ target: Date, clock24h: Bool) -> String {
+        let calendar = Calendar.current
+        let day: String
+        if calendar.isDateInToday(target) { day = "今天" }
+        else if calendar.isDateInTomorrow(target) { day = "明天" }
+        else { day = shortDate(target) }
+        let minute = calendar.component(.hour, from: target) * 60 + calendar.component(.minute, from: target)
+        return "\(day) \(timeLabel(minute, clock24h: clock24h))"
+    }
+
+    private static func assignmentItem(_ assignment: WatchAssignment) -> WatchUrgentItem {
+        WatchUrgentItem(
+            kind: .assignment,
+            title: assignment.title,
+            detail: assignment.courseName.isEmpty ? "未分类" : assignment.courseName,
+            target: assignment.dueDateTime,
+            accentKey: "blue"
+        )
+    }
+
+    private static func examItem(_ exam: WatchExam) -> WatchUrgentItem {
+        WatchUrgentItem(
+            kind: .exam,
+            title: exam.title,
+            detail: [exam.courseName, exam.location].filter { !$0.isEmpty }.joined(separator: " · "),
+            target: exam.startDateTime,
+            accentKey: "violet"
+        )
+    }
+
+    /// Phone home agenda ignores exams when deciding whether a class is current
+    /// or imminent, so the Watch card uses the same filter.
+    private static func classAgenda(snapshot: WatchDailySnapshot, on date: Date) -> [WatchAgendaItem] {
+        agenda(snapshot: snapshot, on: date).filter { $0.kind != "考试" }
+    }
+
+    private static func homeAgendaCurrent(snapshot: WatchDailySnapshot, now: Date) -> WatchAgendaItem? {
+        let minute = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
+        return classAgenda(snapshot: snapshot, on: now).first { minute >= $0.startMinute && minute < $0.endMinute }
+    }
+
+    private static func homeAgendaNextStart(snapshot: WatchDailySnapshot, now: Date) -> Date? {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+
+        for offset in 0..<14 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            let items = classAgenda(snapshot: snapshot, on: day)
+            let candidate: WatchAgendaItem?
+            if offset == 0 {
+                candidate = items.first { $0.startMinute > minute }
+            } else {
+                candidate = items.first
+            }
+            if let candidate {
+                return calendar.date(
+                    bySettingHour: candidate.startMinute / 60,
+                    minute: candidate.startMinute % 60,
+                    second: 0,
+                    of: day
+                )
+            }
+        }
+        return nil
     }
 
     static func timeLabel(_ minute: Int, clock24h: Bool) -> String {

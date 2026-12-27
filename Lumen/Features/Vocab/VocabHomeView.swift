@@ -52,7 +52,7 @@ struct VocabHomeView: View {
 
                 if searchText.isEmpty {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        NavigationLink { VocabDeckLibraryView(kind: .wordbook) } label: {
+                        NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckLibraryView(kind: .wordbook) } } label: {
                             featureCard(
                                 title: "我的生词本",
                                 detail: "\(wordbook?.words.count ?? 0) 个生词",
@@ -62,7 +62,7 @@ struct VocabHomeView: View {
                         }
                         .buttonStyle(.plain)
 
-                        NavigationLink { VocabDeckLibraryView(kind: .custom) } label: {
+                        NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckLibraryView(kind: .custom) } } label: {
                             featureCard(
                                 title: "我的题库",
                                 detail: "\(customDecks.count) 个自建题库",
@@ -72,7 +72,7 @@ struct VocabHomeView: View {
                         }
                         .buttonStyle(.plain)
 
-                        NavigationLink { VocabDeckLibraryView(kind: .exam) } label: {
+                        NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckLibraryView(kind: .exam) } } label: {
                             featureCard(
                                 title: "考试题库",
                                 detail: "\(examDecks.count) 个内置题库",
@@ -82,7 +82,7 @@ struct VocabHomeView: View {
                         }
                         .buttonStyle(.plain)
 
-                        NavigationLink { VocabDeckLibraryView(kind: .scenario) } label: {
+                        NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckLibraryView(kind: .scenario) } } label: {
                             featureCard(
                                 title: "情景题库",
                                 detail: "\(scenarioDecks.count) 个情景题库",
@@ -229,7 +229,7 @@ struct VocabHomeView: View {
             if !searchDecks.isEmpty {
                 Text("题库").font(.caption.weight(.bold)).foregroundStyle(Color.lumenInkTertiary)
                 ForEach(searchDecks.prefix(6)) { deck in
-                    NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                    NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckDetailView(deck: deck) } } label: {
                         deckRow(deck)
                     }
                     .buttonStyle(.plain)
@@ -431,7 +431,7 @@ struct VocabDeckLibraryView: View {
                 } else if layout == .cards {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(filtered) { deck in
-                            NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                            NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckDetailView(deck: deck) } } label: {
                                 deckCard(deck)
                             }
                             .buttonStyle(.plain)
@@ -440,7 +440,7 @@ struct VocabDeckLibraryView: View {
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach(filtered) { deck in
-                            NavigationLink { VocabDeckDetailView(deck: deck) } label: {
+                            NavigationLink { StudybuddyLoadGate(kind: .vocabLibrary) { VocabDeckDetailView(deck: deck) } } label: {
                                 deckListRow(deck)
                             }
                             .buttonStyle(.plain)
