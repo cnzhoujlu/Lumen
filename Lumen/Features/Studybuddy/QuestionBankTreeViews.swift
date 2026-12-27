@@ -36,7 +36,7 @@ struct QuestionSourceTile: View {
     let destination: QuestionBankSourceView
 
     var body: some View {
-        NavigationLink(destination: destination) {
+        NavigationLink(destination: StudybuddyLoadGate(kind: .questionTree) { destination }) {
             HStack(spacing: 12) {
                 Image(systemName: "folder.fill")
                     .font(.system(size: 18, weight: .semibold))

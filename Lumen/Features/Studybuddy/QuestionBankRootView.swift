@@ -110,7 +110,9 @@ struct StudyQuestionNavigationList: View {
     var body: some View {
         LazyVStack(spacing: LumenSpacing.sm) {
             ForEach(questions) { question in
-                NavigationLink(destination: QuestionDetailView(questionID: question.id)) {
+                NavigationLink(destination: StudybuddyLoadGate(kind: .questionDetail) {
+                    QuestionDetailView(questionID: question.id)
+                }) {
                     StudyQuestionRow(question: question, stats: stats[question.id], showsCourse: showsCourse)
                 }
                 .buttonStyle(LumenPressStyle())
@@ -322,7 +324,9 @@ struct QuestionBankHomeView: View {
                 SectionHeader(title: "最近添加", subtitle: "按置顶和添加时间排序")
                 LazyVStack(spacing: LumenSpacing.sm) {
                     ForEach(recent) { question in
-                        NavigationLink(destination: QuestionDetailView(questionID: question.id)) {
+                        NavigationLink(destination: StudybuddyLoadGate(kind: .questionDetail) {
+                            QuestionDetailView(questionID: question.id)
+                        }) {
                             StudyQuestionRow(question: question, stats: stats[question.id])
                         }
                         .buttonStyle(LumenPressStyle())
@@ -359,11 +363,13 @@ struct QuestionBankHomeView: View {
                 SectionHeader(title: "课程", subtitle: "按课程 → 来源 → 文件夹浏览")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: LumenSpacing.md), GridItem(.flexible(), spacing: LumenSpacing.md)], spacing: LumenSpacing.md) {
                     ForEach(groups) { group in
-                        NavigationLink(destination: QuestionBankCourseView(
-                            courseName: group.rawName,
-                            displayName: group.displayName,
-                            colorKey: group.course?.colorKey ?? "blue"
-                        )) {
+                        NavigationLink(destination: StudybuddyLoadGate(kind: .questionTree) {
+                            QuestionBankCourseView(
+                                courseName: group.rawName,
+                                displayName: group.displayName,
+                                colorKey: group.course?.colorKey ?? "blue"
+                            )
+                        }) {
                             courseTile(group, stats: stats, mistakeIndex: mistakeIndex)
                         }
                         .buttonStyle(LumenPressStyle())

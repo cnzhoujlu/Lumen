@@ -1,13 +1,18 @@
+import Combine
 import SwiftUI
 
 struct WatchRootView: View {
     @EnvironmentObject private var session: WatchSession
     @Environment(\.colorScheme) private var scheme
+    @State private var now = Date()
 
     var body: some View {
         NavigationStack {
             List {
                 todayHero
+                if let urgent = WatchDailyEngine.mostUrgent(snapshot: session.snapshot, now: now) {
+                    urgentCard(urgent)
+                }
                 moduleLink("今日日程", subtitle: todaySubtitle, symbol: "calendar", tint: WatchPalette.accent(scheme)) {
                     WatchTodayView()
                 }
@@ -30,6 +35,50 @@ struct WatchRootView: View {
             .navigationTitle("Lumen")
         }
         .tint(WatchPalette.accent(scheme))
+        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
+            now = value
+        }
+    }
+
+    private func urgentCard(_ item: WatchUrgentItem) -> some View {
+        NavigationLink {
+            if item.kind == .assignment {
+                WatchAssignmentsView()
+            } else {
+                WatchExamsView()
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.kind == .assignment ? "最紧迫 · 作业" : "最紧迫 · 考试")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(WatchPalette.accent(item.accentKey, scheme: scheme))
+                Text(item.title)
+                    .font(.headline)
+                    .foregroundStyle(WatchPalette.ink(scheme))
+                    .lineLimit(2)
+                if !item.detail.isEmpty {
+                    Text(item.detail)
+                        .font(.caption2)
+                        .foregroundStyle(WatchPalette.inkSecondary(scheme))
+                        .lineLimit(1)
+                }
+                Text(WatchDailyEngine.remainingLabel(to: item.target, now: now))
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundStyle(WatchPalette.accent(item.accentKey, scheme: scheme))
+                    .monospacedDigit()
+                Text(WatchDailyEngine.deadlineLabel(item.target, clock24h: session.snapshot.clock24h))
+                    .font(.caption2)
+                    .foregroundStyle(WatchPalette.inkSecondary(scheme))
+                    .monospacedDigit()
+            }
+            .padding(.vertical, 4)
+        }
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(WatchPalette.accent(item.accentKey, scheme: scheme).opacity(0.16))
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(item.kind == .assignment ? "最紧迫作业" : "最紧迫考试") \(item.title)")
     }
 
     private var todayHero: some View {

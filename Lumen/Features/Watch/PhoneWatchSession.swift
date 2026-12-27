@@ -145,6 +145,7 @@ final class PhoneWatchSession: NSObject, ObservableObject {
         let schedules = (try? context.fetch(FetchDescriptor<ScheduleItem>())) ?? []
         let assignments = (try? context.fetch(FetchDescriptor<Assignment>())) ?? []
         let exams = (try? context.fetch(FetchDescriptor<Exam>())) ?? []
+        let notices = (try? context.fetch(FetchDescriptor<Notice>())) ?? []
         let prefs = (try? context.fetch(FetchDescriptor<AppPreferences>()))?.first
         let semester = semesters.active
         let now = Date()
@@ -208,7 +209,8 @@ final class PhoneWatchSession: NSObject, ObservableObject {
                     dueSecond: assignment.dueSecond,
                     notes: assignment.notes,
                     done: assignment.done,
-                    updatedAt: assignment.updatedAt
+                    updatedAt: assignment.updatedAt,
+                    showOnHome: assignment.showOnHome
                 )
             },
             exams: exams.map { exam in
@@ -222,7 +224,18 @@ final class PhoneWatchSession: NSObject, ObservableObject {
                     location: exam.location,
                     notes: exam.notes,
                     done: exam.done,
-                    updatedAt: exam.updatedAt
+                    updatedAt: exam.updatedAt,
+                    showOnHome: exam.showOnHome
+                )
+            },
+            notices: notices.map { notice in
+                WatchNotice(
+                    id: notice.id,
+                    title: notice.title,
+                    deadlineDate: notice.deadlineDate,
+                    deadlineMinute: notice.deadlineMinute,
+                    urgencyLevel: notice.urgencyLevel,
+                    showOnHome: notice.showOnHome
                 )
             }
         )

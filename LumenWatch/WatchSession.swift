@@ -1,6 +1,7 @@
 import Foundation
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 
 @MainActor
 final class WatchSession: NSObject, ObservableObject {
@@ -139,6 +140,7 @@ final class WatchSession: NSObject, ObservableObject {
         lastSyncAt = snapshot.generatedAt
         lastError = nil
         WatchSnapshotStore.write(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

@@ -15,6 +15,14 @@
 			isa = PBXBuildFile;
 			fileRef = 192C2DAF9994164EC7D42862 /* LumenApp.swift */;
 		};
+		C0FFEE0000000000000001 /* LaunchSplashView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C0FFEE0000000000000002 /* LaunchSplashView.swift */;
+		};
+		C0FFEE0000000000000003 /* StudybuddyLoadGate.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C0FFEE0000000000000004 /* StudybuddyLoadGate.swift */;
+		};
 		2E7D2CFA9774A2D1ACD45DD4 /* LumenContainer.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = EAA439B46B728B0F842907DE /* LumenContainer.swift */;
@@ -616,6 +624,33 @@
 			isa = PBXBuildFile;
 			fileRef = A11WATCH0000000000000029 /* WatchSyncView.swift */;
 		};
+
+		B22WATCH0000000000000001 /* LumenWatchWidgets.appex in Embed Foundation Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = B22WATCH0000000000000002 /* LumenWatchWidgets.appex */;
+			settings = {
+				ATTRIBUTES = (
+					CodeSignOnCopy,
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		B22WATCH0000000000000003 /* LumenWatchWidgetsBundle.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B22WATCH0000000000000004 /* LumenWatchWidgetsBundle.swift */;
+		};
+		B22WATCH0000000000000005 /* LumenWatchComplications.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B22WATCH0000000000000006 /* LumenWatchComplications.swift */;
+		};
+		B22WATCH0000000000000007 /* WatchDailyModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A11WATCH0000000000000018 /* WatchDailyModels.swift */;
+		};
+		B22WATCH0000000000000008 /* WatchSnapshotStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A11WATCH0000000000000019 /* WatchSnapshotStore.swift */;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -640,6 +675,14 @@
 			proxyType = 1;
 			remoteGlobalIDString = A11WATCH0000000000000001;
 			remoteInfo = LumenWatch;
+		};
+
+		B22WATCH0000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AFC74C69B8FAF538E614821C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B22WATCH000000000000000A;
+			remoteInfo = LumenWatchWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -667,6 +710,18 @@
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		B22WATCH000000000000000B /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B22WATCH0000000000000001 /* LumenWatchWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -680,6 +735,18 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = "LumenApp.swift";
+			sourceTree = "<group>";
+		};
+		C0FFEE0000000000000002 /* LaunchSplashView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LaunchSplashView.swift";
+			sourceTree = "<group>";
+		};
+		C0FFEE0000000000000004 /* StudybuddyLoadGate.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "StudybuddyLoadGate.swift";
 			sourceTree = "<group>";
 		};
 		EAA439B46B728B0F842907DE /* LumenContainer.swift */ = {
@@ -1598,6 +1665,38 @@
 			path = "WatchSyncView.swift";
 			sourceTree = "<group>";
 		};
+
+		B22WATCH0000000000000002 /* LumenWatchWidgets.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = LumenWatchWidgets.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B22WATCH0000000000000004 /* LumenWatchWidgetsBundle.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LumenWatchWidgetsBundle.swift;
+			sourceTree = "<group>";
+		};
+		B22WATCH0000000000000006 /* LumenWatchComplications.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LumenWatchComplications.swift;
+			sourceTree = "<group>";
+		};
+		B22WATCH000000000000000C /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		B22WATCH000000000000000D /* LumenWatchWidgets.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = LumenWatchWidgets.entitlements;
+			sourceTree = "<group>";
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1631,6 +1730,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		B22WATCH000000000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -1639,6 +1746,7 @@
 			children = (
 				754BD1191FE64216F8660BE2,
 				192C2DAF9994164EC7D42862,
+				C0FFEE0000000000000002,
 				EAA439B46B728B0F842907DE,
 				D0286A3FF3A9FA4BF1002D3A,
 				C26EF9BDF70BB622C51EA5F2,
@@ -1947,6 +2055,7 @@
 				50AD3ABCF427F987BD507395,
 				E17CA24D5CD2C56DE57C5538,
 				D5F560C960614F56DEAAF990,
+				C0FFEE0000000000000004,
 			);
 			name = Studybuddy;
 			path = "Studybuddy";
@@ -2125,6 +2234,7 @@
 				DFDED23FA58339F9273F6C84 /* LumenAppUITests.xctest */,
 				1B442E42980596EBCD246D51 /* LumenWidgetsExtension.appex */,
 				A11WATCH0000000000000002 /* LumenWatch.app */,
+				B22WATCH0000000000000002 /* LumenWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -2136,6 +2246,7 @@
 				3C40B3128A8E5CBA1D76A5EC,
 				BA83496C38A535EC6DEC022B,
 				A11WATCH0000000000000009,
+				B22WATCH000000000000000F /* LumenWatchWidgets */,
 				AA0C2465F41DC4654BB38A20,
 				E5BBB57AF18CF91616E2E8DD,
 				2F3A6B1E78F896718625FF06,
@@ -2173,6 +2284,19 @@
 			);
 			name = LumenWatch;
 			path = "LumenWatch";
+			sourceTree = "<group>";
+		};
+
+		B22WATCH000000000000000F /* LumenWatchWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				B22WATCH0000000000000004 /* LumenWatchWidgetsBundle.swift */,
+				B22WATCH0000000000000006 /* LumenWatchComplications.swift */,
+				B22WATCH000000000000000C /* Info.plist */,
+				B22WATCH000000000000000D /* LumenWatchWidgets.entitlements */,
+			);
+			name = LumenWatchWidgets;
+			path = LumenWatchWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -2242,15 +2366,35 @@
 				A11WATCH0000000000000003 /* Sources */,
 				A11WATCH0000000000000004 /* Frameworks */,
 				A11WATCH0000000000000005 /* Resources */,
+				B22WATCH000000000000000B /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B22WATCH0000000000000013 /* PBXTargetDependency */,
 			);
 			name = LumenWatch;
 			productName = LumenWatch;
 			productReference = A11WATCH0000000000000002 /* LumenWatch.app */;
 			productType = "com.apple.product-type.application";
+		};
+
+		B22WATCH000000000000000A /* LumenWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B22WATCH0000000000000010 /* Build configuration list for PBXNativeTarget "LumenWatchWidgets" */;
+			buildPhases = (
+				B22WATCH0000000000000011 /* Sources */,
+				B22WATCH000000000000000E /* Frameworks */,
+				B22WATCH0000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LumenWatchWidgets;
+			productName = LumenWatchWidgets;
+			productReference = B22WATCH0000000000000002 /* LumenWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -2275,6 +2419,9 @@
 					A11WATCH0000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					B22WATCH000000000000000A = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = 7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "Lumen" */;
@@ -2295,6 +2442,7 @@
 				678B4DE61235C519CC844609 /* LumenAppUITests */,
 				0661F517A86C8F5C87C0EDBA /* LumenWidgetsExtension */,
 				A11WATCH0000000000000001 /* LumenWatch */,
+				B22WATCH000000000000000A /* LumenWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -2336,6 +2484,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		B22WATCH0000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -2345,6 +2501,8 @@
 			files = (
 				25811CCFFA1BDE862C650111,
 				862605B28D0F8CC13891B5DD,
+				C0FFEE0000000000000001,
+				C0FFEE0000000000000003,
 				2E7D2CFA9774A2D1ACD45DD4,
 				DF12A9B16C2516260967DD59,
 				8A44732701C6166FEACBB9F1,
@@ -2507,6 +2665,18 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		B22WATCH0000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B22WATCH0000000000000003 /* LumenWatchWidgetsBundle.swift in Sources */,
+				B22WATCH0000000000000005 /* LumenWatchComplications.swift in Sources */,
+				B22WATCH0000000000000007 /* WatchDailyModels.swift in Sources */,
+				B22WATCH0000000000000008 /* WatchSnapshotStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -2539,6 +2709,12 @@
 			isa = PBXTargetDependency;
 			target = A11WATCH0000000000000001 /* LumenWatch */;
 			targetProxy = A11WATCH000000000000000D /* PBXContainerItemProxy */;
+		};
+
+		B22WATCH0000000000000013 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B22WATCH000000000000000A /* LumenWatchWidgets */;
+			targetProxy = B22WATCH0000000000000009 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -2847,6 +3023,63 @@
 			};
 			name = Release;
 		};
+
+		B22WATCH0000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = LumenWatchWidgets/LumenWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumenWatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cnzhou.lumen.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		B22WATCH0000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = LumenWatchWidgets/LumenWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(APPLE_TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LumenWatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cnzhou.lumen.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2892,6 +3125,16 @@
 			buildConfigurations = (
 				A11WATCH0000000000000007 /* Debug */,
 				A11WATCH0000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+		B22WATCH0000000000000010 /* Build configuration list for PBXNativeTarget "LumenWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B22WATCH0000000000000014 /* Debug */,
+				B22WATCH0000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

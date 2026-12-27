@@ -81,25 +81,27 @@ struct RouteDestination: View {
         case .cinelife:
             CinelifeView()
         case .magicCards:
-            MagicCardsView()
+            StudybuddyLoadGate(kind: .magicCards) { MagicCardsView() }
         case .magicCardSearch:
-            MagicCardSearchScreen()
+            StudybuddyLoadGate(kind: .magicCards) { MagicCardSearchScreen() }
         case .vocabHome:
-            VocabHomeView()
+            StudybuddyLoadGate(kind: .vocabHome) { VocabHomeView() }
         case .questionBank:
-            QuestionBankHomeView()
+            StudybuddyLoadGate(kind: .questionBank) { QuestionBankHomeView() }
         case .quizHistory:
-            QuizHistoryView()
+            StudybuddyLoadGate(kind: .quizHistory) { QuizHistoryView() }
         case .quizRecord(let id):
-            QuizRecordDetailView(recordID: id)
+            StudybuddyLoadGate(kind: .quizRecord) { QuizRecordDetailView(recordID: id) }
         case .questionFolder(let courseName, let displayName, let source, let folderID, let colorKey):
-            QuestionBankFolderView(
-                courseName: courseName,
-                courseDisplayName: displayName,
-                source: source,
-                folderID: folderID,
-                colorKey: colorKey
-            )
+            StudybuddyLoadGate(kind: .questionTree) {
+                QuestionBankFolderView(
+                    courseName: courseName,
+                    courseDisplayName: displayName,
+                    source: source,
+                    folderID: folderID,
+                    colorKey: colorKey
+                )
+            }
         case .calorieHome:
             CalorieHomeView()
         case .studySync:
