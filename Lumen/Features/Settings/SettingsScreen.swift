@@ -152,21 +152,15 @@ private struct SettingsForm: View {
 
             Section {
                 Toggle("24 小时制", isOn: $prefs.clock24h)
-                Picker("默认时间线视图", selection: Binding(
-                    get: { prefs.defaultTimelineMode == .day ? TimelineMode.day : TimelineMode.threeDay },
-                    set: { prefs.defaultTimelineMode = $0 }
-                )) {
-                    Text("三日").tag(TimelineMode.threeDay)
-                    Text("单日").tag(TimelineMode.day)
+                Picker("默认时间线视图", selection: $prefs.defaultTimelineModeRaw) {
+                    Text("三日").tag(TimelineMode.threeDay.rawValue)
+                    Text("单日").tag(TimelineMode.day.rawValue)
                 }
                 .pickerStyle(.menu)
                 Toggle("显示已完成的作业", isOn: $prefs.showCompletedAssignments)
-                Picker("深色模式", selection: Binding(
-                    get: { AppAppearance(rawValue: prefs.appearanceRaw) ?? .system },
-                    set: { prefs.appearanceRaw = $0.rawValue }
-                )) {
+                Picker("深色模式", selection: $prefs.appearanceRaw) {
                     ForEach(AppAppearance.allCases) { appearance in
-                        Text(appearance.label).tag(appearance)
+                        Text(appearance.label).tag(appearance.rawValue)
                     }
                 }
                 .pickerStyle(.menu)
@@ -219,7 +213,9 @@ private struct SettingsForm: View {
                         Text("不透明度")
                     }
                     .tint(Color.lumenAccent)
+                    .transition(.opacity)
                     LabeledContent("不透明度", value: "\(Int(prefs.timelineBackgroundOpacity * 100))%")
+                        .transition(.opacity)
                 }
             } header: {
                 Text("时间线背景")
@@ -242,15 +238,15 @@ private struct SettingsForm: View {
             Section {
                 Toggle("长倒计时显示秒", isOn: $prefs.showSecondsForLongCountdowns)
                 Toggle("中文倒计时单位", isOn: $prefs.useChineseCountdownUnits)
-                Picker("作业布局", selection: $prefs.assignmentLayout) {
+                Picker("作业布局", selection: $prefs.assignmentLayoutRaw) {
                     ForEach(EntryLayoutStyle.allCases) { style in
-                        Text(style.label).tag(style)
+                        Text(style.label).tag(style.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)
-                Picker("考试布局", selection: $prefs.examLayout) {
+                Picker("考试布局", selection: $prefs.examLayoutRaw) {
                     ForEach(EntryLayoutStyle.allCases) { style in
-                        Text(style.label).tag(style)
+                        Text(style.label).tag(style.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -401,10 +397,61 @@ private struct SettingsForm: View {
         } message: {
             Text("此操作会删除全部学期、课程与记录，无法撤销。")
         }
-        .onDisappear {
-            prefs.updatedAt = .now
-            try? context.save()
+        .onAppear {
+            if sortKeyRaw != prefs.entrySortKeyRaw {
+                sortKeyRaw = prefs.entrySortKeyRaw
+            }
+            if sortAscending != prefs.entrySortAscending {
+                sortAscending = prefs.entrySortAscending
+            }
         }
+        .onChange(of: sortKeyRaw) { _, value in
+            prefs.entrySortKeyRaw = value
+            persistPrefs()
+        }
+        .onChange(of: sortAscending) { _, value in
+            prefs.entrySortAscending = value
+            persistPrefs()
+        }
+        .onChange(of: prefsStamp) { _, _ in
+            persistPrefs()
+        }
+        .onDisappear {
+            persistPrefs()
+        }
+        .lumenAnimate(prefs.notificationsEnabled)
+        .lumenAnimate(prefs.timelineBackgroundImage)
+        .lumenAnimate(entitlements.isUnlimited)
+    }
+
+    /// Compact stamp so any preference mutation is written immediately. TabView
+    /// keeps Settings alive, so `onDisappear` alone would leave Home reading
+    /// stale in-memory values after a relaunch.
+    private var prefsStamp: String {
+        [
+            prefs.clock24h.description,
+            prefs.defaultTimelineModeRaw,
+            prefs.showCompletedAssignments.description,
+            prefs.appearanceRaw,
+            prefs.languageCode,
+            prefs.timelineBackgroundImage,
+            String(prefs.timelineBackgroundOpacity),
+            prefs.showSecondsForLongCountdowns.description,
+            prefs.useChineseCountdownUnits.description,
+            prefs.assignmentLayoutRaw,
+            prefs.examLayoutRaw,
+            String(prefs.assignmentUrgentHours),
+            String(prefs.examUrgentHours),
+            prefs.gpaSyncEnabled.description,
+            prefs.ledgerSyncEnabled.description,
+            prefs.cineSyncEnabled.description
+        ].joined(separator: "|")
+    }
+
+    private func persistPrefs() {
+        prefs.updatedAt = .now
+        try? context.save()
+        PhoneWatchSession.shared.publishSnapshot()
     }
 
     private func lockedSyncRow(_ title: String) -> some View {
@@ -548,12 +595,48 @@ private struct NotificationForm: View {
         .task { await refreshAuthorization() }
         .onChange(of: prefs.notificationsEnabled) { _, enabled in
             if enabled { requestAuthorization() }
+            persistAndRefresh()
+        }
+        .onChange(of: notificationStamp) { _, _ in
+            persistAndRefresh()
         }
         .onDisappear {
-            try? context.save()
-            let context = context
-            Task { await LumenNotificationService.shared.refresh(context: context) }
+            persistAndRefresh()
         }
+        .lumenAnimate(prefs.notificationsEnabled)
+        .lumenAnimate(prefs.assignmentNotificationsEnabled)
+        .lumenAnimate(prefs.examNotificationsEnabled)
+        .lumenAnimate(prefs.scheduleNotificationsEnabled)
+        .lumenAnimate(prefs.noticeNotificationsEnabled)
+        .lumenAnimate(prefs.quietHoursEnabled)
+    }
+
+    private var notificationStamp: String {
+        [
+            prefs.assignmentNotificationsEnabled.description,
+            prefs.examNotificationsEnabled.description,
+            prefs.scheduleNotificationsEnabled.description,
+            prefs.noticeNotificationsEnabled.description,
+            prefs.assignmentTemplateMinutes.map(String.init).joined(separator: ","),
+            prefs.examTemplateMinutes.map(String.init).joined(separator: ","),
+            prefs.scheduleTemplateMinutes.map(String.init).joined(separator: ","),
+            prefs.noticeTemplateMinutes.map(String.init).joined(separator: ","),
+            prefs.quietHoursEnabled.description,
+            String(prefs.quietStartMinute),
+            String(prefs.quietEndMinute),
+            prefs.weekendQuiet.description,
+            prefs.groupNotifications.description,
+            String(prefs.defaultSnoozeMinutes),
+            prefs.examFullScreen.description,
+            prefs.hideCourseOnLockScreen.description
+        ].joined(separator: "|")
+    }
+
+    private func persistAndRefresh() {
+        prefs.updatedAt = .now
+        try? context.save()
+        let context = context
+        Task { await LumenNotificationService.shared.refresh(context: context) }
     }
 
     private var statusLabel: String {

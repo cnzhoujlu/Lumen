@@ -52,7 +52,7 @@ struct StudybuddyLoadGate<Content: View>: View {
     @State private var errorMessage: String?
     @State private var attempt = 0
 
-    private enum Phase {
+    private enum Phase: Equatable {
         case loading
         case ready
         case failed
@@ -63,12 +63,16 @@ struct StudybuddyLoadGate<Content: View>: View {
             switch phase {
             case .loading:
                 loadingView
+                    .transition(.opacity)
             case .failed:
                 failureView
+                    .transition(.opacity)
             case .ready:
                 content()
+                    .transition(.opacity)
             }
         }
+        .lumenAnimate(phase)
         .background(LumenBackground())
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)

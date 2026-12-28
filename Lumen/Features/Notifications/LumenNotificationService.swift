@@ -4,6 +4,9 @@ import UserNotifications
 
 final class LumenNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LumenNotificationDelegate()
+    static let categoryID = "lumen.reminder"
+    static let snoozeActionID = "lumen.snooze"
+    static let snoozeMinutesKey = "lumen.notifications.snoozeMinutes"
 
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
@@ -11,6 +14,32 @@ final class LumenNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound, .badge])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        defer { completionHandler() }
+        guard response.actionIdentifier == Self.snoozeActionID else { return }
+        let minutes = max(UserDefaults.standard.integer(forKey: Self.snoozeMinutesKey), 5)
+        let original = response.notification.request.content
+        let content = UNMutableNotificationContent()
+        content.title = original.title
+        content.body = original.body
+        content.sound = original.sound
+        content.userInfo = original.userInfo
+        content.threadIdentifier = original.threadIdentifier
+        content.categoryIdentifier = original.categoryIdentifier
+        content.interruptionLevel = original.interruptionLevel
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)
+        let request = UNNotificationRequest(
+            identifier: "lumen.snooze.\(UUID().uuidString)",
+            content: content,
+            trigger: trigger
+        )
+        center.add(request)
     }
 }
 
@@ -25,6 +54,22 @@ final class LumenNotificationService {
 
     private init() {
         center.delegate = LumenNotificationDelegate.shared
+        registerCategories()
+    }
+
+    private func registerCategories() {
+        let snooze = UNNotificationAction(
+            identifier: LumenNotificationDelegate.snoozeActionID,
+            title: "稍后提醒",
+            options: []
+        )
+        let category = UNNotificationCategory(
+            identifier: LumenNotificationDelegate.categoryID,
+            actions: [snooze],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([category])
     }
 
     func requestAuthorization() async -> Bool {
@@ -45,6 +90,8 @@ final class LumenNotificationService {
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
 
+        UserDefaults.standard.set(prefs.defaultSnoozeMinutes, forKey: LumenNotificationDelegate.snoozeMinutesKey)
+
         let now = Date()
         let horizon = now.addingTimeInterval(60 * 24 * 60 * 60)
         var requests: [UNNotificationRequest] = []
@@ -54,16 +101,21 @@ final class LumenNotificationService {
             for assignment in assignments where !assignment.done {
                 let offsets = (assignment.reminderOffsets?.isEmpty == false ? assignment.reminderOffsets : nil) ?? prefs.assignmentTemplateMinutes
                 for offset in offsets {
-                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: assignment.dueDateTime),
-                          date > now, date < horizon else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = "作业提醒"
-                    content.body = [assignment.title, assignment.effectiveCourseName, "\(ReminderText.offsetLabel(offset))后截止"]
-                        .filter { !$0.isEmpty }
-                        .joined(separator: " · ")
-                    content.sound = .default
-                    content.userInfo = ["kind": "assignment", "id": assignment.id]
-                    requests.append(request(id: "assignment.\(assignment.id).\(offset)", content: content, date: date))
+                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: assignment.dueDateTime) else { continue }
+                    let fire = prefs.deferredNotificationDate(date)
+                    guard fire > now, fire < horizon else { continue }
+                    let content = makeContent(
+                        prefs: prefs,
+                        kind: "assignment",
+                        id: assignment.id,
+                        title: "作业提醒",
+                        body: [assignment.title, assignment.effectiveCourseName, "\(ReminderText.offsetLabel(offset))后截止"]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " · "),
+                        hiddenBody: "有一项作业即将截止，点击查看详情。",
+                        exam: false
+                    )
+                    requests.append(request(id: "assignment.\(assignment.id).\(offset)", content: content, date: fire))
                 }
             }
         }
@@ -73,16 +125,21 @@ final class LumenNotificationService {
             for exam in exams where !exam.done {
                 let offsets = (exam.reminderOffsets?.isEmpty == false ? exam.reminderOffsets : nil) ?? prefs.examTemplateMinutes
                 for offset in offsets {
-                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: exam.startDateTime),
-                          date > now, date < horizon else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = "考试提醒"
-                    content.body = [exam.title, exam.effectiveCourseName, "\(ReminderText.offsetLabel(offset))后开始"]
-                        .filter { !$0.isEmpty }
-                        .joined(separator: " · ")
-                    content.sound = .default
-                    content.userInfo = ["kind": "exam", "id": exam.id]
-                    requests.append(request(id: "exam.\(exam.id).\(offset)", content: content, date: date))
+                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: exam.startDateTime) else { continue }
+                    let fire = prefs.deferredNotificationDate(date)
+                    guard fire > now, fire < horizon else { continue }
+                    let content = makeContent(
+                        prefs: prefs,
+                        kind: "exam",
+                        id: exam.id,
+                        title: "考试提醒",
+                        body: [exam.title, exam.effectiveCourseName, "\(ReminderText.offsetLabel(offset))后开始"]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " · "),
+                        hiddenBody: "有一场考试即将开始，点击查看详情。",
+                        exam: true
+                    )
+                    requests.append(request(id: "exam.\(exam.id).\(offset)", content: content, date: fire))
                 }
             }
         }
@@ -98,16 +155,21 @@ final class LumenNotificationService {
                 ) ?? item.date
                 let offsets = (item.reminderOffsets?.isEmpty == false ? item.reminderOffsets : nil) ?? prefs.scheduleTemplateMinutes
                 for offset in offsets {
-                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: start),
-                          date > now, date < horizon else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = "日程提醒"
-                    content.body = [item.title, item.location, "\(ReminderText.offsetLabel(offset))后开始"]
-                        .filter { !$0.isEmpty }
-                        .joined(separator: " · ")
-                    content.sound = .default
-                    content.userInfo = ["kind": "schedule", "id": item.id]
-                    requests.append(request(id: "schedule.\(item.id).\(offset)", content: content, date: date))
+                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: start) else { continue }
+                    let fire = prefs.deferredNotificationDate(date)
+                    guard fire > now, fire < horizon else { continue }
+                    let content = makeContent(
+                        prefs: prefs,
+                        kind: "schedule",
+                        id: item.id,
+                        title: "日程提醒",
+                        body: [item.title, item.location, "\(ReminderText.offsetLabel(offset))后开始"]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " · "),
+                        hiddenBody: "有一节日程即将开始，点击查看详情。",
+                        exam: false
+                    )
+                    requests.append(request(id: "schedule.\(item.id).\(offset)", content: content, date: fire))
                 }
             }
         }
@@ -118,16 +180,21 @@ final class LumenNotificationService {
                 guard let deadline = notice.deadlineDateTime else { continue }
                 let offsets = (notice.reminderOffsets?.isEmpty == false ? notice.reminderOffsets : nil) ?? prefs.noticeTemplateMinutes
                 for offset in offsets {
-                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: deadline),
-                          date > now, date < horizon else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = "提醒截止"
-                    content.body = [notice.title, "\(ReminderText.offsetLabel(offset))后截止"]
-                        .filter { !$0.isEmpty }
-                        .joined(separator: " · ")
-                    content.sound = .default
-                    content.userInfo = ["kind": "notice", "id": notice.id]
-                    requests.append(request(id: "notice.\(notice.id).\(offset)", content: content, date: date))
+                    guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: deadline) else { continue }
+                    let fire = prefs.deferredNotificationDate(date)
+                    guard fire > now, fire < horizon else { continue }
+                    let content = makeContent(
+                        prefs: prefs,
+                        kind: "notice",
+                        id: notice.id,
+                        title: "提醒截止",
+                        body: [notice.title, "\(ReminderText.offsetLabel(offset))后截止"]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " · "),
+                        hiddenBody: "有一条提醒即将截止，点击查看详情。",
+                        exam: false
+                    )
+                    requests.append(request(id: "notice.\(notice.id).\(offset)", content: content, date: fire))
                 }
             }
         }
@@ -161,6 +228,35 @@ final class LumenNotificationService {
         } catch {
             return false
         }
+    }
+
+    private func makeContent(
+        prefs: AppPreferences,
+        kind: String,
+        id: String,
+        title: String,
+        body: String,
+        hiddenBody: String,
+        exam: Bool
+    ) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        if prefs.hideCourseOnLockScreen {
+            content.title = "Lumen 学习提醒"
+            content.body = hiddenBody
+        } else {
+            content.title = title
+            content.body = body
+        }
+        content.sound = .default
+        content.userInfo = ["kind": kind, "id": id]
+        content.categoryIdentifier = LumenNotificationDelegate.categoryID
+        if prefs.groupNotifications {
+            content.threadIdentifier = "lumen.\(kind)"
+        }
+        if exam && prefs.examFullScreen {
+            content.interruptionLevel = .timeSensitive
+        }
+        return content
     }
 
     private func request(id: String, content: UNMutableNotificationContent, date: Date) -> UNNotificationRequest {

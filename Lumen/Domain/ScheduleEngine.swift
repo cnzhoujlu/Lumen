@@ -336,7 +336,11 @@ enum ScheduleEngine {
                         id: block.id,
                         title: block.title,
                         detail: block.subtitle,
-                        timeLabel: LumenText.timeRange(block.startMinute, block.endMinute),
+                        timeLabel: LumenText.timeRange(
+                            block.startMinute,
+                            block.endMinute,
+                            clock24h: snapshot.preferences?.clock24h ?? true
+                        ),
                         startMinute: block.startMinute,
                         endMinute: block.endMinute,
                         date: date,

@@ -14,6 +14,7 @@ struct CourseSettingsView: View {
     @Query(sort: \Semester.startDate) private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
     @Query(sort: \Course.name) private var courses: [Course]
+    @Environment(\.lumenClock24h) private var clock24h
 
     @State private var selectedSemesterID: String?
     @State private var semesterName = ""
@@ -74,7 +75,7 @@ struct CourseSettingsView: View {
                     }
                 }
                 if let first = periods.first, let last = periods.last {
-                    Text("\(LumenText.timeLabel(first.startMinute)) – \(LumenText.timeLabel(last.endMinute))")
+                    Text("\(LumenText.timeLabel(first.startMinute, clock24h: clock24h)) – \(LumenText.timeLabel(last.endMinute, clock24h: clock24h))")
                         .font(.caption)
                         .foregroundStyle(Color.lumenInkSecondary)
                 }
@@ -299,6 +300,7 @@ struct PeriodEditorView: View {
     @Environment(ToastCenter.self) private var toast
 
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
+    @Environment(\.lumenClock24h) private var clock24h
 
     @State private var drafts: [PeriodDraft] = []
     @State private var didLoad = false
@@ -346,7 +348,7 @@ struct PeriodEditorView: View {
                             Text("第 \(draft.index) 节")
                                 .font(.subheadline.weight(.medium))
                             Spacer()
-                            Text("\(LumenText.timeLabel(draft.startMinute)) – \(LumenText.timeLabel(draft.endMinute))")
+                            Text("\(LumenText.timeLabel(draft.startMinute, clock24h: clock24h)) – \(LumenText.timeLabel(draft.endMinute, clock24h: clock24h))")
                                 .font(.caption)
                                 .foregroundStyle(Color.lumenInkSecondary)
                                 .monospacedDigit()

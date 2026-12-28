@@ -8,8 +8,6 @@ struct LumenApp: App {
     @State private var navigation = AppNavigation()
     @State private var auth = AuthStore()
     @StateObject private var entitlements = EntitlementStore.shared
-    @State private var showLaunchSplash = true
-
     init() {
         let container = LumenSchema.container
         self.container = container
@@ -20,29 +18,51 @@ struct LumenApp: App {
         StudyBuddyDataRepair.repair(container: container)
         MainActor.assumeIsolated {
             PhoneWatchSession.shared.start(container: container)
+            _ = LumenNotificationService.shared
         }
     }
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                LocalizedRoot {
-                    RootGate()
-                }
-                if showLaunchSplash {
-                    LaunchSplashView {
-                        showLaunchSplash = false
-                    }
-                    .transition(.opacity)
-                    .zIndex(1)
-                }
+            LaunchRoot()
+                .environment(toast)
+                .environment(navigation)
+                .environment(auth)
+                .environmentObject(entitlements)
+                .modelContainer(container)
+                .tint(.lumenAccent)
+        }
+    }
+}
+
+/// Hosts the splash overlay above the real UI. The splash ends on a white
+/// frame; this root then fades that overlay out so Home appears gradually
+/// even if the overlay would otherwise be removed in one step.
+private struct LaunchRoot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showLaunchSplash = true
+
+    var body: some View {
+        ZStack {
+            LocalizedRoot {
+                RootGate()
             }
-            .environment(toast)
-            .environment(navigation)
-            .environment(auth)
-            .environmentObject(entitlements)
-            .modelContainer(container)
-            .tint(.lumenAccent)
+            if showLaunchSplash {
+                LaunchSplashView {
+                    dismissSplash()
+                }
+                .transition(.opacity)
+                .zIndex(1)
+            }
+        }
+    }
+
+    private func dismissSplash() {
+        let animation: Animation = reduceMotion
+            ? .easeOut(duration: 0.22)
+            : .easeInOut(duration: 0.48)
+        withAnimation(animation) {
+            showLaunchSplash = false
         }
     }
 }
@@ -61,6 +81,7 @@ struct LocalizedRoot<Content: View>: View {
         content
             .environment(\.locale, locale)
             .preferredColorScheme(appearance)
+            .lumenPreferenceEnvironment(preferences.first)
     }
 
     private var appearance: ColorScheme? {
@@ -90,8 +111,8 @@ struct RootGate: View {
                 LoginView(context: .onboarding)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: auth.isSignedIn)
-        .animation(.easeInOut(duration: 0.2), value: auth.hasSkippedLogin)
+        .lumenAnimate(auth.isSignedIn)
+        .lumenAnimate(auth.hasSkippedLogin)
         .onOpenURL { url in
             documents.handle(url)
         }

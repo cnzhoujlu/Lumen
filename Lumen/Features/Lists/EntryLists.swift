@@ -61,12 +61,17 @@ struct AssignmentListView: View {
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Assignment.dueDate) private var assignments: [Assignment]
     @Query(sort: \Semester.startDate, order: .reverse) private var semesters: [Semester]
+    @Query private var preferences: [AppPreferences]
 
     @State private var query = ""
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var ascending = true
 
-    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    private var sortKey: EntrySortKey {
+        EntrySortKey(rawValue: preferences.first?.entrySortKeyRaw ?? sortKeyRaw) ?? .deadline
+    }
+    private var sortAscending: Bool { preferences.first?.entrySortAscending ?? ascending }
+    private var showCompleted: Bool { preferences.first?.showCompletedAssignments ?? false }
     @State private var editing: Assignment?
 
     private var filtered: [Assignment] {
@@ -79,7 +84,7 @@ struct AssignmentListView: View {
     }
 
     private var open: [Assignment] {
-        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: ascending,
+        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: sortAscending,
                deadline: \.dueDateTime, course: \.effectiveCourseName)
     }
     private var done: [Assignment] {
@@ -133,7 +138,7 @@ struct AssignmentListView: View {
                     }
                 }
 
-                if !done.isEmpty {
+                if showCompleted, !done.isEmpty {
                     ForEach(Array(doneGroups.enumerated()), id: \.offset) { pair in
                         let group = pair.element
                         Section("\(group.0) · 已完成 · \(group.1.count)") {
@@ -157,9 +162,20 @@ struct AssignmentListView: View {
                     query: $query,
                     sortKey: Binding(
                         get: { sortKey },
-                        set: { sortKeyRaw = $0.rawValue }
+                        set: { newValue in
+                            sortKeyRaw = newValue.rawValue
+                            preferences.first?.entrySortKeyRaw = newValue.rawValue
+                            try? context.save()
+                        }
                     ),
-                    ascending: $ascending,
+                    ascending: Binding(
+                        get: { sortAscending },
+                        set: { newValue in
+                            ascending = newValue
+                            preferences.first?.entrySortAscending = newValue
+                            try? context.save()
+                        }
+                    ),
                     addRoute: .assignmentForm,
                     addLabel: "添加作业",
                     searchPrompt: "搜索作业"
@@ -174,6 +190,8 @@ struct AssignmentListView: View {
         .task {
             await LumenNotificationService.shared.refresh(context: context)
         }
+        .lumenAnimate(showCompleted)
+        .lumenAnimate(sortKeyRaw)
         .overlay(alignment: .bottom) {
             if !filtered.isEmpty {
                 Text("\(open.count) 项待完成 · \(filtered.count) 条记录")
@@ -246,6 +264,7 @@ struct AssignmentListView: View {
 
 private struct AssignmentListRow: View {
     let assignment: Assignment
+    @Environment(\.lumenClock24h) private var clock24h
 
     var body: some View {
         HStack(alignment: .top, spacing: LumenSpacing.md) {
@@ -268,7 +287,7 @@ private struct AssignmentListRow: View {
                     }
                     MetaLabel(
                         systemImage: "clock",
-                        text: "\(LumenText.shortDate(assignment.dueDate)) \(LumenText.timeLabel(assignment.dueMinute))",
+                        text: "\(LumenText.shortDate(assignment.dueDate)) \(LumenText.timeLabel(assignment.dueMinute, clock24h: clock24h))",
                         tint: assignment.dueDateTime < .now && !assignment.done ? Color.lumenCoral : Color.lumenInkSecondary
                     )
                 }
@@ -296,12 +315,16 @@ struct ExamListView: View {
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Exam.date) private var exams: [Exam]
     @Query(sort: \Semester.startDate, order: .reverse) private var semesters: [Semester]
+    @Query private var preferences: [AppPreferences]
 
     @State private var query = ""
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var ascending = true
 
-    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    private var sortKey: EntrySortKey {
+        EntrySortKey(rawValue: preferences.first?.entrySortKeyRaw ?? sortKeyRaw) ?? .deadline
+    }
+    private var sortAscending: Bool { preferences.first?.entrySortAscending ?? ascending }
     @State private var editing: Exam?
 
     private var filtered: [Exam] {
@@ -314,7 +337,7 @@ struct ExamListView: View {
     }
 
     private var open: [Exam] {
-        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: ascending,
+        sorted(filtered.filter { !$0.done }, key: sortKey, ascending: sortAscending,
                deadline: \.startDateTime, course: \.effectiveCourseName)
     }
     private var finished: [Exam] { filtered.filter(\.done).sorted { $0.date > $1.date } }
@@ -394,9 +417,20 @@ struct ExamListView: View {
                     query: $query,
                     sortKey: Binding(
                         get: { sortKey },
-                        set: { sortKeyRaw = $0.rawValue }
+                        set: { newValue in
+                            sortKeyRaw = newValue.rawValue
+                            preferences.first?.entrySortKeyRaw = newValue.rawValue
+                            try? context.save()
+                        }
                     ),
-                    ascending: $ascending,
+                    ascending: Binding(
+                        get: { sortAscending },
+                        set: { newValue in
+                            ascending = newValue
+                            preferences.first?.entrySortAscending = newValue
+                            try? context.save()
+                        }
+                    ),
                     addRoute: .examForm,
                     addLabel: "添加考试",
                     searchPrompt: "搜索考试"
@@ -473,6 +507,7 @@ struct ExamListView: View {
 
 private struct ExamListRow: View {
     let exam: Exam
+    @Environment(\.lumenClock24h) private var clock24h
 
     var body: some View {
         HStack(alignment: .top, spacing: LumenSpacing.md) {
@@ -491,7 +526,7 @@ private struct ExamListRow: View {
                 }
                 HStack(spacing: LumenSpacing.md) {
                     MetaLabel(systemImage: "calendar", text: LumenText.dateLabel(exam.date))
-                    MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute))
+                    MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute, clock24h: clock24h))
                 }
                 if !exam.location.isEmpty || !exam.effectiveCourseName.isEmpty {
                     MetaLabel(
@@ -522,12 +557,16 @@ struct NoticeListView: View {
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Notice.createdAt, order: .reverse) private var notices: [Notice]
+    @Query private var preferences: [AppPreferences]
 
     @State private var query = ""
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var ascending = true
 
-    private var sortKey: EntrySortKey { EntrySortKey(rawValue: sortKeyRaw) ?? .deadline }
+    private var sortKey: EntrySortKey {
+        EntrySortKey(rawValue: preferences.first?.entrySortKeyRaw ?? sortKeyRaw) ?? .deadline
+    }
+    private var sortAscending: Bool { preferences.first?.entrySortAscending ?? ascending }
     @State private var editing: Notice?
 
     private var filtered: [Notice] {
@@ -539,7 +578,7 @@ struct NoticeListView: View {
     }
 
     private var unread: [Notice] {
-        sorted(filtered.filter { !$0.read }, key: sortKey, ascending: ascending,
+        sorted(filtered.filter { !$0.read }, key: sortKey, ascending: sortAscending,
                deadline: { $0.deadlineDateTime ?? .distantFuture }, course: { _ in "" })
     }
     private var read: [Notice] { filtered.filter(\.read) }
@@ -621,9 +660,20 @@ struct NoticeListView: View {
                     query: $query,
                     sortKey: Binding(
                         get: { sortKey },
-                        set: { sortKeyRaw = $0.rawValue }
+                        set: { newValue in
+                            sortKeyRaw = newValue.rawValue
+                            preferences.first?.entrySortKeyRaw = newValue.rawValue
+                            try? context.save()
+                        }
                     ),
-                    ascending: $ascending,
+                    ascending: Binding(
+                        get: { sortAscending },
+                        set: { newValue in
+                            ascending = newValue
+                            preferences.first?.entrySortAscending = newValue
+                            try? context.save()
+                        }
+                    ),
                     addRoute: .noticeForm,
                     addLabel: "新建提醒",
                     searchPrompt: "搜索通知"
@@ -700,8 +750,10 @@ private struct NoticeListRow: View {
         .padding(.vertical, 2)
     }
 
+    @Environment(\.lumenClock24h) private var clock24h
+
     private func timeLabel(_ date: Date) -> String {
         let minute = Calendar.current.component(.hour, from: date) * 60 + Calendar.current.component(.minute, from: date)
-        return LumenText.timeLabel(minute)
+        return LumenText.timeLabel(minute, clock24h: clock24h)
     }
 }

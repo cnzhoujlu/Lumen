@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import UIKit
 
@@ -164,9 +165,82 @@ struct LumenBackground: View {
     }
 }
 
+// MARK: - Preference environment
+//
+// Screens read display / countdown choices from the environment so a Settings
+// toggle updates Home, lists, and the timeline without each leaf re-querying.
+
+private struct LumenClock24hKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+private struct LumenShowSecondsForLongCountdownsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct LumenUseChineseCountdownUnitsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct LumenAssignmentUrgentHoursKey: EnvironmentKey {
+    static let defaultValue = 12
+}
+
+private struct LumenExamUrgentHoursKey: EnvironmentKey {
+    static let defaultValue = 36
+}
+
+extension EnvironmentValues {
+    var lumenClock24h: Bool {
+        get { self[LumenClock24hKey.self] }
+        set { self[LumenClock24hKey.self] = newValue }
+    }
+
+    var lumenShowSecondsForLongCountdowns: Bool {
+        get { self[LumenShowSecondsForLongCountdownsKey.self] }
+        set { self[LumenShowSecondsForLongCountdownsKey.self] = newValue }
+    }
+
+    var lumenUseChineseCountdownUnits: Bool {
+        get { self[LumenUseChineseCountdownUnitsKey.self] }
+        set { self[LumenUseChineseCountdownUnitsKey.self] = newValue }
+    }
+
+    var lumenAssignmentUrgentHours: Int {
+        get { self[LumenAssignmentUrgentHoursKey.self] }
+        set { self[LumenAssignmentUrgentHoursKey.self] = newValue }
+    }
+
+    var lumenExamUrgentHours: Int {
+        get { self[LumenExamUrgentHoursKey.self] }
+        set { self[LumenExamUrgentHoursKey.self] = newValue }
+    }
+}
+
+extension Animation {
+    /// Short settle used for show/hide and option changes. Nil when the user
+    /// asked the system to reduce motion.
+    static func lumenSettle(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.22)
+    }
+}
+
 // MARK: - View helpers
 
 extension View {
+    func lumenPreferenceEnvironment(_ prefs: AppPreferences?) -> some View {
+        environment(\.lumenClock24h, prefs?.clock24h ?? true)
+            .environment(\.lumenShowSecondsForLongCountdowns, prefs?.showSecondsForLongCountdowns ?? false)
+            .environment(\.lumenUseChineseCountdownUnits, prefs?.useChineseCountdownUnits ?? false)
+            .environment(\.lumenAssignmentUrgentHours, prefs?.assignmentUrgentHours ?? 12)
+            .environment(\.lumenExamUrgentHours, prefs?.examUrgentHours ?? 36)
+    }
+
+    /// Cross-fade content when a discrete value changes, unless Reduce Motion is on.
+    func lumenAnimate<Value: Equatable>(_ value: Value) -> some View {
+        modifier(LumenValueAnimationModifier(value: value))
+    }
+
     /// Standard card: solid surface, hairline, generous radius, a short soft
     /// shadow. Deliberately **not** glass — glass belongs to the functional layer only.
     func lumenCard(padding: CGFloat = LumenSpacing.lg, radius: CGFloat = LumenRadius.card) -> some View {
@@ -281,6 +355,15 @@ struct LumenPressStyle: ButtonStyle {
                 reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.28, dampingFraction: 0.72),
                 value: configuration.isPressed
             )
+    }
+}
+
+private struct LumenValueAnimationModifier<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let value: Value
+
+    func body(content: Content) -> some View {
+        content.animation(.lumenSettle(reduceMotion: reduceMotion), value: value)
     }
 }
 

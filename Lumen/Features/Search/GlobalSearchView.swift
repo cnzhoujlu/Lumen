@@ -40,6 +40,7 @@ struct GlobalSearchView: View {
     @Query private var mistakes: [Mistake]
     @Query private var resources: [StudyResource]
     @Query private var schedules: [ScheduleItem]
+    @Environment(\.lumenClock24h) private var clock24h
 
     @State private var query = ""
     @State private var editingAssignment: Assignment?
@@ -215,7 +216,7 @@ struct GlobalSearchView: View {
                     resultCard(
                         symbol: "checkmark.seal",
                         title: item.title,
-                        subtitle: "\(item.effectiveCourseName) · \(LumenText.shortDate(item.dueDate)) \(LumenText.timeLabel(item.dueMinute))",
+                        subtitle: "\(item.effectiveCourseName) · \(LumenText.shortDate(item.dueDate)) \(LumenText.timeLabel(item.dueMinute, clock24h: clock24h))",
                         trailing: item.done ? nil : item.dueDateTime
                     ) {
                         editingAssignment = item
@@ -263,7 +264,7 @@ struct GlobalSearchView: View {
                         resultCardBody(
                             symbol: "calendar",
                             title: item.title,
-                            subtitle: "\(LumenText.shortDate(item.date)) · \(LumenText.timeRange(item.startMinute, item.endMinute))",
+                            subtitle: "\(LumenText.shortDate(item.date)) · \(LumenText.timeRange(item.startMinute, item.endMinute, clock24h: clock24h))",
                             trailing: nil,
                             extra: item.tags.map { "#\($0)" }.joined(separator: "  ")
                         )

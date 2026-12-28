@@ -901,6 +901,33 @@ final class AppPreferences {
         return minute >= quietStartMinute || minute < quietEndMinute
     }
 
+    /// Reminders that land in a quiet window move to the first minute after it.
+    func deferredNotificationDate(_ date: Date, calendar: Calendar = .current) -> Date {
+        var cursor = date
+        for _ in 0..<10 {
+            guard isQuiet(at: cursor, calendar: calendar) else { return cursor }
+            let weekday = calendar.component(.weekday, from: cursor)
+            if weekendQuiet && (weekday == 1 || weekday == 7) {
+                let daysToMonday = weekday == 7 ? 2 : 1
+                cursor = calendar.date(
+                    byAdding: .day,
+                    value: daysToMonday,
+                    to: calendar.startOfDay(for: cursor)
+                ) ?? cursor
+                continue
+            }
+            guard quietStartMinute != quietEndMinute else { return cursor }
+            let minute = calendar.component(.hour, from: cursor) * 60 + calendar.component(.minute, from: cursor)
+            var endDay = calendar.startOfDay(for: cursor)
+            if quietStartMinute > quietEndMinute, minute >= quietStartMinute {
+                endDay = calendar.date(byAdding: .day, value: 1, to: endDay) ?? endDay
+            }
+            let quietEnd = calendar.date(byAdding: .minute, value: quietEndMinute, to: endDay) ?? cursor
+            cursor = quietEnd > cursor ? quietEnd : (calendar.date(byAdding: .day, value: 1, to: quietEnd) ?? quietEnd)
+        }
+        return cursor
+    }
+
     func template(for kind: ReminderKind) -> [Int] {
         switch kind {
         case .assignment: return assignmentTemplateMinutes

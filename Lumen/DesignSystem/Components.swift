@@ -134,18 +134,21 @@ struct MetaLabel: View {
 /// does not re-evaluate, only this leaf.
 struct CountdownText: View {
     let target: Date
-    var showSecondsForLong: Bool = false
-    var useChineseUnits: Bool = false
+    var showSecondsForLong: Bool? = nil
+    var useChineseUnits: Bool? = nil
     var font: Font = .system(size: 28, weight: .semibold, design: .rounded)
     var tint: Color = .lumenInk
+
+    @Environment(\.lumenShowSecondsForLongCountdowns) private var envShowSeconds
+    @Environment(\.lumenUseChineseCountdownUnits) private var envChineseUnits
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let value = ScheduleEngine.countdown(
                 to: target,
                 now: context.date,
-                showSecondsForLong: showSecondsForLong,
-                useChineseUnits: useChineseUnits
+                showSecondsForLong: showSecondsForLong ?? envShowSeconds,
+                useChineseUnits: useChineseUnits ?? envChineseUnits
             )
             VStack(alignment: .leading, spacing: 2) {
                 Text(value.value)
@@ -190,20 +193,23 @@ struct TrailingCountdown: View {
     var caption: String = "剩余"
     var size: CGFloat = 20
 
+    @Environment(\.lumenShowSecondsForLongCountdowns) private var showSecondsForLong
+    @Environment(\.lumenUseChineseCountdownUnits) private var useChineseUnits
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let overdue = target <= context.date
             let countdown = ScheduleEngine.countdown(
                 to: target,
                 now: context.date,
-                showSecondsForLong: false,
-                useChineseUnits: false
+                showSecondsForLong: showSecondsForLong,
+                useChineseUnits: useChineseUnits
             )
             let elapsed = ScheduleEngine.countdown(
                 to: context.date,
                 now: target,
-                showSecondsForLong: false,
-                useChineseUnits: false
+                showSecondsForLong: showSecondsForLong,
+                useChineseUnits: useChineseUnits
             )
 
             VStack(alignment: .trailing, spacing: 3) {
