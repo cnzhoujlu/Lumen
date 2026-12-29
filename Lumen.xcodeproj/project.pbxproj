@@ -651,6 +651,74 @@
 			isa = PBXBuildFile;
 			fileRef = A11WATCH0000000000000019 /* WatchSnapshotStore.swift */;
 		};
+		620294800C8ABDAE493ED116 /* VacationSettingsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 29A96299F831EC6050B85D89 /* VacationSettingsView.swift */;
+		};
+		B6C192D35CE500E50DF1CFF6 /* LumenMembershipViews.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4E87C1C6B7FD0E9C15F1BD48 /* LumenMembershipViews.swift */;
+		};
+		A92D7B0793BA9E37FC6E693E /* TravelDirectory.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE6019038A44EAF468545196 /* TravelDirectory.swift */;
+		};
+		774FA941B4FFF87FA808F77B /* TravelDirectoryPickers.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DA7BDC061BF239494FE49317 /* TravelDirectoryPickers.swift */;
+		};
+		115CF04598677468147ADC04 /* TripChecklistView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2EAEC42E4BA3AC0DCC6D8080 /* TripChecklistView.swift */;
+		};
+		4D0A2D5001037140E8342A83 /* TripDetailView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F01F463EBA94F4A2E5A7269B /* TripDetailView.swift */;
+		};
+		8C2C5A8D5813AC5239497939 /* TripEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BBC6E7CCEB4B609C5000FA7A /* TripEditorView.swift */;
+		};
+		2172588355ACDEC233BACDD8 /* TripEventAddFlow.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = B7CB6014B05B57041D9CCF0A /* TripEventAddFlow.swift */;
+		};
+		95742743FBC4044C361FBF57 /* TripEventDetailSheet.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DE92DC0DADEA23ED5080EEAE /* TripEventDetailSheet.swift */;
+		};
+		7F4E50BD4BE1A3E387A17CFF /* TripEventEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9E347108AD0753272B6735AA /* TripEventEditorView.swift */;
+		};
+		6058A75CDE10634EA4AD57BE /* TripHomeViews.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 80EB37E476AA3062717809E8 /* TripHomeViews.swift */;
+		};
+		DDBEB9FDBC6E34B75DFCFF0B /* TripListEditorView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = EDF80E1AE2491C86D7C7FCDD /* TripListEditorView.swift */;
+		};
+		2C4510A7CC0EAEEAFF798F47 /* TripModels.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F56385D945B4DB11282DCCB2 /* TripModels.swift */;
+		};
+		C60589DBFAD63817017894E1 /* TripPlaceSearchView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 8368EDF9B6662DC45EABF5DF /* TripPlaceSearchView.swift */;
+		};
+		31EAEBB6086361E0AAEE4A6B /* TripTimelineTab.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = AF3DB32A6C9C4848A48D2255 /* TripTimelineTab.swift */;
+		};
+		608F1F5CB2B012BAAE326248 /* airlines.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = E2EACCD1AB95D3D98BD8DBA4 /* airlines.csv */;
+		};
+		16C37AB36D8E3CEDCFA1A037 /* airports.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = EF4D73733D7DC057A84C210E /* airports.csv */;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1697,6 +1765,108 @@
 			path = LumenWatchWidgets.entitlements;
 			sourceTree = "<group>";
 		};
+		29A96299F831EC6050B85D89 /* VacationSettingsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VacationSettingsView.swift";
+			sourceTree = "<group>";
+		};
+		4E87C1C6B7FD0E9C15F1BD48 /* LumenMembershipViews.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "LumenMembershipViews.swift";
+			sourceTree = "<group>";
+		};
+		DE6019038A44EAF468545196 /* TravelDirectory.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TravelDirectory.swift";
+			sourceTree = "<group>";
+		};
+		DA7BDC061BF239494FE49317 /* TravelDirectoryPickers.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TravelDirectoryPickers.swift";
+			sourceTree = "<group>";
+		};
+		2EAEC42E4BA3AC0DCC6D8080 /* TripChecklistView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripChecklistView.swift";
+			sourceTree = "<group>";
+		};
+		F01F463EBA94F4A2E5A7269B /* TripDetailView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripDetailView.swift";
+			sourceTree = "<group>";
+		};
+		BBC6E7CCEB4B609C5000FA7A /* TripEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripEditorView.swift";
+			sourceTree = "<group>";
+		};
+		B7CB6014B05B57041D9CCF0A /* TripEventAddFlow.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripEventAddFlow.swift";
+			sourceTree = "<group>";
+		};
+		DE92DC0DADEA23ED5080EEAE /* TripEventDetailSheet.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripEventDetailSheet.swift";
+			sourceTree = "<group>";
+		};
+		9E347108AD0753272B6735AA /* TripEventEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripEventEditorView.swift";
+			sourceTree = "<group>";
+		};
+		80EB37E476AA3062717809E8 /* TripHomeViews.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripHomeViews.swift";
+			sourceTree = "<group>";
+		};
+		EDF80E1AE2491C86D7C7FCDD /* TripListEditorView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripListEditorView.swift";
+			sourceTree = "<group>";
+		};
+		F56385D945B4DB11282DCCB2 /* TripModels.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripModels.swift";
+			sourceTree = "<group>";
+		};
+		8368EDF9B6662DC45EABF5DF /* TripPlaceSearchView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripPlaceSearchView.swift";
+			sourceTree = "<group>";
+		};
+		AF3DB32A6C9C4848A48D2255 /* TripTimelineTab.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripTimelineTab.swift";
+			sourceTree = "<group>";
+		};
+		E2EACCD1AB95D3D98BD8DBA4 /* airlines.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "airlines.csv";
+			sourceTree = "<group>";
+		};
+		EF4D73733D7DC057A84C210E /* airports.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "airports.csv";
+			sourceTree = "<group>";
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1970,6 +2140,7 @@
 				1B3715FFDEE644A1FDFDD305,
 				CAB0B1C62BE1BB51663CE064,
 				7D5B859E4A740617F4D2AFD6,
+				29A96299F831EC6050B85D89,
 			);
 			name = Settings;
 			path = "Settings";
@@ -2065,6 +2236,7 @@
 			isa = PBXGroup;
 			children = (
 				8A0E7D159BF2AC8B1D50C408,
+				4E87C1C6B7FD0E9C15F1BD48,
 			);
 			name = Subscription;
 			path = "Subscription";
@@ -2146,6 +2318,7 @@
 				467B9BF601B1E6B6A5C41EA6,
 				5A01E8F9C572A893B6730D5D,
 				006ABC9D05CCA2B6897999FF,
+				D0A6582C86C22D8F971A8248,
 			);
 			name = Features;
 			path = "Features";
@@ -2178,6 +2351,7 @@
 				E58015A910AD839638CFF5D4,
 				64A56EB63D82794EC9359ED0,
 				A9F4EE45A455BBE24CB4F7DE,
+				3B6C79E69006EAB2500BB0E9,
 			);
 			path = "Lumen/Resources";
 			sourceTree = "<group>";
@@ -2297,6 +2471,37 @@
 			);
 			name = LumenWatchWidgets;
 			path = LumenWatchWidgets;
+			sourceTree = "<group>";
+		};
+		D0A6582C86C22D8F971A8248 /* Trips */ = {
+			isa = PBXGroup;
+			children = (
+				DE6019038A44EAF468545196,
+				DA7BDC061BF239494FE49317,
+				2EAEC42E4BA3AC0DCC6D8080,
+				F01F463EBA94F4A2E5A7269B,
+				BBC6E7CCEB4B609C5000FA7A,
+				B7CB6014B05B57041D9CCF0A,
+				DE92DC0DADEA23ED5080EEAE,
+				9E347108AD0753272B6735AA,
+				80EB37E476AA3062717809E8,
+				EDF80E1AE2491C86D7C7FCDD,
+				F56385D945B4DB11282DCCB2,
+				8368EDF9B6662DC45EABF5DF,
+				AF3DB32A6C9C4848A48D2255,
+			);
+			name = Trips;
+			path = "Trips";
+			sourceTree = "<group>";
+		};
+		3B6C79E69006EAB2500BB0E9 /* Travel */ = {
+			isa = PBXGroup;
+			children = (
+				E2EACCD1AB95D3D98BD8DBA4,
+				EF4D73733D7DC057A84C210E,
+			);
+			name = Travel;
+			path = "Travel";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -2458,6 +2663,8 @@
 				8D97F6E00D64F9CAA29B0CF9,
 				CADC8B9D57AFD1BE6FD731EE,
 				E3346B4DEBBD59587898F1F9,
+				608F1F5CB2B012BAAE326248,
+				16C37AB36D8E3CEDCFA1A037,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2622,6 +2829,21 @@
 				A11WATCH0000000000000013,
 				A11WATCH0000000000000014,
 				A11WATCH0000000000000015,
+				620294800C8ABDAE493ED116,
+				B6C192D35CE500E50DF1CFF6,
+				A92D7B0793BA9E37FC6E693E,
+				774FA941B4FFF87FA808F77B,
+				115CF04598677468147ADC04,
+				4D0A2D5001037140E8342A83,
+				8C2C5A8D5813AC5239497939,
+				2172588355ACDEC233BACDD8,
+				95742743FBC4044C361FBF57,
+				7F4E50BD4BE1A3E387A17CFF,
+				6058A75CDE10634EA4AD57BE,
+				DDBEB9FDBC6E34B75DFCFF0B,
+				2C4510A7CC0EAEEAFF798F47,
+				C60589DBFAD63817017894E1,
+				31EAEBB6086361E0AAEE4A6B,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

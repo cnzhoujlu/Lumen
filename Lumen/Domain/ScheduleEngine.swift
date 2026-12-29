@@ -32,6 +32,9 @@ enum LumenText {
     }
 
     static func timeLabel(_ minute: Int, clock24h: Bool = true) -> String {
+        if minute >= 24 * 60 {
+            return clock24h ? "24:00" : "12:00 AM"
+        }
         let h = min(max(minute / 60, 0), 23)
         let m = min(max(minute % 60, 0), 59)
         if clock24h {
@@ -89,6 +92,7 @@ struct LumenSnapshot {
     var assignments: [Assignment] = []
     var exams: [Exam] = []
     var notices: [Notice] = []
+    var tripEvents: [TripEvent] = []
     var preferences: AppPreferences?
 
     var sortedPeriods: [PeriodSlot] { periods.sorted { $0.index < $1.index } }
@@ -149,6 +153,7 @@ enum UrgentModule: Hashable {
     case assignment
     case exam
     case notice
+    case tripEvent
 }
 
 struct UrgentItem {
@@ -265,6 +270,41 @@ enum ScheduleEngine {
             )
         }
 
+        for event in snapshot.tripEvents {
+            guard let segment = event.segment(on: day) else { continue }
+            let place = event.place
+            let detailParts = [
+                event.kindInfo.category.title,
+                place.name,
+                event.notes
+            ]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+            let subtitleParts = [
+                event.kindInfo.title,
+                place.name,
+                event.isList ? event.listStatusTitle : ""
+            ]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+            blocks.append(
+                TimelineBlock(
+                    id: "trip-\(event.id)-\(day.timeIntervalSince1970)",
+                    title: event.title.isEmpty ? event.kindInfo.title : event.title,
+                    subtitle: subtitleParts.isEmpty ? "旅程日程" : subtitleParts,
+                    startMinute: segment.start,
+                    endMinute: segment.end,
+                    kind: .trip,
+                    accentKey: event.kindInfo.accentKey,
+                    sourceLabel: "旅程",
+                    colorHex: "",
+                    typeLabel: "旅程 · \(event.kindInfo.title)",
+                    location: place.name,
+                    detail: detailParts
+                )
+            )
+        }
+
         for exam in snapshot.exams where !exam.done && Calendar.current.isDate(exam.date, inSameDayAs: day) {
             let detail = [exam.location, exam.courseName, examFormatLabel(exam)]
                 .filter { !$0.isEmpty }
@@ -322,7 +362,7 @@ enum ScheduleEngine {
 
     /// Home shows at most two things: what is happening now, and what is next.
     static func homeAgenda(_ snapshot: LumenSnapshot, now: Date) -> [HomeAgendaItem] {
-        if snapshot.semester == nil && snapshot.schedules.isEmpty { return [] }
+        if snapshot.semester == nil && snapshot.schedules.isEmpty && snapshot.tripEvents.isEmpty { return [] }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         var candidates: [HomeAgendaItem] = []
@@ -358,7 +398,12 @@ enum ScheduleEngine {
         let current = candidates
             .filter { calendar.isDate($0.date, inSameDayAs: today) }
             .filter { nowMinute >= Double($0.startMinute) && nowMinute < Double($0.endMinute) }
-            .min { $0.startMinute < $1.startMinute }
+            .min { lhs, rhs in
+                let lhsAllDay = lhs.startMinute == 0 && lhs.endMinute >= 24 * 60
+                let rhsAllDay = rhs.startMinute == 0 && rhs.endMinute >= 24 * 60
+                if lhsAllDay != rhsAllDay { return !lhsAllDay }
+                return lhs.startMinute < rhs.startMinute
+            }
 
         let next = candidates
             .filter { item in
@@ -437,6 +482,19 @@ enum ScheduleEngine {
                     target: target,
                     rank: noticeUrgencyRank(notice.urgencyLevel),
                     noticeLevel: min(max(notice.urgencyLevel, 1), 3)
+                )
+            )
+        }
+        if let tripEvent = snapshot.tripEvents
+            .filter({ $0.startDateTime >= now })
+            .sorted(by: { $0.startDateTime < $1.startDateTime })
+            .first {
+            candidates.append(
+                UrgentItem(
+                    module: .tripEvent,
+                    target: tripEvent.startDateTime,
+                    rank: 3,
+                    noticeLevel: 0
                 )
             )
         }

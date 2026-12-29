@@ -7,6 +7,7 @@ struct HomeScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AuthStore.self) private var auth
+    @Environment(ToastCenter.self) private var toast
     @Query private var semesters: [Semester]
     @Query(sort: \PeriodSlot.index) private var periods: [PeriodSlot]
     @Query(sort: \Course.name) private var courses: [Course]
@@ -14,6 +15,9 @@ struct HomeScreen: View {
     @Query private var assignments: [Assignment]
     @Query private var exams: [Exam]
     @Query private var notices: [Notice]
+    @Query(sort: \Trip.startDate) private var trips: [Trip]
+    @Query(sort: \TripEvent.startDate) private var tripEvents: [TripEvent]
+    @Query(sort: \Vacation.startDate) private var vacations: [Vacation]
     @Query private var preferences: [AppPreferences]
     @Query(sort: \MagicCard.updatedAt, order: .reverse) private var magicCards: [MagicCard]
     @Query(sort: \VocabDeck.createdAt) private var vocabDecks: [VocabDeck]
@@ -25,6 +29,26 @@ struct HomeScreen: View {
     private var prefs: AppPreferences? { preferences.first }
     private var assignmentLayout: EntryLayoutStyle { prefs?.assignmentLayout ?? .vertical }
     private var examLayout: EntryLayoutStyle { prefs?.examLayout ?? .vertical }
+
+    private var activeVacation: Vacation? {
+        vacations.first { $0.isActive(now: now) }
+    }
+
+    /// During a vacation the exam card disappears unless the vacation itself
+    /// has an exam. Existing exams outside the holiday window do not bring the
+    /// card back.
+    private var showsExamSection: Bool {
+        guard let activeVacation, (prefs?.vacationHideExamCard ?? true) else { return true }
+        return exams.contains {
+            !$0.done && $0.showOnHome && $0.startDateTime >= now && activeVacation.containsDay($0.date)
+        }
+    }
+
+    private var urgentSnapshot: LumenSnapshot {
+        var value = snapshot
+        if !showsExamSection { value.exams = [] }
+        return value
+    }
 
     private var isPad: Bool { horizontalSizeClass == .regular }
 
@@ -44,6 +68,7 @@ struct HomeScreen: View {
             assignments: assignments,
             exams: exams,
             notices: notices,
+            tripEvents: tripEvents,
             preferences: prefs
         )
     }
@@ -66,11 +91,28 @@ struct HomeScreen: View {
         // Home only promotes a deadline when the next class is far enough away
         // for it to be the most useful thing on screen.
         guard soonest > 120 * 60 else { return nil }
-        return ScheduleEngine.mostUrgent(snapshot, now: now)
+        return ScheduleEngine.mostUrgent(urgentSnapshot, now: now)
     }
 
     private var visibleAssignments: [Assignment] { Array(pendingAssignments.prefix(2)) }
     private var visibleExams: [Exam] { Array(pendingExams.prefix(2)) }
+    private var visibleTrips: [Trip] {
+        Array(
+            trips.filter { $0.status(now: now) != .completed }
+                .sorted { lhs, rhs in
+                    let lhsActive = lhs.status(now: now) == .active
+                    let rhsActive = rhs.status(now: now) == .active
+                    if lhsActive != rhsActive { return lhsActive }
+                    return lhs.startDate < rhs.startDate
+                }
+                .prefix(2)
+        )
+    }
+    private var upcomingTripEvents: [TripEvent] {
+        tripEvents
+            .filter { $0.startDateTime >= now }
+            .sorted { $0.startDateTime < $1.startDateTime }
+    }
     private var visibleNotices: [Notice] { Array(noticesToShow.prefix(2)) }
     private var noticesToShow: [Notice] {
         ScheduleEngine.upcomingNotices(snapshot, now: now).filter(\.showOnHome)
@@ -89,6 +131,11 @@ struct HomeScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.xl) {
                 header
+                if let activeVacation, (prefs?.vacationShowCountdown ?? true) {
+                    VacationCountdownCard(vacation: activeVacation, onClose: {
+                        hideVacationCountdown()
+                    })
+                }
                 quickAccessSection
 
                 if let urgent {
@@ -99,6 +146,8 @@ struct HomeScreen: View {
                         PromotedExamCard(exams: visibleExams, now: now)
                     case .notice:
                         PromotedNoticeCard(notices: visibleNotices, now: now)
+                    case .tripEvent:
+                        PromotedTripEventCard(events: Array(upcomingTripEvents.prefix(2)), now: now)
                     }
                 }
 
@@ -106,13 +155,23 @@ struct HomeScreen: View {
                     LazyVGrid(columns: homeColumns, alignment: .leading, spacing: LumenSpacing.lg) {
                         todaySection
                         assignmentSection
-                        examSection
+                        if showsExamSection {
+                            examSection
+                        }
+                        if !visibleTrips.isEmpty {
+                            tripSection
+                        }
                         noticeSection
                     }
                 } else {
                     todaySection
                     assignmentSection
-                    examSection
+                    if showsExamSection {
+                        examSection
+                    }
+                    if !visibleTrips.isEmpty {
+                        tripSection
+                    }
                     noticeSection
                 }
 
@@ -220,6 +279,13 @@ struct HomeScreen: View {
             )
         }
         WidgetFeedStore.writeItems(items.sorted { ($0.target ?? .distantFuture) < ($1.target ?? .distantFuture) })
+    }
+
+    private func hideVacationCountdown() {
+        guard let prefs else { return }
+        prefs.vacationShowCountdown = false
+        try? context.save()
+        toast.show("已关闭假期倒计时，可在假期模式设置中重新开启")
     }
 
     // MARK: Header
@@ -470,6 +536,35 @@ struct HomeScreen: View {
         }
     }
 
+    // MARK: Trips
+
+    private var tripSection: some View {
+        ModuleCard(
+            title: "旅程",
+            systemImage: "airplane.departure",
+            accentKey: "coral",
+            count: trips.filter { $0.status(now: now) != .completed }.count,
+            route: .tripList,
+            addRoute: .tripForm
+        ) {
+            if visibleTrips.isEmpty {
+                EmptyModuleRow(text: "添加旅程后，会在这里显示出发倒计时与行程进度。", actionTitle: "添加旅程", route: .tripForm)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(visibleTrips.enumerated()), id: \.element.id) { index, trip in
+                        NavigationLink(value: Route.tripDetail(trip.id)) {
+                            TripHomeRow(trip: trip, now: now)
+                        }
+                        .buttonStyle(LumenPressStyle())
+                        if index < visibleTrips.count - 1 {
+                            LumenHairline(leading: 76)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Notices
 
     private var noticeSection: some View {
@@ -638,15 +733,18 @@ private struct ScheduleHeroCard: View {
         case .course: return .lumenAccent
         case .schedule: return .lumenMint
         case .exam: return .lumenCoral
+        case .trip: return .lumenViolet
         }
     }
 
     private var target: Date {
-        Calendar.current.date(bySettingHour: item.startMinute / 60, minute: item.startMinute % 60, second: 0, of: item.date) ?? item.date
+        let day = Calendar.current.startOfDay(for: item.date)
+        return Calendar.current.date(byAdding: .minute, value: item.startMinute, to: day) ?? item.date
     }
 
     private var endTarget: Date {
-        Calendar.current.date(bySettingHour: item.endMinute / 60, minute: item.endMinute % 60, second: 0, of: item.date) ?? item.date
+        let day = Calendar.current.startOfDay(for: item.date)
+        return Calendar.current.date(byAdding: .minute, value: item.endMinute, to: day) ?? item.date
     }
 
     var body: some View {
@@ -780,6 +878,29 @@ private struct PromotedNoticeCard: View {
     }
 }
 
+private struct PromotedTripEventCard: View {
+    let events: [TripEvent]
+    let now: Date
+
+    var body: some View {
+        if let first = events.first {
+            let title = first.title.isEmpty ? first.kindInfo.title : first.title
+            let detail = [first.kindInfo.title, first.place.name]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · ")
+            PromotedCard(
+                eyebrow: "最紧迫 · 旅程",
+                title: title,
+                detail: detail,
+                target: first.startDateTime,
+                accentKey: first.kindInfo.accentKey,
+                route: first.trip.map { Route.tripDetail($0.id) } ?? Route.tripList,
+                now: now
+            )
+        }
+    }
+}
+
 private struct PromotedCard: View {
     let eyebrow: String
     let title: String
@@ -894,6 +1015,9 @@ struct AssignmentRowView: View {
                         AccentPill(text: "已截止", accentKey: "coral")
                     } else if urgent {
                         AccentPill(text: "紧急", accentKey: "coral")
+                    }
+                    if assignment.vacationID != nil {
+                        AccentPill(text: "假期结束", accentKey: "amber")
                     }
                 }
                 HStack(spacing: LumenSpacing.sm) {

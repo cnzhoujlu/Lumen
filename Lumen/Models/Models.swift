@@ -73,6 +73,88 @@ extension Array where Element == Semester {
     }
 }
 
+// MARK: - Vacation
+
+/// A local holiday window between semesters. It is date-driven: no manual
+/// "vacation mode" switch is required while the window is active.
+@Model
+final class Vacation {
+    @Attribute(.unique) var id: String = UUID().uuidString
+    var name: String = "假期"
+    var startDate: Date
+    var endDate: Date
+    var startMinute: Int = 0
+    var endMinute: Int = 23 * 60 + 59
+    var isEnabled: Bool = true
+    var createdAt: Date
+    var updatedAt: Date = Date.now
+
+    init(
+        id: String = UUID().uuidString,
+        name: String = "假期",
+        startDate: Date = Date(),
+        endDate: Date = Date(),
+        startMinute: Int = 0,
+        endMinute: Int = 23 * 60 + 59,
+        isEnabled: Bool = true,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.name = name
+        self.startDate = Calendar.current.startOfDay(for: startDate)
+        self.endDate = Calendar.current.startOfDay(for: endDate)
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+        self.isEnabled = isEnabled
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var startDateTime: Date {
+        Calendar.current.date(
+            byAdding: .minute,
+            value: startMinute,
+            to: Calendar.current.startOfDay(for: startDate)
+        ) ?? startDate
+    }
+
+    var endDateTime: Date {
+        Calendar.current.date(
+            byAdding: .minute,
+            value: endMinute,
+            to: Calendar.current.startOfDay(for: endDate)
+        ) ?? endDate
+    }
+
+    func isActive(now: Date = Date()) -> Bool {
+        guard isEnabled else { return false }
+        return now >= startDateTime && now <= endDateTime
+    }
+
+    /// Date-based containment used for the exam-card rule. An exam on the
+    /// first or last day belongs to the vacation even if it starts before the
+    /// vacation's start minute.
+    func containsDay(_ date: Date) -> Bool {
+        let calendar = Calendar.current
+        let startDay = calendar.startOfDay(for: min(startDate, endDate))
+        let endDay = calendar.startOfDay(for: max(startDate, endDate))
+        let day = calendar.startOfDay(for: date)
+        return day >= startDay && day <= endDay
+    }
+
+    var dayCount: Int {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: min(startDate, endDate))
+        let end = calendar.startOfDay(for: max(startDate, endDate))
+        return max((calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1, 1)
+    }
+
+    var dateRangeLabel: String {
+        "\(LumenText.shortDate(startDate)) – \(LumenText.shortDate(endDate))"
+    }
+}
+
 // MARK: - Periods
 
 @Model
@@ -323,6 +405,7 @@ final class Assignment {
     var sourcePackage: String
     var importedFromScreenshot: Bool
     var showOnHome: Bool = true
+    var vacationID: String? = nil
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -345,7 +428,8 @@ final class Assignment {
         showOnHome: Bool = true,
         createdAt: Date = .now,
         updatedAt: Date = .now,
-        course: Course? = nil
+        course: Course? = nil,
+        vacationID: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -362,6 +446,7 @@ final class Assignment {
         self.sourcePackage = sourcePackage
         self.importedFromScreenshot = importedFromScreenshot
         self.showOnHome = showOnHome
+        self.vacationID = vacationID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -764,6 +849,8 @@ final class AppPreferences {
     var examLayoutRaw: String
     var showSecondsForLongCountdowns: Bool
     var useChineseCountdownUnits: Bool
+    var vacationHideExamCard: Bool = true
+    var vacationShowCountdown: Bool = true
 
     // Notifications
     var notificationsEnabled: Bool
@@ -826,6 +913,8 @@ final class AppPreferences {
         examLayoutRaw = EntryLayoutStyle.vertical.rawValue
         showSecondsForLongCountdowns = false
         useChineseCountdownUnits = false
+        vacationHideExamCard = true
+        vacationShowCountdown = true
 
         notificationsEnabled = true
         assignmentNotificationsEnabled = true

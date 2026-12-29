@@ -8,6 +8,7 @@ struct AgendaListView: View {
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Course.name) private var courses: [Course]
     @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
+    @Query(sort: \TripEvent.startDate) private var tripEvents: [TripEvent]
     @Environment(\.lumenClock24h) private var clock24h
 
     @State private var tagFilter: String?
@@ -49,7 +50,7 @@ struct AgendaListView: View {
                     TagPillBar(tags: allTags, selection: $tagFilter)
                 }
 
-                EntryInsightsCard(mode: .schedule, assignments: [], exams: [], schedules: schedules)
+                EntryInsightsCard(mode: .schedule, assignments: [], exams: [], schedules: schedules, tripEvents: tripEvents)
 
                 if tagFilter == nil {
                     coursesSection
@@ -57,10 +58,12 @@ struct AgendaListView: View {
 
                 schedulesSection
 
-                if filteredSchedules.isEmpty && courses.isEmpty {
+                tripEventsSection
+
+                if filteredSchedules.isEmpty && courses.isEmpty && tripEvents.isEmpty {
                     LumenEmptyState(
-                        title: "还没有课程或日程",
-                        message: "添加课程或日程后，会按标签汇总在这里。",
+                        title: "还没有课程、日程或旅程",
+                        message: "添加课程、日程或旅程后，会在这里汇总。",
                         systemImage: "list.bullet.rectangle"
                     )
                     .lumenCard()
@@ -148,6 +151,79 @@ struct AgendaListView: View {
                 }
             }
         }
+    }
+
+    private var tripEventsSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            SectionHeader(title: "旅程日程 · \(tripEvents.count)", subtitle: "与课程、日程共用时间线")
+            NavigationLink(value: Route.tripList) {
+                Label("管理全部旅程", systemImage: "airplane.departure")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenAccent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            if tripEvents.isEmpty {
+                Text("旅程中的交通、住宿、活动和清单会出现在这里。")
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .padding(LumenSpacing.md)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).fill(Color.lumenSurface))
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(tripEvents.enumerated()), id: \.element.id) { index, event in
+                        tripEventRow(event)
+                        if index < tripEvents.count - 1 {
+                            LumenHairline(leading: 0)
+                        }
+                    }
+                }
+                .lumenCard(padding: LumenSpacing.md)
+            }
+        }
+    }
+
+    private func tripEventRow(_ event: TripEvent) -> some View {
+        NavigationLink(value: event.trip.map { Route.tripDetail($0.id) } ?? Route.tripList) {
+            HStack(alignment: .top, spacing: LumenSpacing.md) {
+                Image(systemName: event.kindInfo.symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.lumenAccentDeep(event.kindInfo.accentKey))
+                    .frame(width: 36, height: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.lumenAccentSoft(event.kindInfo.accentKey))
+                    )
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(event.title.isEmpty ? event.kindInfo.title : event.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.lumenInk)
+                    Text([
+                        event.trip?.title ?? "旅程",
+                        event.kindInfo.title,
+                        event.place.name
+                    ].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                        .lineLimit(1)
+                    HStack(spacing: LumenSpacing.md) {
+                        MetaLabel(systemImage: "calendar", text: LumenText.shortDate(event.startDate))
+                        MetaLabel(systemImage: "clock", text: event.timeText)
+                        Text(event.countdownText())
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Color.lumenAmber)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
     }
 
     private func scheduleRow(_ item: ScheduleItem) -> some View {

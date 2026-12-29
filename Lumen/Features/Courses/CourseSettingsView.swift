@@ -66,6 +66,16 @@ struct CourseSettingsView: View {
             }
 
             Section {
+                NavigationLink(value: Route.vacationSettings) {
+                    Label("假期模式设置", systemImage: "sun.max")
+                }
+            } header: {
+                Text("学期之间")
+            } footer: {
+                Text("在学期之间加入假期，按时间自动切换假期模式；假期结束时间可用于关联作业截止时间。")
+            }
+
+            Section {
                 NavigationLink(value: Route.periodEditor) {
                     HStack {
                         Text("课节时间")

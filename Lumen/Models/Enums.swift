@@ -50,12 +50,14 @@ enum EntryKind: String, Codable, CaseIterable, Sendable {
     case course = "COURSE"
     case schedule = "SCHEDULE"
     case exam = "EXAM"
+    case trip = "TRIP"
 
     var label: String {
         switch self {
         case .course: return "课程"
         case .schedule: return "日程"
         case .exam: return "考试"
+        case .trip: return "旅程"
         }
     }
 }

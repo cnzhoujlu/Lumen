@@ -18,9 +18,11 @@ enum LumenFiles {
     static var cinePosters: URL { root.appendingPathComponent("CinePosters", isDirectory: true) }
     static var magicCards: URL { root.appendingPathComponent("MagicCards", isDirectory: true) }
     static var caloriePhotos: URL { root.appendingPathComponent("CaloriePhotos", isDirectory: true) }
+    static var tripCovers: URL { root.appendingPathComponent("TripCovers", isDirectory: true) }
+    static var tripPhotos: URL { root.appendingPathComponent("TripPhotos", isDirectory: true) }
 
     static func ensureDirectories() {
-        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters, magicCards, caloriePhotos] {
+        for directory in [root, resources, mistakes, attachments, backgrounds, cinePosters, magicCards, caloriePhotos, tripCovers, tripPhotos] {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }
@@ -222,6 +224,52 @@ enum LumenFiles {
     static func deleteCalorieImage(named fileName: String) {
         guard !fileName.isEmpty else { return }
         try? FileManager.default.removeItem(at: caloriePhotoURL(fileName))
+    }
+
+    // MARK: Trips
+
+    static func tripCoverURL(_ fileName: String) -> URL {
+        tripCovers.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveTripCoverImage(_ image: UIImage) -> String? {
+        ensureDirectories()
+        let fileName = "trip-cover-\(UUID().uuidString.prefix(8)).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.86) else { return nil }
+        do {
+            try data.write(to: tripCoverURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteTripCoverImage(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: tripCoverURL(fileName))
+    }
+
+    static func tripPhotoURL(_ fileName: String) -> URL {
+        tripPhotos.appendingPathComponent(fileName)
+    }
+
+    @discardableResult
+    static func saveTripPhoto(_ image: UIImage) -> String? {
+        ensureDirectories()
+        let fileName = "trip-photo-\(UUID().uuidString).jpg"
+        guard let data = image.jpegData(compressionQuality: 0.84) else { return nil }
+        do {
+            try data.write(to: tripPhotoURL(fileName), options: .atomic)
+            return fileName
+        } catch {
+            return nil
+        }
+    }
+
+    static func deleteTripPhoto(named fileName: String) {
+        guard !fileName.isEmpty else { return }
+        try? FileManager.default.removeItem(at: tripPhotoURL(fileName))
     }
 
     static func text(for fileName: String) -> String? {

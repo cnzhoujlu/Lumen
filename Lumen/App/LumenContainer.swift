@@ -4,6 +4,7 @@ import Foundation
 enum LumenSchema {
     static let models: [any PersistentModel.Type] = [
         Semester.self,
+        Vacation.self,
         PeriodSlot.self,
         Course.self,
         CourseSlot.self,
@@ -30,6 +31,8 @@ enum LumenSchema {
         CalorieEntry.self,
         CalorieFavorite.self,
         CalorieGoalSettings.self,
+        Trip.self,
+        TripEvent.self,
         AppPreferences.self
     ]
 

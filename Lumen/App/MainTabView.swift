@@ -70,7 +70,7 @@ struct MainTabView: View {
                     GlassFloatingButton(accessibilityLabel: "快速添加") {
                         quickAddPresented = true
                     }
-                    .accessibilityHint("添加作业、考试、日程或通知")
+                    .accessibilityHint("添加作业、考试、日程、旅程或通知")
                     .padding(.trailing, LumenSpacing.xl)
                     .padding(.bottom, 78)
                 }
@@ -105,6 +105,7 @@ struct MainTabView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                EntitlementStore.shared.refreshEntitlement()
                 PhoneWatchSession.shared.publishSnapshot()
                 Task {
                     await syncNow()

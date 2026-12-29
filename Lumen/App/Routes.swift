@@ -20,6 +20,9 @@ enum Route: Hashable {
     case examForm
     case scheduleForm
     case noticeForm
+    case tripForm
+    case tripList
+    case tripDetail(String)
 
     // Courses
     case courseSettings
@@ -38,6 +41,7 @@ enum Route: Hashable {
 
     // Settings
     case notificationSettings
+    case vacationSettings
     case watchSettings
     case privacySettings
     case readingSettings

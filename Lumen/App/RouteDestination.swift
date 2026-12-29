@@ -26,6 +26,12 @@ struct RouteDestination: View {
             ScheduleFormView()
         case .noticeForm:
             NoticeFormView()
+        case .tripForm:
+            TripEditorView()
+        case .tripList:
+            TripListView()
+        case .tripDetail(let id):
+            TripDetailView(tripID: id)
         case .courseSettings:
             CourseSettingsView()
         case .periodEditor:
@@ -50,6 +56,8 @@ struct RouteDestination: View {
             TimetableImportView()
         case .notificationSettings:
             NotificationSettingsView()
+        case .vacationSettings:
+            VacationSettingsView()
         case .watchSettings:
             WatchSettingsView()
         case .privacySettings:

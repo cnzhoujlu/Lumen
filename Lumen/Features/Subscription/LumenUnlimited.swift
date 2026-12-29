@@ -48,31 +48,166 @@ enum LumenPremiumFeature: String, Identifiable {
     }
 }
 
-/// Local entitlement state. This is intentionally client-side for now; the
-/// payment provider will replace `bootstrap` later without changing callers.
+enum LumenBillingPeriod: String, CaseIterable, Identifiable, Codable {
+    case monthly
+    case yearly
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .monthly: return "月订阅"
+        case .yearly: return "年订阅"
+        }
+    }
+
+    var price: String {
+        switch self {
+        case .monthly: return "¥12"
+        case .yearly: return "¥98"
+        }
+    }
+
+    var period: String {
+        switch self {
+        case .monthly: return "/ 月"
+        case .yearly: return "/ 年"
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .monthly: return "随时取消"
+        case .yearly: return "约 ¥8.2 / 月，省 ¥46"
+        }
+    }
+
+    var productID: String {
+        "com.cnzhou.lumen.unlimited.\(rawValue)"
+    }
+
+    func expiration(from base: Date, calendar: Calendar = .current) -> Date {
+        switch self {
+        case .monthly:
+            return calendar.date(byAdding: .month, value: 1, to: base) ?? base.addingTimeInterval(30 * 86_400)
+        case .yearly:
+            return calendar.date(byAdding: .year, value: 1, to: base) ?? base.addingTimeInterval(365 * 86_400)
+        }
+    }
+}
+
+/// A local record of the subscription. The shape mirrors what a StoreKit or
+/// server receipt would produce so a real payment provider can be swapped in
+/// later without changing any screen.
+struct LumenSubscription: Codable, Equatable {
+    var period: LumenBillingPeriod
+    var startedAt: Date
+    var expiresAt: Date
+    var autoRenewEnabled: Bool
+    var isLocalPreview: Bool
+    var transactionID: String
+    var lastRenewedAt: Date?
+    var productID: String
+
+    func isActive(at date: Date) -> Bool {
+        expiresAt > date
+    }
+}
+
+struct LumenPurchaseReceipt: Equatable {
+    var subscription: LumenSubscription
+    var productID: String
+    var transactionID: String
+    var purchasedAt: Date
+}
+
+protocol LumenPaymentProviding {
+    func purchase(period: LumenBillingPeriod, existing: LumenSubscription?) throws -> LumenPurchaseReceipt
+    func restore() throws -> LumenPurchaseReceipt?
+}
+
+/// The app does not have a real payment backend yet. This provider still runs
+/// the same extension, expiry and transaction flow a real provider will use:
+/// renewing an active membership extends the current expiry instead of
+/// restarting it from today.
+struct LocalPreviewPaymentProvider: LumenPaymentProviding {
+    func purchase(period: LumenBillingPeriod, existing: LumenSubscription?) throws -> LumenPurchaseReceipt {
+        let now = Date()
+        let renewalBase = max(existing?.expiresAt ?? now, now)
+        let expiresAt = period.expiration(from: renewalBase)
+        let transactionID = "local-\(period.rawValue)-\(UUID().uuidString)"
+        let subscription = LumenSubscription(
+            period: period,
+            startedAt: existing?.isActive(at: now) == true ? existing!.startedAt : now,
+            expiresAt: expiresAt,
+            autoRenewEnabled: true,
+            isLocalPreview: true,
+            transactionID: transactionID,
+            lastRenewedAt: now,
+            productID: period.productID
+        )
+        return LumenPurchaseReceipt(
+            subscription: subscription,
+            productID: period.productID,
+            transactionID: transactionID,
+            purchasedAt: now
+        )
+    }
+
+    func restore() throws -> LumenPurchaseReceipt? {
+        // Local preview subscriptions are already loaded from UserDefaults by
+        // EntitlementStore; there is no remote receipt to restore yet.
+        nil
+    }
+}
+
+/// Local entitlement state. Payment is intentionally abstracted behind
+/// `LumenPaymentProviding`; the local preview provider records a transaction
+/// and expiry so membership, renewal and expiry UI can be exercised now.
 final class EntitlementStore: ObservableObject {
     static let shared = EntitlementStore()
 
     @Published private(set) var plan: LumenEntitlementPlan = .free
+    @Published private(set) var subscription: LumenSubscription?
     @Published private(set) var isSimulatingFree = false
+    @Published private(set) var lastCheckedAt = Date()
 
     private let defaults: UserDefaults
+    private let paymentProvider: any LumenPaymentProviding
     private let planKey = "lumen.entitlement.plan"
     private let migratedKey = "lumen.entitlement.migrated"
     private let simulateKey = "lumen.dev.simulateFree"
+    private let subscriptionKey = "lumen.entitlement.subscription"
 
-    init(defaults: UserDefaults = .standard) {
+    init(
+        defaults: UserDefaults = .standard,
+        paymentProvider: any LumenPaymentProviding = LocalPreviewPaymentProvider()
+    ) {
         self.defaults = defaults
+        self.paymentProvider = paymentProvider
         migrateIfNeeded()
         isSimulatingFree = defaults.bool(forKey: simulateKey)
+        loadSubscription()
+        if plan == .unlimited, subscription == nil {
+            subscription = Self.legacyPreviewSubscription()
+            persistSubscription()
+        }
+        autoRenewIfNeeded(now: Date())
     }
 
     var isUnlimited: Bool {
-        plan == .unlimited && !isSimulatingFree
+        guard plan == .unlimited, !isSimulatingFree else { return false }
+        guard let subscription else { return false }
+        return subscription.isActive(at: Date())
     }
 
     var effectivePlan: LumenEntitlementPlan {
         isUnlimited ? .unlimited : .free
+    }
+
+    var hasExpiredSubscription: Bool {
+        guard let subscription else { return false }
+        return !subscription.isActive(at: Date())
     }
 
     var badgeTitle: String {
@@ -81,7 +216,42 @@ final class EntitlementStore: ObservableObject {
 
     var badgeDetail: String {
         if isSimulatingFree { return "开发者预览：正在模拟免费版" }
-        return plan == .unlimited ? "已解锁全部高级能力" : "基础功能永久可用"
+        if isUnlimited { return "剩余 \(remainingTimeText)" }
+        if hasExpiredSubscription { return "会员已到期，点击续费" }
+        return "基础功能永久可用"
+    }
+
+    /// Human-readable remaining time. Keeps full days for a calm membership
+    /// readout, then drops to hours and minutes as the expiry gets closer.
+    var remainingTimeText: String {
+        guard let subscription else { return "未订阅" }
+        let total = Int(subscription.expiresAt.timeIntervalSince(Date()))
+        guard total > 0 else { return "0 分钟" }
+        let days = total / 86_400
+        let hours = (total % 86_400) / 3_600
+        let minutes = (total % 3_600) / 60
+        if days > 0 {
+            return hours > 0 ? "\(days) 天 \(hours) 小时" : "\(days) 天"
+        }
+        if hours > 0 {
+            return minutes > 0 ? "\(hours) 小时 \(minutes) 分" : "\(hours) 小时"
+        }
+        return "\(max(minutes, 1)) 分钟"
+    }
+
+    var expiryDateText: String {
+        guard let subscription else { return "—" }
+        return subscription.expiresAt.formatted(
+            .dateTime.year().month().day().hour().minute()
+        )
+    }
+
+    var autoRenewEnabled: Bool {
+        subscription?.autoRenewEnabled ?? false
+    }
+
+    var currentPeriod: LumenBillingPeriod? {
+        subscription?.period
     }
 
     func canUse(_ feature: LumenPremiumFeature) -> Bool {
@@ -95,6 +265,133 @@ final class EntitlementStore: ObservableObject {
         isSimulatingFree = enabled
         defaults.set(enabled, forKey: simulateKey)
         objectWillChange.send()
+    }
+
+    /// Updates membership state on launch, foreground or while the membership
+    /// page is visible. Keeping this separate from `isUnlimited` means an
+    /// expired subscription can be shown as expired instead of disappearing.
+    func refreshEntitlement(now: Date = Date()) {
+        lastCheckedAt = now
+        autoRenewIfNeeded(now: now)
+        guard let subscription else { return }
+        if subscription.isActive(at: now), plan == .free {
+            plan = .unlimited
+            persistPlan()
+        }
+        objectWillChange.send()
+    }
+
+    @MainActor
+    func purchase(period: LumenBillingPeriod) async throws {
+        // Keep the async boundary here so a future StoreKit provider can await
+        // a transaction without changing call sites.
+        try await Task.sleep(nanoseconds: 350_000_000)
+        let receipt = try paymentProvider.purchase(period: period, existing: subscription)
+        plan = .unlimited
+        subscription = receipt.subscription
+        persistPlan()
+        persistSubscription()
+        objectWillChange.send()
+    }
+
+    @MainActor
+    func renewSubscription() async throws {
+        let period = subscription?.period ?? .yearly
+        try await purchase(period: period)
+    }
+
+    func setAutoRenew(_ enabled: Bool) {
+        guard var subscription else { return }
+        subscription.autoRenewEnabled = enabled
+        self.subscription = subscription
+        persistSubscription()
+    }
+
+    @MainActor
+    func restorePurchases() async -> Bool {
+        do {
+            if let receipt = try paymentProvider.restore() {
+                plan = .unlimited
+                subscription = receipt.subscription
+                persistPlan()
+                persistSubscription()
+                objectWillChange.send()
+                return true
+            }
+        } catch {
+            // A real provider will report a restore failure here; the local
+            // preview provider currently returns nil.
+        }
+        if let subscription, subscription.isActive(at: Date()) {
+            plan = .unlimited
+            persistPlan()
+            objectWillChange.send()
+            return true
+        }
+        return false
+    }
+
+    private static func legacyPreviewSubscription() -> LumenSubscription {
+        let now = Date()
+        return LumenSubscription(
+            period: .yearly,
+            startedAt: now,
+            expiresAt: LumenBillingPeriod.yearly.expiration(from: now),
+            autoRenewEnabled: true,
+            isLocalPreview: true,
+            transactionID: "legacy-preview-\(UUID().uuidString)",
+            lastRenewedAt: now,
+            productID: LumenBillingPeriod.yearly.productID
+        )
+    }
+
+    private func loadSubscription() {
+        guard let data = defaults.data(forKey: subscriptionKey),
+              let stored = try? JSONDecoder().decode(LumenSubscription.self, from: data) else {
+            return
+        }
+        subscription = stored
+        if stored.isActive(at: Date()) {
+            plan = .unlimited
+            persistPlan()
+        }
+    }
+
+    private func persistPlan() {
+        defaults.set(plan.rawValue, forKey: planKey)
+    }
+
+    private func persistSubscription() {
+        guard let subscription, let data = try? JSONEncoder().encode(subscription) else { return }
+        defaults.set(data, forKey: subscriptionKey)
+    }
+
+    /// A real StoreKit/server provider charges and extends before expiry. The
+    /// local preview mirrors that behavior so auto-renew can be exercised
+    /// without a payment backend: when enabled, an expired record is extended
+    /// period by period until it is active again.
+    private func autoRenewIfNeeded(now: Date) {
+        guard var current = subscription,
+              current.autoRenewEnabled,
+              !current.isActive(at: now) else { return }
+
+        var expiresAt = current.expiresAt
+        var periods = 0
+        while expiresAt <= now, periods < 120 {
+            let next = current.period.expiration(from: expiresAt)
+            guard next > expiresAt else { break }
+            expiresAt = next
+            periods += 1
+        }
+        guard periods > 0 else { return }
+
+        current.expiresAt = expiresAt
+        current.lastRenewedAt = now
+        current.transactionID = "local-auto-\(current.period.rawValue)-\(UUID().uuidString)"
+        subscription = current
+        plan = .unlimited
+        persistPlan()
+        persistSubscription()
     }
 
     private func migrateIfNeeded() {
@@ -134,255 +431,5 @@ final class PaywallCenter: ObservableObject {
     func present(_ feature: LumenPremiumFeature = .accountUpgrade) {
         self.feature = feature
         isPresented = true
-    }
-}
-
-// MARK: - Paywall
-
-struct LumenUnlimitedView: View {
-    let feature: LumenPremiumFeature
-
-    @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var entitlements: EntitlementStore
-    @State private var selectedPlan: PurchasePlan = .yearly
-
-    private enum PurchasePlan: String, CaseIterable {
-        case monthly
-        case yearly
-
-        var title: String {
-            switch self {
-            case .monthly: return "月订阅"
-            case .yearly: return "年订阅"
-            }
-        }
-
-        var price: String {
-            switch self {
-            case .monthly: return "¥12"
-            case .yearly: return "¥98"
-            }
-        }
-
-        var period: String {
-            switch self {
-            case .monthly: return "/ 月"
-            case .yearly: return "/ 年"
-            }
-        }
-
-        var note: String {
-            switch self {
-            case .monthly: return "随时取消"
-            case .yearly: return "约 ¥8.2 / 月，省 ¥46"
-            }
-        }
-    }
-
-    private let features: [(String, String)] = [
-        ("最高 6 台设备同时在线", "laptopcomputer.and.iphone"),
-        ("多端云同步和云备份", "arrow.triangle.2.circlepath.icloud"),
-        ("从截图和照片识别信息", "text.viewfinder"),
-        ("无限期的云端历史数据保存", "externaldrive.badge.icloud"),
-        ("解锁高级版工具箱工具", "wand.and.stars"),
-        ("接收后续所有更新版本的高级版工具", "sparkles.rectangle.stack")
-    ]
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: LumenSpacing.lg) {
-                    hero
-                    featureCard
-                    freeCard
-                    pricingCard
-                    purchaseButton
-                    Text("页面展示用，暂未接入支付。点击购买不会产生扣款。")
-                        .font(.caption2)
-                        .foregroundStyle(Color.lumenInkTertiary)
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(LumenSpacing.lg)
-                .padding(.bottom, 30)
-            }
-            .background(LumenBackground())
-            .navigationTitle("Lumen Unlimited")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
-            }
-        }
-    }
-
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.md) {
-            HStack {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Color.lumenAmber)
-                Spacer()
-                Text(entitlements.badgeTitle)
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(.white.opacity(0.22)))
-            }
-
-            Text("Lumen Unlimited")
-                .font(.system(size: 34, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-            Text("让每一台设备、每一份资料都连在一起")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.88))
-            if !entitlements.isUnlimited {
-                Text(feature.message)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.82))
-                    .padding(.top, 2)
-            }
-        }
-        .padding(LumenSpacing.xl)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Color.lumenViolet, Color.lumenAccent, Color.lumenMint],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 28, style: .continuous)
-        )
-    }
-
-    private var featureCard: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.md) {
-            Text("高级版包含").font(.headline)
-            ForEach(features.indices, id: \.self) { index in
-                HStack(spacing: 12) {
-                    Image(systemName: features[index].1)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.lumenAccent)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Color.lumenAccentSoft))
-                    Text(features[index].0)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.lumenInk)
-                    Spacer(minLength: 0)
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(Color.lumenMint)
-                }
-            }
-        }
-        .lumenCard()
-    }
-
-    private var freeCard: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-            HStack {
-                Text("没有高级版，也可以安心用")
-                    .font(.headline)
-                Spacer()
-                Text("免费版")
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.lumenAccentSoft))
-                    .foregroundStyle(Color.lumenAccent)
-            }
-            Text("大部分基础功能都能使用，数据不会因为没订阅而丢失。")
-                .font(.subheadline)
-                .foregroundStyle(Color.lumenInkSecondary)
-            bullet("最多 1 台设备在线")
-            bullet("不包含云同步功能")
-            bullet("云端自动保存 7 天，防止误卸载")
-            bullet("本地数据不卸载就永远在")
-            bullet("卸载后仍有 7 天保存期限")
-            bullet("随时可以导出数据；换设备时导出本地数据，再在另一台设备导入")
-        }
-        .lumenCard()
-    }
-
-    private var pricingCard: some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.md) {
-            Text("选择你的方式").font(.headline)
-            ForEach(PurchasePlan.allCases, id: \.self) { plan in
-                Button {
-                    selectedPlan = plan
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: selectedPlan == plan ? "largecircle.fill.circle" : "circle")
-                            .foregroundStyle(selectedPlan == plan ? Color.lumenAccent : Color.lumenInkTertiary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(plan.title).font(.subheadline.weight(.semibold))
-                                if plan == .yearly {
-                                    Text("推荐")
-                                        .font(.caption2.weight(.bold))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(Color.lumenAmber.opacity(0.18)))
-                                        .foregroundStyle(Color.lumenAmber)
-                                }
-                            }
-                            Text(plan.note).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(plan.price).font(.title3.weight(.bold)).foregroundStyle(Color.lumenInk)
-                            Text(plan.period).font(.caption2).foregroundStyle(Color.lumenInkTertiary)
-                        }
-                    }
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(selectedPlan == plan ? Color.lumenAccentSoft.opacity(0.7) : Color.lumenSurface)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(selectedPlan == plan ? Color.lumenAccent.opacity(0.45) : Color.lumenHairline, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .lumenCard()
-    }
-
-    private var purchaseButton: some View {
-        VStack(spacing: LumenSpacing.sm) {
-            Button {
-                // Payment integration intentionally omitted for this page.
-            } label: {
-                Text("选择\(selectedPlan.title) · \(selectedPlan.price)")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.lumenAccent)
-
-            Button {
-                // Restore purchase intentionally omitted.
-            } label: {
-                Text("恢复购买")
-                    .font(.caption.weight(.semibold))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.lumenInkSecondary)
-        }
-    }
-
-    private func bullet(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(Color.lumenMint)
-                .padding(.top, 2)
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(Color.lumenInkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }

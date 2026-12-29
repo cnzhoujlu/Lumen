@@ -100,6 +100,7 @@ struct FocusRunView: View {
     @Query private var assignments: [Assignment]
     @Query private var exams: [Exam]
     @Query private var notices: [Notice]
+    @Query(sort: \TripEvent.startDate) private var tripEvents: [TripEvent]
     @Query private var preferences: [AppPreferences]
 
     @State private var startedAt = Date()
@@ -127,6 +128,7 @@ struct FocusRunView: View {
             assignments: assignments,
             exams: exams,
             notices: notices,
+            tripEvents: tripEvents,
             preferences: prefs
         )
     }

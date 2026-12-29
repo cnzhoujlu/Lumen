@@ -388,6 +388,7 @@ struct EntryInsightsCard: View {
     let assignments: [Assignment]
     let exams: [Exam]
     let schedules: [ScheduleItem]
+    var tripEvents: [TripEvent] = []
 
     private var points: [StatsPoint] {
         let calendar = Calendar.current
@@ -413,7 +414,7 @@ struct EntryInsightsCard: View {
         switch mode {
         case .assignment: return assignments.filter(\.done).count
         case .exam: return exams.filter(\.done).count
-        case .schedule: return schedules.count
+        case .schedule: return schedules.count + tripEvents.count
         }
     }
 
@@ -421,7 +422,7 @@ struct EntryInsightsCard: View {
         switch mode {
         case .assignment: return assignments.count
         case .exam: return exams.count
-        case .schedule: return schedules.count
+        case .schedule: return schedules.count + tripEvents.count
         }
     }
 
@@ -432,14 +433,23 @@ struct EntryInsightsCard: View {
                 Spacer()
                 Text("\(doneCount)/\(totalCount)").font(.caption.weight(.semibold)).foregroundStyle(Color.lumenMint)
             }
-            Chart(points) { point in
-                LineMark(x: .value("月份", point.label), y: .value("数量", point.total))
-                    .foregroundStyle(Color.lumenAccent)
-                    .symbol(Circle())
-                if mode != .schedule {
-                    LineMark(x: .value("月份", point.label), y: .value("完成", point.done))
-                        .foregroundStyle(Color.lumenMint)
-                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+            Chart {
+                ForEach(points) { point in
+                    LineMark(x: .value("月份", point.label), y: .value("数量", point.total))
+                        .foregroundStyle(Color.lumenAccent)
+                        .symbol(Circle())
+                    if mode != .schedule {
+                        LineMark(x: .value("月份", point.label), y: .value("完成", point.done))
+                            .foregroundStyle(Color.lumenMint)
+                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                    }
+                }
+                if mode == .schedule {
+                    ForEach(tripPoints) { point in
+                        LineMark(x: .value("月份", point.label), y: .value("旅程", point.total))
+                            .foregroundStyle(Color.lumenAmber)
+                            .symbol(Circle())
+                    }
                 }
             }
             .frame(height: 110)
@@ -453,6 +463,20 @@ struct EntryInsightsCard: View {
         case .assignment: return "作业趋势"
         case .exam: return "考试趋势"
         case .schedule: return "日程趋势"
+        }
+    }
+
+    private var tripPoints: [StatsPoint] {
+        let calendar = Calendar.current
+        let now = Date()
+        return (0..<6).reversed().compactMap { offset in
+            guard let interval = calendar.dateInterval(of: .month, value: offset, from: now) else { return nil }
+            let items = tripEvents.filter { interval.contains($0.startDate) }
+            return StatsPoint(
+                label: interval.start.formatted(.dateTime.month(.abbreviated)),
+                total: items.count,
+                done: items.count
+            )
         }
     }
 }

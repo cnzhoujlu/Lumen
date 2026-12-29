@@ -86,6 +86,20 @@ private struct SettingsForm: View {
     @AppStorage("lumen.entrySortKey") private var sortKeyRaw = "deadline"
     @AppStorage("lumen.entrySortAscending") private var sortAscending = true
     @AppStorage("lumen.home.showMagicCards") private var showMagicCards = true
+    @Query private var vacations: [Vacation]
+
+    private var vacationLinkValue: String {
+        if let active = vacations.first(where: { $0.isActive() }) {
+            return active.name
+        }
+        if let upcoming = vacations
+            .filter({ $0.isEnabled && $0.startDateTime > Date() })
+            .sorted(by: { $0.startDate < $1.startDate })
+            .first {
+            return upcoming.name
+        }
+        return vacations.isEmpty ? "未设置" : "\(vacations.count) 个"
+    }
 
     var body: some View {
         Form {
@@ -138,6 +152,16 @@ private struct SettingsForm: View {
                 }
             } header: {
                 Text("学习")
+            }
+
+            Section {
+                NavigationLink(value: Route.vacationSettings) {
+                    LabeledContent("假期模式设置", value: vacationLinkValue)
+                }
+            } header: {
+                Text("假期模式")
+            } footer: {
+                Text("设置假期名称与起止时间。假期期间考试卡片会按规则隐藏，主页会显示假期结束倒计时；仍可正常添加考试，假期内出现考试后考试卡片会自动恢复。")
             }
 
             Section {

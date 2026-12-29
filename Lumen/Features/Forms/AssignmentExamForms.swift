@@ -11,6 +11,7 @@ struct AssignmentFormView: View {
 
     @Query(sort: \Course.name) private var courses: [Course]
     @Query private var preferences: [AppPreferences]
+    @Query(sort: \Vacation.startDate) private var vacations: [Vacation]
 
     @State private var title = ""
     @State private var courseID: String?
@@ -19,6 +20,8 @@ struct AssignmentFormView: View {
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
     @State private var showOnHome = true
+    @State private var useVacationEnd = false
+    @State private var linkedVacationID: String?
     @State private var didLoadDefaults = false
 
     var editing: Assignment?
@@ -32,11 +35,23 @@ struct AssignmentFormView: View {
         _notes = State(initialValue: editing?.notes ?? "")
         _reminderOffsets = State(initialValue: editing?.reminderOffsets)
         _showOnHome = State(initialValue: editing?.showOnHome ?? true)
+        _useVacationEnd = State(initialValue: editing?.vacationID != nil)
+        _linkedVacationID = State(initialValue: editing?.vacationID)
     }
 
     private var prefs: AppPreferences? { preferences.first }
     private var templates: [Int] { prefs?.assignmentTemplateMinutes ?? ReminderPreset.assignmentDefaults }
     private var canSave: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Prefer the vacation already linked to the assignment, otherwise offer
+    /// the vacation that is currently active. This keeps an already-linked
+    /// assignment editable even after its holiday has ended.
+    private var vacationForLink: Vacation? {
+        if let linkedVacationID {
+            return vacations.first { $0.id == linkedVacationID }
+        }
+        return vacations.first { $0.isEnabled && $0.isActive() }
+    }
 
     var body: some View {
         Form {
@@ -64,7 +79,29 @@ struct AssignmentFormView: View {
             }
 
             Section("截止时间") {
+                if let vacation = vacationForLink {
+                    Toggle(
+                        "假期结束时提交",
+                        isOn: Binding(
+                            get: { useVacationEnd },
+                            set: { newValue in
+                                useVacationEnd = newValue
+                                if newValue {
+                                    linkedVacationID = vacation.id
+                                    dueDate = vacation.endDate
+                                    dueMinute = vacation.endMinute
+                                } else {
+                                    linkedVacationID = nil
+                                }
+                            }
+                        )
+                    )
+                    Text("将自动关联“\(vacation.name)”的结束时间：\(vacation.endDateTime.formatted(.dateTime.year().month().day().hour().minute()))")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenInkSecondary)
+                }
                 DatePicker("截止日期", selection: $dueDate, displayedComponents: .date)
+                    .disabled(useVacationEnd)
                 DatePicker(
                     "截止时间",
                     selection: Binding(
@@ -73,6 +110,12 @@ struct AssignmentFormView: View {
                     ),
                     displayedComponents: .hourAndMinute
                 )
+                .disabled(useVacationEnd)
+                if useVacationEnd {
+                    Label("截止时间跟随假期结束时间，修改假期时会自动同步。", systemImage: "sun.max")
+                        .font(.caption)
+                        .foregroundStyle(Color.lumenAmber)
+                }
             }
 
             Section("系统提醒") {
@@ -110,6 +153,10 @@ struct AssignmentFormView: View {
             }
         }
         .onAppear {
+            if editing != nil, vacationForLink == nil {
+                useVacationEnd = false
+                linkedVacationID = nil
+            }
             guard editing == nil, !didLoadDefaults else { return }
             didLoadDefaults = true
             if dueDate < Calendar.current.startOfDay(for: .now) { dueDate = .now }
@@ -120,27 +167,32 @@ struct AssignmentFormView: View {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let course = courses.first { $0.id == courseID }
+        let vacation = useVacationEnd ? vacationForLink : nil
+        let finalDueDate = vacation.map { Calendar.current.startOfDay(for: $0.endDate) } ?? dueDate
+        let finalDueMinute = vacation?.endMinute ?? dueMinute
 
         if let editing {
             editing.title = trimmed
             editing.courseName = course?.name ?? ""
             editing.course = course
-            editing.dueDate = Calendar.current.startOfDay(for: dueDate)
-            editing.dueMinute = dueMinute
+            editing.dueDate = Calendar.current.startOfDay(for: finalDueDate)
+            editing.dueMinute = finalDueMinute
             editing.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             editing.reminderOffsets = reminderOffsets
             editing.showOnHome = showOnHome
+            editing.vacationID = vacation?.id
             editing.updatedAt = .now
         } else {
             let item = Assignment(
                 title: trimmed,
                 courseName: course?.name ?? "",
-                dueDate: dueDate,
-                dueMinute: dueMinute,
+                dueDate: finalDueDate,
+                dueMinute: finalDueMinute,
                 notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
                 reminderOffsets: reminderOffsets,
                 showOnHome: showOnHome,
-                course: course
+                course: course,
+                vacationID: vacation?.id
             )
             context.insert(item)
         }

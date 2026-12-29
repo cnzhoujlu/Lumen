@@ -16,6 +16,7 @@ struct TimelineScreen: View {
     @Query private var assignments: [Assignment]
     @Query private var exams: [Exam]
     @Query private var notices: [Notice]
+    @Query(sort: \TripEvent.startDate) private var tripEvents: [TripEvent]
     @Query private var preferences: [AppPreferences]
 
     @State private var mode: TimelineMode = .threeDay
@@ -39,6 +40,7 @@ struct TimelineScreen: View {
             assignments: assignments,
             exams: exams,
             notices: notices,
+            tripEvents: tripEvents,
             preferences: preferences.first
         )
     }
@@ -479,22 +481,26 @@ private struct TimelineDayColumn: View {
                 let inset: CGFloat = 2
                 let available = width - inset * 2 - CGFloat(max(laneCount - 1, 0)) * gap
                 let laneWidth = max(available / CGFloat(laneCount), 30)
+                let allDay = block.startMinute <= 0 && block.endMinute >= 24 * 60
+                let cardHeight = allDay
+                    ? 34
+                    : max(CGFloat(block.endMinute - block.startMinute) * hourHeight / 60, 30)
 
                 TimelineBlockCard(
                     block: block,
                     compact: width < 150,
                     clock24h: clock24h,
                     laneCount: laneCount,
-                    height: max(CGFloat(block.endMinute - block.startMinute) * hourHeight / 60, 30)
+                    height: cardHeight
                 )
                 .frame(
                     width: laneWidth,
-                    height: max(CGFloat(block.endMinute - block.startMinute) * hourHeight / 60, 30),
+                    height: cardHeight,
                     alignment: .top
                 )
                 .offset(
                     x: inset + CGFloat(info.lane) * (laneWidth + gap),
-                    y: y(for: block.startMinute)
+                    y: allDay ? 0 : y(for: block.startMinute)
                 )
                 .onTapGesture { onSelect(block) }
                 .accessibilityAddTraits(.isButton)
