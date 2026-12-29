@@ -108,6 +108,7 @@ struct QuickAddSheet: View {
         switch option.key {
         case "ocr": feature = .cloudOCR
         case "ledger": feature = .premiumTools
+        case "trip": feature = .trips
         default: feature = nil
         }
         if let feature {

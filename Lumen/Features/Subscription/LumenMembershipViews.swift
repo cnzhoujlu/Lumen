@@ -8,6 +8,7 @@ enum LumenUnlimitedCatalog {
         ("多端云同步和云备份", "arrow.triangle.2.circlepath.icloud"),
         ("从截图和照片识别信息", "text.viewfinder"),
         ("无限期的云端历史数据保存", "externaldrive.badge.icloud"),
+        ("旅程规划与行程管理", "airplane.departure"),
         ("解锁高级版工具箱工具", "wand.and.stars"),
         ("接收后续所有更新版本的高级版工具", "sparkles.rectangle.stack")
     ]
