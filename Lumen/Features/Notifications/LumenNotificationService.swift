@@ -95,10 +95,12 @@ final class LumenNotificationService {
         let now = Date()
         let horizon = now.addingTimeInterval(60 * 24 * 60 * 60)
         var requests: [UNNotificationRequest] = []
+        let allAssignments = (try? context.fetch(FetchDescriptor<Assignment>())) ?? []
+        let allExams = (try? context.fetch(FetchDescriptor<Exam>())) ?? []
+        let allVacations = (try? context.fetch(FetchDescriptor<Vacation>())) ?? []
 
         if prefs.assignmentNotificationsEnabled {
-            let assignments = (try? context.fetch(FetchDescriptor<Assignment>())) ?? []
-            for assignment in assignments where !assignment.done {
+            for assignment in allAssignments where !assignment.done {
                 let offsets = (assignment.reminderOffsets?.isEmpty == false ? assignment.reminderOffsets : nil) ?? prefs.assignmentTemplateMinutes
                 for offset in offsets {
                     guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: assignment.dueDateTime) else { continue }
@@ -121,13 +123,22 @@ final class LumenNotificationService {
         }
 
         if prefs.examNotificationsEnabled {
-            let exams = (try? context.fetch(FetchDescriptor<Exam>())) ?? []
-            for exam in exams where !exam.done {
+            for exam in allExams where !exam.done {
+                let insideVacation = allVacations.contains {
+                    $0.contains(dateTime: exam.startDateTime)
+                }
+                if insideVacation && !exam.allowReminderDuringVacation {
+                    continue
+                }
                 let offsets = (exam.reminderOffsets?.isEmpty == false ? exam.reminderOffsets : nil) ?? prefs.examTemplateMinutes
                 for offset in offsets {
                     guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: exam.startDateTime) else { continue }
                     let fire = prefs.deferredNotificationDate(date)
                     guard fire > now, fire < horizon else { continue }
+                    if !exam.allowReminderDuringVacation,
+                       allVacations.contains(where: { $0.contains(dateTime: fire) }) {
+                        continue
+                    }
                     let content = makeContent(
                         prefs: prefs,
                         kind: "exam",
@@ -199,7 +210,20 @@ final class LumenNotificationService {
             }
         }
 
-        for request in requests.prefix(60) {
+        var vacationReminders: [UNNotificationRequest] = []
+        if prefs.vacationNotificationsEnabled {
+            for vacation in allVacations where vacation.isEnabled {
+                vacationReminders.append(contentsOf: vacationRequests(
+                    vacation: vacation,
+                    assignments: allAssignments,
+                    now: now,
+                    horizon: horizon,
+                    prefs: prefs
+                ))
+            }
+        }
+
+        for request in (vacationReminders + requests).prefix(60) {
             try? await center.add(request)
         }
     }
@@ -228,6 +252,74 @@ final class LumenNotificationService {
         } catch {
             return false
         }
+    }
+
+    private func vacationRequests(
+        vacation: Vacation,
+        assignments: [Assignment],
+        now: Date,
+        horizon: Date,
+        prefs: AppPreferences
+    ) -> [UNNotificationRequest] {
+        var requests: [UNNotificationRequest] = []
+
+        let start = vacation.startDateTime
+        if start > now {
+            let base = max(
+                start.addingTimeInterval(-24 * 60 * 60),
+                now.addingTimeInterval(60)
+            )
+            let fire = prefs.deferredNotificationDate(base)
+            if fire > now, fire < horizon, fire < start {
+                let content = makeContent(
+                    prefs: prefs,
+                    kind: "vacation",
+                    id: "\(vacation.id).start",
+                    title: "假期即将开始",
+                    body: "\(vacation.name) · \(LumenText.shortDate(vacation.startDate)) 开始",
+                    hiddenBody: "假期安排即将开始，点击查看。",
+                    exam: false
+                )
+                requests.append(request(id: "vacation.\(vacation.id).start", content: content, date: fire))
+            }
+        }
+
+        let end = vacation.endDateTime
+        if end > now {
+            let base = max(
+                end.addingTimeInterval(-24 * 60 * 60),
+                now.addingTimeInterval(60)
+            )
+            let fire = prefs.deferredNotificationDate(base)
+            if fire > now, fire < horizon, fire < end {
+                let pending = assignments.filter {
+                    !$0.done && ($0.vacationID == vacation.id || vacation.containsDay($0.dueDate))
+                }
+                let summaryBody: String
+                if pending.isEmpty {
+                    summaryBody = "没有未完成作业，安心享受最后一天。"
+                } else {
+                    let names = pending
+                        .prefix(2)
+                        .map { $0.title.isEmpty ? "未命名作业" : $0.title }
+                        .joined(separator: "、")
+                    let suffix = pending.count > 2 ? " 等" : ""
+                    summaryBody = "还有 \(pending.count) 项作业未完成：\(names)\(suffix)"
+                }
+                let content = makeContent(
+                    prefs: prefs,
+                    kind: "vacation",
+                    id: "\(vacation.id).end",
+                    title: "假期即将结束",
+                    body: "\(vacation.name) · \(summaryBody)",
+                    hiddenBody: "假期即将结束，点击查看待处理作业。",
+                    exam: false
+                )
+                requests.append(request(id: "vacation.\(vacation.id).end", content: content, date: fire))
+            }
+        }
+
+        return requests
     }
 
     private func makeContent(

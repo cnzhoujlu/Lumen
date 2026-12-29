@@ -143,11 +143,186 @@ final class Vacation {
         return day >= startDay && day <= endDay
     }
 
+    func contains(dateTime: Date) -> Bool {
+        guard isEnabled else { return false }
+        return dateTime >= startDateTime && dateTime <= endDateTime
+    }
+
+    func overlaps(startDate otherStart: Date, endDate otherEnd: Date) -> Bool {
+        let calendar = Calendar.current
+        let ownStart = calendar.startOfDay(for: min(startDate, endDate))
+        let ownEnd = calendar.startOfDay(for: max(startDate, endDate))
+        let otherStartDay = calendar.startOfDay(for: min(otherStart, otherEnd))
+        let otherEndDay = calendar.startOfDay(for: max(otherStart, otherEnd))
+        return ownStart <= otherEndDay && otherStartDay <= ownEnd
+    }
+
     var dayCount: Int {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: min(startDate, endDate))
         let end = calendar.startOfDay(for: max(startDate, endDate))
         return max((calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1, 1)
+    }
+
+    var dateRangeLabel: String {
+        "\(LumenText.shortDate(startDate)) – \(LumenText.shortDate(endDate))"
+    }
+}
+
+enum VacationPlanTemplate: String, CaseIterable, Identifiable, Codable, Hashable {
+    case reading
+    case review
+    case vocabulary
+    case project
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .reading: return "阅读"
+        case .review: return "复习"
+        case .vocabulary: return "单词"
+        case .project: return "项目"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .reading: return "book.fill"
+        case .review: return "checkmark.seal.fill"
+        case .vocabulary: return "textformat.abc"
+        case .project: return "hammer.fill"
+        }
+    }
+
+    var unit: String {
+        switch self {
+        case .reading: return "页"
+        case .review: return "分钟"
+        case .vocabulary: return "词"
+        case .project: return "分钟"
+        }
+    }
+
+    var defaultTitle: String {
+        switch self {
+        case .reading: return "假期阅读"
+        case .review: return "假期复习"
+        case .vocabulary: return "假期背单词"
+        case .project: return "假期项目"
+        }
+    }
+
+    var defaultTotalAmount: Int {
+        switch self {
+        case .reading: return 300
+        case .review: return 600
+        case .vocabulary: return 500
+        case .project: return 600
+        }
+    }
+
+    var defaultStartMinute: Int {
+        switch self {
+        case .reading: return 9 * 60
+        case .review: return 10 * 60
+        case .vocabulary: return 20 * 60
+        case .project: return 19 * 60
+        }
+    }
+
+    var accentKey: String {
+        switch self {
+        case .reading: return "blue"
+        case .review: return "violet"
+        case .vocabulary: return "amber"
+        case .project: return "mint"
+        }
+    }
+
+    var colorHex: String {
+        switch self {
+        case .reading: return "3B82F6"
+        case .review: return "8B5CF6"
+        case .vocabulary: return "F59E0B"
+        case .project: return "10B981"
+        }
+    }
+
+    var supportsCourse: Bool { self == .review }
+    var supportsDeck: Bool { self == .vocabulary }
+
+    func quota(totalAmount: Int, dayCount: Int) -> (dailyAmount: Int, durationMinutes: Int) {
+        let days = max(dayCount, 1)
+        let raw = max(Int(ceil(Double(max(totalAmount, 0)) / Double(days))), 1)
+        switch self {
+        case .reading:
+            return (raw, 45)
+        case .vocabulary:
+            return (raw, 30)
+        case .review, .project:
+            let rounded = ((max(raw, 15) + 4) / 5) * 5
+            let capped = min(rounded, 480)
+            return (capped, capped)
+        }
+    }
+}
+
+@Model
+final class VacationPlan {
+    @Attribute(.unique) var id: String = UUID().uuidString
+    var vacationID: String
+    var templateRaw: String
+    var title: String
+    var totalAmount: Int
+    var dailyAmount: Int
+    var unit: String
+    var focusName: String = ""
+    var startDate: Date
+    var endDate: Date
+    var startMinute: Int
+    var durationMinutes: Int
+    var createdAt: Date
+    var updatedAt: Date = Date.now
+
+    init(
+        id: String = UUID().uuidString,
+        vacationID: String,
+        template: VacationPlanTemplate,
+        title: String,
+        totalAmount: Int,
+        dailyAmount: Int,
+        unit: String,
+        focusName: String = "",
+        startDate: Date,
+        endDate: Date,
+        startMinute: Int,
+        durationMinutes: Int,
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.vacationID = vacationID
+        self.templateRaw = template.rawValue
+        self.title = title
+        self.totalAmount = totalAmount
+        self.dailyAmount = dailyAmount
+        self.unit = unit
+        self.focusName = focusName
+        self.startDate = Calendar.current.startOfDay(for: startDate)
+        self.endDate = Calendar.current.startOfDay(for: endDate)
+        self.startMinute = startMinute
+        self.durationMinutes = durationMinutes
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var template: VacationPlanTemplate {
+        VacationPlanTemplate(rawValue: templateRaw) ?? .reading
+    }
+
+    var quotaText: String {
+        "每天 \(dailyAmount) \(unit)"
     }
 
     var dateRangeLabel: String {
@@ -338,6 +513,7 @@ final class ScheduleItem {
     var linkURL: String = ""
     var createdAt: Date
     var updatedAt: Date = Date.now
+    var vacationPlanID: String? = nil
 
     init(
         id: String = UUID().uuidString,
@@ -355,7 +531,8 @@ final class ScheduleItem {
         imageFileNames: [String] = [],
         linkURL: String = "",
         createdAt: Date = .now,
-        updatedAt: Date = .now
+        updatedAt: Date = .now,
+        vacationPlanID: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -373,6 +550,7 @@ final class ScheduleItem {
         self.linkURL = linkURL
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.vacationPlanID = vacationPlanID
     }
 
     var category: ScheduleCategory {
@@ -406,6 +584,9 @@ final class Assignment {
     var importedFromScreenshot: Bool
     var showOnHome: Bool = true
     var vacationID: String? = nil
+    var vacationOriginalDueDate: Date? = nil
+    var vacationOriginalDueMinute: Int? = nil
+    var vacationOriginalDueSecond: Int? = nil
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -429,7 +610,10 @@ final class Assignment {
         createdAt: Date = .now,
         updatedAt: Date = .now,
         course: Course? = nil,
-        vacationID: String? = nil
+        vacationID: String? = nil,
+        vacationOriginalDueDate: Date? = nil,
+        vacationOriginalDueMinute: Int? = nil,
+        vacationOriginalDueSecond: Int? = nil
     ) {
         self.id = id
         self.title = title
@@ -447,6 +631,9 @@ final class Assignment {
         self.importedFromScreenshot = importedFromScreenshot
         self.showOnHome = showOnHome
         self.vacationID = vacationID
+        self.vacationOriginalDueDate = vacationOriginalDueDate
+        self.vacationOriginalDueMinute = vacationOriginalDueMinute
+        self.vacationOriginalDueSecond = vacationOriginalDueSecond
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -464,6 +651,43 @@ final class Assignment {
             second: dueSecond,
             of: dueDate
         ) ?? dueDate
+    }
+
+    var hasRestorableVacationDeadline: Bool {
+        vacationOriginalDueDate != nil
+    }
+
+    func deferToVacationEnd(_ vacation: Vacation) {
+        if vacationOriginalDueDate == nil {
+            vacationOriginalDueDate = dueDate
+            vacationOriginalDueMinute = dueMinute
+            vacationOriginalDueSecond = dueSecond
+        }
+        vacationID = vacation.id
+        dueDate = Calendar.current.startOfDay(for: vacation.endDate)
+        dueMinute = vacation.endMinute
+        dueSecond = 0
+        updatedAt = .now
+    }
+
+    func restoreVacationDeadline() {
+        guard let originalDate = vacationOriginalDueDate else { return }
+        dueDate = Calendar.current.startOfDay(for: originalDate)
+        dueMinute = vacationOriginalDueMinute ?? dueMinute
+        dueSecond = vacationOriginalDueSecond ?? dueSecond
+        vacationOriginalDueDate = nil
+        vacationOriginalDueMinute = nil
+        vacationOriginalDueSecond = nil
+        vacationID = nil
+        updatedAt = .now
+    }
+
+    func unlinkVacationKeepingDeadline() {
+        vacationID = nil
+        vacationOriginalDueDate = nil
+        vacationOriginalDueMinute = nil
+        vacationOriginalDueSecond = nil
+        updatedAt = .now
     }
 
     var effectiveCourseName: String {
@@ -493,6 +717,7 @@ final class Exam {
     var scoreNote: String
     var showOnHome: Bool = true
     var colorHex: String = ""
+    var allowReminderDuringVacation: Bool = false
     var createdAt: Date
     var updatedAt: Date
     var course: Course?
@@ -518,7 +743,8 @@ final class Exam {
         colorHex: String = "",
         createdAt: Date = .now,
         updatedAt: Date = .now,
-        course: Course? = nil
+        course: Course? = nil,
+        allowReminderDuringVacation: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -538,6 +764,7 @@ final class Exam {
         self.scoreNote = scoreNote
         self.showOnHome = showOnHome
         self.colorHex = colorHex
+        self.allowReminderDuringVacation = allowReminderDuringVacation
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.course = course
@@ -858,6 +1085,7 @@ final class AppPreferences {
     var examNotificationsEnabled: Bool
     var scheduleNotificationsEnabled: Bool
     var noticeNotificationsEnabled: Bool
+    var vacationNotificationsEnabled: Bool = true
     var assignmentTemplateMinutes: [Int]
     var examTemplateMinutes: [Int]
     var scheduleTemplateMinutes: [Int]
@@ -921,6 +1149,7 @@ final class AppPreferences {
         examNotificationsEnabled = true
         scheduleNotificationsEnabled = true
         noticeNotificationsEnabled = true
+        vacationNotificationsEnabled = true
         assignmentTemplateMinutes = ReminderPreset.assignmentDefaults
         examTemplateMinutes = ReminderPreset.examDefaults
         scheduleTemplateMinutes = ReminderPreset.scheduleDefaults

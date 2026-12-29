@@ -719,6 +719,54 @@
 			isa = PBXBuildFile;
 			fileRef = EF4D73733D7DC057A84C210E /* airports.csv */;
 		};
+		D33658F32FBCD8A65477F04C /* VacationTools.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = EB294B97F0C75CB61C6AD8CD /* VacationTools.swift */;
+		};
+		AC693F6075E3369CB6515C92 /* countries.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 5BF3EE1E0692B8C0EE367346 /* countries.csv */;
+		};
+		806E52CA917E5AD50937DAE7 /* regions.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 3B307A69A9EE4FE9B6678FC2 /* regions.csv */;
+		};
+		CD26082EDE43571AF2F0A7CA /* runways.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2517FEC689E9A76911A8CCCD /* runways.csv */;
+		};
+		8CFE5A5997FB2841F4A942F5 /* navaids.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = E5D190D410DB5BBBB4375202 /* navaids.csv */;
+		};
+		414F2CD3569C174703835252 /* airport-frequencies.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 4EFFF0D28B411E67285E114B /* airport-frequencies.csv */;
+		};
+		563936C7BCB4327F8BF4A588 /* airport-comments.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2467825C3AE748F7D3760282 /* airport-comments.csv */;
+		};
+		732AD9F1960786493D320E83 /* airport_names_zh.csv in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = A742EC61B2F197DED583C873 /* airport_names_zh.csv */;
+		};
+		9505A8FE9E6FDB2C828CD952 /* DATA_SOURCES.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = CCC1E05F3972CB0A6B154735 /* DATA_SOURCES.txt */;
+		};
+		C1EC612D1BDC7B749373F7B4 /* OurAirports-LICENSE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 38504C600AF5EDED3DF319CF /* OurAirports-LICENSE.txt */;
+		};
+		0E2E646FD0242EE54E94BAE7 /* OpenFlights-ODbL.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = E9C95DCDBA8950D47EDCF8C7 /* OpenFlights-ODbL.txt */;
+		};
+		CCFAED2C5467372C26A02564 /* OpenFlights-DbCL.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = B3A4D5262DD461A91D977117 /* OpenFlights-DbCL.txt */;
+		};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1867,6 +1915,78 @@
 			path = "airports.csv";
 			sourceTree = "<group>";
 		};
+		EB294B97F0C75CB61C6AD8CD /* VacationTools.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "VacationTools.swift";
+			sourceTree = "<group>";
+		};
+		5BF3EE1E0692B8C0EE367346 /* countries.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "countries.csv";
+			sourceTree = "<group>";
+		};
+		3B307A69A9EE4FE9B6678FC2 /* regions.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "regions.csv";
+			sourceTree = "<group>";
+		};
+		2517FEC689E9A76911A8CCCD /* runways.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "runways.csv";
+			sourceTree = "<group>";
+		};
+		E5D190D410DB5BBBB4375202 /* navaids.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "navaids.csv";
+			sourceTree = "<group>";
+		};
+		4EFFF0D28B411E67285E114B /* airport-frequencies.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "airport-frequencies.csv";
+			sourceTree = "<group>";
+		};
+		2467825C3AE748F7D3760282 /* airport-comments.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "airport-comments.csv";
+			sourceTree = "<group>";
+		};
+		A742EC61B2F197DED583C873 /* airport_names_zh.csv */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "airport_names_zh.csv";
+			sourceTree = "<group>";
+		};
+		CCC1E05F3972CB0A6B154735 /* DATA_SOURCES.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "DATA_SOURCES.txt";
+			sourceTree = "<group>";
+		};
+		38504C600AF5EDED3DF319CF /* OurAirports-LICENSE.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "OurAirports-LICENSE.txt";
+			sourceTree = "<group>";
+		};
+		E9C95DCDBA8950D47EDCF8C7 /* OpenFlights-ODbL.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "OpenFlights-ODbL.txt";
+			sourceTree = "<group>";
+		};
+		B3A4D5262DD461A91D977117 /* OpenFlights-DbCL.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "OpenFlights-DbCL.txt";
+			sourceTree = "<group>";
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2141,6 +2261,7 @@
 				CAB0B1C62BE1BB51663CE064,
 				7D5B859E4A740617F4D2AFD6,
 				29A96299F831EC6050B85D89,
+				EB294B97F0C75CB61C6AD8CD,
 			);
 			name = Settings;
 			path = "Settings";
@@ -2499,6 +2620,17 @@
 			children = (
 				E2EACCD1AB95D3D98BD8DBA4,
 				EF4D73733D7DC057A84C210E,
+				5BF3EE1E0692B8C0EE367346,
+				3B307A69A9EE4FE9B6678FC2,
+				2517FEC689E9A76911A8CCCD,
+				E5D190D410DB5BBBB4375202,
+				4EFFF0D28B411E67285E114B,
+				2467825C3AE748F7D3760282,
+				A742EC61B2F197DED583C873,
+				CCC1E05F3972CB0A6B154735,
+				38504C600AF5EDED3DF319CF,
+				E9C95DCDBA8950D47EDCF8C7,
+				B3A4D5262DD461A91D977117,
 			);
 			name = Travel;
 			path = "Travel";
@@ -2665,6 +2797,17 @@
 				E3346B4DEBBD59587898F1F9,
 				608F1F5CB2B012BAAE326248,
 				16C37AB36D8E3CEDCFA1A037,
+				AC693F6075E3369CB6515C92,
+				806E52CA917E5AD50937DAE7,
+				CD26082EDE43571AF2F0A7CA,
+				8CFE5A5997FB2841F4A942F5,
+				414F2CD3569C174703835252,
+				563936C7BCB4327F8BF4A588,
+				732AD9F1960786493D320E83,
+				9505A8FE9E6FDB2C828CD952,
+				C1EC612D1BDC7B749373F7B4,
+				0E2E646FD0242EE54E94BAE7,
+				CCFAED2C5467372C26A02564,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2844,6 +2987,7 @@
 				2C4510A7CC0EAEEAFF798F47,
 				C60589DBFAD63817017894E1,
 				31EAEBB6086361E0AAEE4A6B,
+				D33658F32FBCD8A65477F04C,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

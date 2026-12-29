@@ -1,0 +1,58 @@
+Lumen Travel data sources
+=========================
+Snapshot downloaded: 2026-12-29
+
+Airports and aviation reference tables
+--------------------------------------
+Files:
+  airports.csv
+  countries.csv
+  regions.csv
+  runways.csv
+  navaids.csv
+  airport-frequencies.csv
+  airport-comments.csv
+Source: OurAirports open data
+  https://ourairports.com/data/
+  https://github.com/davidmegginson/ourairports-data
+License: public domain / Unlicense (see OurAirports-LICENSE.txt)
+Included rows (excluding header):
+  airports 86,617
+  countries 249
+  regions 3,989
+  runways 49,961
+  navaids 11,008
+  airport frequencies 30,428
+  airport comments 16,484
+
+Airlines
+--------
+File: airlines.csv
+Source: OpenFlights airline database
+  https://openflights.org/data.php
+  https://github.com/jpatokal/openflights
+License: database under Open Database License (ODbL) 1.0,
+contents under Database Contents License (DbCL) 1.0
+See OpenFlights-ODbL.txt and OpenFlights-DbCL.txt.
+Included rows: 6,165 (6,162 from the OpenFlights snapshot plus 3
+current-carrier supplements; within the snapshot, 2 historical brands
+were marked inactive).
+The modified airlines.csv is a Derivative Database distributed under
+ODbL 1.0, with its contents under DbCL 1.0.
+
+Modifications made for Lumen:
+  - converted airlines.dat to CSV and normalized missing values
+  - added Chinese display names for selected carriers
+  - added ITA Airways, LATAM Airlines and Loong Air because they
+    are absent from the historical OpenFlights snapshot
+  - marked Alitalia and LAN Airlines inactive because their brands
+    were superseded by ITA Airways and LATAM Airlines
+
+Localized airport names
+-----------------------
+File: airport_names_zh.csv
+Curated Chinese airport/city display names for selected airports.
+This overlay does not alter the OurAirports source rows.
+
+The data is bundled for reference and planning. It is not suitable for
+navigation, flight operations, or safety-critical use.

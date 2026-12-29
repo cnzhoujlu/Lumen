@@ -42,6 +42,8 @@ enum Route: Hashable {
     // Settings
     case notificationSettings
     case vacationSettings
+    case vacationAssignments
+    case vacationPlans
     case watchSettings
     case privacySettings
     case readingSettings

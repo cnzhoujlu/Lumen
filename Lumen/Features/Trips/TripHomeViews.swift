@@ -49,8 +49,13 @@ struct TripCoverThumbnail: View {
 struct TripHomeRow: View {
     let trip: Trip
     let now: Date
+    var overlapsVacation: Bool = false
 
     private var status: TripStatus { trip.status(now: now) }
+
+    private var isReturnDay: Bool {
+        status == .active && Calendar.current.isDate(trip.endDate, inSameDayAs: now)
+    }
 
     private var statusColor: Color {
         switch status {
@@ -89,6 +94,19 @@ struct TripHomeRow: View {
                     .font(.caption)
                     .foregroundStyle(Color.lumenInkSecondary)
                     .lineLimit(1)
+                if overlapsVacation || isReturnDay {
+                    HStack(spacing: 8) {
+                        if overlapsVacation {
+                            Label("假期旅程", systemImage: "sun.max")
+                                .foregroundStyle(Color.lumenAmber)
+                        }
+                        if isReturnDay {
+                            Label("返程日", systemImage: "airplane.arrival")
+                                .foregroundStyle(Color.lumenCoral)
+                        }
+                    }
+                    .font(.caption2.weight(.semibold))
+                }
                 HStack(spacing: 6) {
                     Text(trip.countdownText(now: now))
                         .font(.caption.weight(.semibold))

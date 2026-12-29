@@ -550,6 +550,18 @@ private struct TripDetailHeader: View {
                     .foregroundStyle(Color.lumenInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if trip.status(now: now) == .active,
+               Calendar.current.isDate(trip.endDate, inSameDayAs: now) {
+                Label("返程日 · 建议预留恢复缓冲", systemImage: "airplane.arrival")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenAmber)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.lumenAmber.opacity(0.12))
+                    )
+            }
             HStack(spacing: LumenSpacing.sm) {
                 chip("\(events.count) 项安排", symbol: "list.bullet")
                 chip("\(events.filter(\.isList).count) 个清单", symbol: "checklist")

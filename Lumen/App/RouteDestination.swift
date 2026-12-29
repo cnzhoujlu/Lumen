@@ -58,6 +58,10 @@ struct RouteDestination: View {
             NotificationSettingsView()
         case .vacationSettings:
             VacationSettingsView()
+        case .vacationAssignments:
+            VacationAssignmentsView()
+        case .vacationPlans:
+            VacationPlansView()
         case .watchSettings:
             WatchSettingsView()
         case .privacySettings:

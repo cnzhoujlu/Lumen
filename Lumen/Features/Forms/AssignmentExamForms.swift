@@ -17,11 +17,15 @@ struct AssignmentFormView: View {
     @State private var courseID: String?
     @State private var dueDate = Date()
     @State private var dueMinute = 23 * 60
+    @State private var dueSecond = 0
     @State private var notes = ""
     @State private var reminderOffsets: [Int]?
     @State private var showOnHome = true
     @State private var useVacationEnd = false
     @State private var linkedVacationID: String?
+    @State private var vacationOriginalDueDate: Date?
+    @State private var vacationOriginalDueMinute: Int?
+    @State private var vacationOriginalDueSecond: Int?
     @State private var didLoadDefaults = false
 
     var editing: Assignment?
@@ -32,11 +36,15 @@ struct AssignmentFormView: View {
         _courseID = State(initialValue: editing?.course?.id)
         _dueDate = State(initialValue: editing?.dueDate ?? Date())
         _dueMinute = State(initialValue: editing?.dueMinute ?? 23 * 60)
+        _dueSecond = State(initialValue: editing?.dueSecond ?? 0)
         _notes = State(initialValue: editing?.notes ?? "")
         _reminderOffsets = State(initialValue: editing?.reminderOffsets)
         _showOnHome = State(initialValue: editing?.showOnHome ?? true)
         _useVacationEnd = State(initialValue: editing?.vacationID != nil)
         _linkedVacationID = State(initialValue: editing?.vacationID)
+        _vacationOriginalDueDate = State(initialValue: editing?.vacationOriginalDueDate)
+        _vacationOriginalDueMinute = State(initialValue: editing?.vacationOriginalDueMinute)
+        _vacationOriginalDueSecond = State(initialValue: editing?.vacationOriginalDueSecond)
     }
 
     private var prefs: AppPreferences? { preferences.first }
@@ -87,10 +95,25 @@ struct AssignmentFormView: View {
                             set: { newValue in
                                 useVacationEnd = newValue
                                 if newValue {
+                                    if editing == nil || editing?.vacationID == nil,
+                                       vacationOriginalDueDate == nil {
+                                        vacationOriginalDueDate = dueDate
+                                        vacationOriginalDueMinute = dueMinute
+                                        vacationOriginalDueSecond = dueSecond
+                                    }
                                     linkedVacationID = vacation.id
                                     dueDate = vacation.endDate
                                     dueMinute = vacation.endMinute
+                                    dueSecond = 0
                                 } else {
+                                    if let originalDate = vacationOriginalDueDate {
+                                        dueDate = originalDate
+                                        dueMinute = vacationOriginalDueMinute ?? dueMinute
+                                        dueSecond = vacationOriginalDueSecond ?? dueSecond
+                                    }
+                                    vacationOriginalDueDate = nil
+                                    vacationOriginalDueMinute = nil
+                                    vacationOriginalDueSecond = nil
                                     linkedVacationID = nil
                                 }
                             }
@@ -156,6 +179,9 @@ struct AssignmentFormView: View {
             if editing != nil, vacationForLink == nil {
                 useVacationEnd = false
                 linkedVacationID = nil
+                vacationOriginalDueDate = nil
+                vacationOriginalDueMinute = nil
+                vacationOriginalDueSecond = nil
             }
             guard editing == nil, !didLoadDefaults else { return }
             didLoadDefaults = true
@@ -170,6 +196,7 @@ struct AssignmentFormView: View {
         let vacation = useVacationEnd ? vacationForLink : nil
         let finalDueDate = vacation.map { Calendar.current.startOfDay(for: $0.endDate) } ?? dueDate
         let finalDueMinute = vacation?.endMinute ?? dueMinute
+        let finalDueSecond = vacation == nil ? dueSecond : 0
 
         if let editing {
             editing.title = trimmed
@@ -177,10 +204,14 @@ struct AssignmentFormView: View {
             editing.course = course
             editing.dueDate = Calendar.current.startOfDay(for: finalDueDate)
             editing.dueMinute = finalDueMinute
+            editing.dueSecond = finalDueSecond
             editing.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             editing.reminderOffsets = reminderOffsets
             editing.showOnHome = showOnHome
             editing.vacationID = vacation?.id
+            editing.vacationOriginalDueDate = vacation == nil ? nil : vacationOriginalDueDate
+            editing.vacationOriginalDueMinute = vacation == nil ? nil : vacationOriginalDueMinute
+            editing.vacationOriginalDueSecond = vacation == nil ? nil : vacationOriginalDueSecond
             editing.updatedAt = .now
         } else {
             let item = Assignment(
@@ -188,16 +219,23 @@ struct AssignmentFormView: View {
                 courseName: course?.name ?? "",
                 dueDate: finalDueDate,
                 dueMinute: finalDueMinute,
+                dueSecond: finalDueSecond,
                 notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
                 reminderOffsets: reminderOffsets,
                 showOnHome: showOnHome,
                 course: course,
-                vacationID: vacation?.id
+                vacationID: vacation?.id,
+                vacationOriginalDueDate: vacation == nil ? nil : vacationOriginalDueDate,
+                vacationOriginalDueMinute: vacation == nil ? nil : vacationOriginalDueMinute,
+                vacationOriginalDueSecond: vacation == nil ? nil : vacationOriginalDueSecond
             )
             context.insert(item)
         }
         try? context.save()
         toast.show(editing == nil ? "作业已添加" : "作业已更新")
+        Task {
+            await LumenNotificationService.shared.refresh(context: context)
+        }
         dismiss()
     }
 }
@@ -211,6 +249,7 @@ struct ExamFormView: View {
 
     @Query(sort: \Course.name) private var courses: [Course]
     @Query private var preferences: [AppPreferences]
+    @Query(sort: \Vacation.startDate) private var vacations: [Vacation]
 
     @State private var title = ""
     @State private var courseID: String?
@@ -226,6 +265,7 @@ struct ExamFormView: View {
     @State private var reminderOffsets: [Int]?
     @State private var showOnHome = true
     @State private var colorHex = ""
+    @State private var allowReminderDuringVacation = false
 
     var editing: Exam?
 
@@ -245,6 +285,7 @@ struct ExamFormView: View {
         _reminderOffsets = State(initialValue: editing?.reminderOffsets)
         _showOnHome = State(initialValue: editing?.showOnHome ?? true)
         _colorHex = State(initialValue: editing?.colorHex ?? "")
+        _allowReminderDuringVacation = State(initialValue: editing?.allowReminderDuringVacation ?? false)
     }
 
     private var prefs: AppPreferences? { preferences.first }
@@ -252,6 +293,29 @@ struct ExamFormView: View {
     private var timeValid: Bool { endMinute > startMinute }
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && timeValid
+    }
+
+    private var examStartDateTime: Date {
+        Calendar.current.date(
+            bySettingHour: startMinute / 60,
+            minute: startMinute % 60,
+            second: 0,
+            of: date
+        ) ?? date
+    }
+
+    private var vacationAffectsExamReminders: Bool {
+        if vacations.contains(where: { $0.contains(dateTime: examStartDateTime) }) {
+            return true
+        }
+        let offsets = (reminderOffsets?.isEmpty == false ? reminderOffsets : nil) ?? templates
+        return offsets.contains { offset in
+            guard let fire = Calendar.current.date(byAdding: .minute, value: -offset, to: examStartDateTime) else {
+                return false
+            }
+            let effectiveFire = prefs?.deferredNotificationDate(fire) ?? fire
+            return vacations.contains { $0.contains(dateTime: effectiveFire) }
+        }
     }
 
     var body: some View {
@@ -339,6 +403,16 @@ struct ExamFormView: View {
                 ) { reminderOffsets = $0 }
             }
 
+            if vacationAffectsExamReminders {
+                Section {
+                    Toggle("假期期间仍提醒", isOn: $allowReminderDuringVacation)
+                } header: {
+                    Text("假期提醒")
+                } footer: {
+                    Text("假期模式下，落在假期内的考试及提醒默认静默；打开后这场考试仍会按上面的提醒时间发送通知。")
+                }
+            }
+
             Section("备注") {
                 TextField("座位号、允许携带的物品等", text: $notes, axis: .vertical)
                     .lineLimit(3...6)
@@ -391,6 +465,7 @@ struct ExamFormView: View {
             editing.scoreNote = cleanScoreNote
             editing.showOnHome = showOnHome
             editing.colorHex = colorHex
+            editing.allowReminderDuringVacation = allowReminderDuringVacation
             editing.updatedAt = .now
         } else {
             let item = Exam(
@@ -408,12 +483,16 @@ struct ExamFormView: View {
                 scoreNote: cleanScoreNote,
                 showOnHome: showOnHome,
                 colorHex: colorHex,
-                course: course
+                course: course,
+                allowReminderDuringVacation: allowReminderDuringVacation
             )
             context.insert(item)
         }
         try? context.save()
         toast.show(editing == nil ? "考试已添加" : "考试已更新")
+        Task {
+            await LumenNotificationService.shared.refresh(context: context)
+        }
         dismiss()
     }
 }

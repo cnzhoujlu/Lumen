@@ -96,10 +96,16 @@ struct HomeScreen: View {
 
     private var visibleAssignments: [Assignment] { Array(pendingAssignments.prefix(2)) }
     private var visibleExams: [Exam] { Array(pendingExams.prefix(2)) }
+    private var relevantVacations: [Vacation] {
+        vacations.filter { $0.isEnabled && $0.endDateTime >= now }
+    }
     private var visibleTrips: [Trip] {
         Array(
             trips.filter { $0.status(now: now) != .completed }
                 .sorted { lhs, rhs in
+                    let lhsHoliday = overlapsVacation(lhs)
+                    let rhsHoliday = overlapsVacation(rhs)
+                    if lhsHoliday != rhsHoliday { return lhsHoliday }
                     let lhsActive = lhs.status(now: now) == .active
                     let rhsActive = rhs.status(now: now) == .active
                     if lhsActive != rhsActive { return lhsActive }
@@ -107,6 +113,27 @@ struct HomeScreen: View {
                 }
                 .prefix(2)
         )
+    }
+    private var returningTrips: [Trip] {
+        trips.filter {
+            $0.status(now: now) == .active
+                && Calendar.current.isDate($0.endDate, inSameDayAs: now)
+        }
+    }
+    private var vacationResumption: VacationResumptionSummary? {
+        guard let activeVacation else { return nil }
+        let remaining = activeVacation.endDateTime.timeIntervalSince(now)
+        guard remaining > 0, remaining <= 86_400 else { return nil }
+        return VacationResumptionSummary(
+            vacation: activeVacation,
+            assignments: assignments,
+            exams: exams
+        )
+    }
+    private func overlapsVacation(_ trip: Trip) -> Bool {
+        relevantVacations.contains {
+            $0.overlaps(startDate: trip.startDate, endDate: trip.endDate)
+        }
     }
     private var upcomingTripEvents: [TripEvent] {
         tripEvents
@@ -132,9 +159,17 @@ struct HomeScreen: View {
             VStack(alignment: .leading, spacing: LumenSpacing.xl) {
                 header
                 if let activeVacation, (prefs?.vacationShowCountdown ?? true) {
-                    VacationCountdownCard(vacation: activeVacation, onClose: {
-                        hideVacationCountdown()
-                    })
+                    VacationCountdownCard(
+                        vacation: activeVacation,
+                        onClose: { hideVacationCountdown() },
+                        resumption: vacationResumption
+                    )
+                }
+                if !returningTrips.isEmpty {
+                    NavigationLink(value: Route.tripDetail(returningTrips[0].id)) {
+                        returnBufferCard
+                    }
+                    .buttonStyle(LumenPressStyle())
                 }
                 quickAccessSection
 
@@ -538,6 +573,37 @@ struct HomeScreen: View {
 
     // MARK: Trips
 
+    private var returnBufferCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "airplane.arrival")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.lumenAmber)
+                Text("返程日 · 恢复缓冲")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.lumenInk)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.lumenInkTertiary)
+            }
+            Text("今天返程：\(returningTrips.map { $0.title.isEmpty ? "未命名旅程" : $0.title }.joined(separator: "、"))。建议留出整理、休息和恢复学习节奏的时间，不要把返程日排满。")
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(LumenSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .fill(Color.lumenSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .strokeBorder(Color.lumenAmber.opacity(0.32), lineWidth: 0.8)
+        )
+    }
+
     private var tripSection: some View {
         ModuleCard(
             title: "旅程",
@@ -553,7 +619,11 @@ struct HomeScreen: View {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleTrips.enumerated()), id: \.element.id) { index, trip in
                         NavigationLink(value: Route.tripDetail(trip.id)) {
-                            TripHomeRow(trip: trip, now: now)
+                            TripHomeRow(
+                                trip: trip,
+                                now: now,
+                                overlapsVacation: overlapsVacation(trip)
+                            )
                         }
                         .buttonStyle(LumenPressStyle())
                         if index < visibleTrips.count - 1 {

@@ -8,6 +8,7 @@ import Foundation
 struct VacationCountdownCard: View {
     let vacation: Vacation
     var onClose: (() -> Void)? = nil
+    var resumption: VacationResumptionSummary? = nil
 
     @State private var now = Date()
 
@@ -81,6 +82,10 @@ struct VacationCountdownCard: View {
                     .minimumScaleFactor(0.75)
             }
 
+            if let resumption, remainingSeconds > 0, remainingSeconds <= 86_400 {
+                resumptionPreview(resumption)
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
@@ -120,6 +125,35 @@ struct VacationCountdownCard: View {
             now = value
         }
     }
+
+    private func resumptionPreview(_ summary: VacationResumptionSummary) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("假期结束后主页将恢复", systemImage: "rectangle.2.swap")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenInk)
+            Text(summary.headline)
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
+            if let exams = summary.examPreview {
+                Text("考试：\(exams)")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let assignments = summary.assignmentPreview {
+                Text("作业：\(assignments)")
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.lumenSurfaceAlt)
+        )
+    }
 }
 
 // MARK: - Vacation settings
@@ -130,6 +164,7 @@ struct VacationSettingsView: View {
     @Query(sort: \Vacation.startDate) private var vacations: [Vacation]
     @Query private var preferences: [AppPreferences]
     @Query private var assignments: [Assignment]
+    @Query private var exams: [Exam]
 
     @State private var now = Date()
     @State private var showNewVacation = false
@@ -140,17 +175,25 @@ struct VacationSettingsView: View {
         vacations.first { $0.isActive(now: now) }
     }
 
+    private var activeResumption: VacationResumptionSummary? {
+        guard let active = activeVacation else { return nil }
+        return VacationResumptionSummary(vacation: active, assignments: assignments, exams: exams)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.lg) {
                 if let active = activeVacation {
-                    VacationCountdownCard(vacation: active)
+                    VacationCountdownCard(vacation: active, resumption: activeResumption)
                 } else {
                     noActiveVacationCard
                 }
 
                 preferencesCard
                 listSection
+                if !vacations.isEmpty {
+                    toolsSection
+                }
             }
             .padding(.horizontal, LumenSpacing.lg)
             .padding(.top, LumenSpacing.xs)
@@ -201,7 +244,7 @@ struct VacationSettingsView: View {
             }
             Button("取消", role: .cancel) { pendingDelete = nil }
         } message: {
-            Text("已关联的作业会保留原截止时间，但不再跟随假期结束时间。")
+            Text("已关联的作业会保留当前截止时间并解除关联；该假期的自动学习计划和计划生成的日程也会一起删除。")
         }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
             now = value
@@ -264,6 +307,56 @@ struct VacationSettingsView: View {
             }
         }
         .lumenCard()
+    }
+
+    private var toolsSection: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            SectionHeader(title: "假期工具", subtitle: "集中处理假期作业与每日计划")
+            VStack(spacing: 0) {
+                NavigationLink(value: Route.vacationAssignments) {
+                    toolRow(
+                        title: "假期作业集中管理",
+                        subtitle: "顺延到假期结束、一键恢复原截止时间",
+                        symbol: "checklist"
+                    )
+                }
+                .buttonStyle(.plain)
+                LumenHairline(leading: 0)
+                NavigationLink(value: Route.vacationPlans) {
+                    toolRow(
+                        title: "假期计划模板",
+                        subtitle: "阅读、复习、单词、项目自动生成每日配额",
+                        symbol: "square.grid.2x2"
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            .lumenCard(padding: 0)
+        }
+    }
+
+    private func toolRow(title: String, subtitle: String, symbol: String) -> some View {
+        HStack(spacing: LumenSpacing.md) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.lumenAccent)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.lumenAccentSoft))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.lumenInk)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(Color.lumenInkSecondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenInkTertiary)
+        }
+        .padding(LumenSpacing.md)
+        .contentShape(Rectangle())
     }
 
     private var listSection: some View {
@@ -337,6 +430,9 @@ struct VacationSettingsView: View {
                     vacation.isEnabled = $0
                     vacation.updatedAt = .now
                     try? context.save()
+                    Task {
+                        await LumenNotificationService.shared.refresh(context: context)
+                    }
                 }
             ))
             .labelsHidden()
@@ -359,12 +455,16 @@ struct VacationSettingsView: View {
     private func delete(_ vacation: Vacation) {
         if let assignments = try? context.fetch(FetchDescriptor<Assignment>()) {
             for assignment in assignments where assignment.vacationID == vacation.id {
-                assignment.vacationID = nil
+                assignment.unlinkVacationKeepingDeadline()
             }
         }
+        _ = VacationPlanStore.deleteAll(for: vacation, context: context)
         context.delete(vacation)
         try? context.save()
         toast.show("假期已删除")
+        Task {
+            await LumenNotificationService.shared.refresh(context: context)
+        }
     }
 }
 
@@ -494,6 +594,9 @@ private struct VacationEditorSheet: View {
 
         try? context.save()
         toast.show(vacation == nil ? "假期已创建" : "假期已更新")
+        Task {
+            await LumenNotificationService.shared.refresh(context: context)
+        }
         dismiss()
     }
 }

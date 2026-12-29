@@ -5,6 +5,7 @@ enum LumenSchema {
     static let models: [any PersistentModel.Type] = [
         Semester.self,
         Vacation.self,
+        VacationPlan.self,
         PeriodSlot.self,
         Course.self,
         CourseSlot.self,
@@ -97,6 +98,7 @@ enum LumenSeeder {
     static func clearStudyData(_ context: ModelContext) throws {
         try context.delete(model: Course.self)
         try context.delete(model: CourseSlot.self)
+        try context.delete(model: VacationPlan.self)
         try context.delete(model: ScheduleItem.self)
         try context.delete(model: Assignment.self)
         try context.delete(model: Exam.self)

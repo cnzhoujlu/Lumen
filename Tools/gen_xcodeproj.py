@@ -372,12 +372,13 @@ def main() -> int:
             assets_build.append(bid)
             resource_children.append((path, fid))
 
-    # Bundled travel directories (airports / airlines). Kept as CSV so the
-    # dataset can grow without rebuilding the UI around a hard-coded table.
+    # Bundled travel reference tables and their licence/attribution notes.
+    # Kept as data resources so the datasets can grow without rebuilding the
+    # UI around a hard-coded table.
     travel_dir = os.path.join(ROOT, SOURCE_DIR, "Resources", "Travel")
     if os.path.isdir(travel_dir):
         for name in sorted(os.listdir(travel_dir)):
-            if not name.endswith(".csv"):
+            if not name.endswith((".csv", ".txt")):
                 continue
             path = f"{SOURCE_DIR}/Resources/Travel/{name}"
             fid = oid("file:" + path)

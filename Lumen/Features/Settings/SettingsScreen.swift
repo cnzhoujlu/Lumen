@@ -582,6 +582,14 @@ private struct NotificationForm: View {
                 }
 
                 Section {
+                    Toggle("假期提醒", isOn: $prefs.vacationNotificationsEnabled)
+                } header: {
+                    Text("假期")
+                } footer: {
+                    Text("假期开始前与结束前 24 小时各提醒一次；结束前会汇总未完成的假期作业。")
+                }
+
+                Section {
                     Toggle("安静时段", isOn: $prefs.quietHoursEnabled)
                     if prefs.quietHoursEnabled {
                         DatePicker(
@@ -632,6 +640,7 @@ private struct NotificationForm: View {
         .lumenAnimate(prefs.examNotificationsEnabled)
         .lumenAnimate(prefs.scheduleNotificationsEnabled)
         .lumenAnimate(prefs.noticeNotificationsEnabled)
+        .lumenAnimate(prefs.vacationNotificationsEnabled)
         .lumenAnimate(prefs.quietHoursEnabled)
     }
 
@@ -641,6 +650,7 @@ private struct NotificationForm: View {
             prefs.examNotificationsEnabled.description,
             prefs.scheduleNotificationsEnabled.description,
             prefs.noticeNotificationsEnabled.description,
+            prefs.vacationNotificationsEnabled.description,
             prefs.assignmentTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.examTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.scheduleTemplateMinutes.map(String.init).joined(separator: ","),
