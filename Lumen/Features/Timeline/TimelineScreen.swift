@@ -40,7 +40,7 @@ struct TimelineScreen: View {
             assignments: assignments,
             exams: exams,
             notices: notices,
-            tripEvents: tripEvents,
+            tripEvents: (preferences.first?.tripShowOnTimeline ?? true) ? tripEvents : [],
             preferences: preferences.first
         )
     }

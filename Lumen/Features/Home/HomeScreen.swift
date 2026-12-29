@@ -68,7 +68,7 @@ struct HomeScreen: View {
             assignments: assignments,
             exams: exams,
             notices: notices,
-            tripEvents: tripEvents,
+            tripEvents: (prefs?.tripShowOnHome ?? true) ? tripEvents : [],
             preferences: prefs
         )
     }
@@ -158,14 +158,14 @@ struct HomeScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.xl) {
                 header
-                if let activeVacation, (prefs?.vacationShowCountdown ?? true) {
+                if let activeVacation, (prefs?.vacationShowOnHome ?? true), (prefs?.vacationShowCountdown ?? true) {
                     VacationCountdownCard(
                         vacation: activeVacation,
                         onClose: { hideVacationCountdown() },
                         resumption: vacationResumption
                     )
                 }
-                if !returningTrips.isEmpty {
+                if (prefs?.tripShowOnHome ?? true), !returningTrips.isEmpty {
                     TripGatedLink(destination: Route.tripDetail(returningTrips[0].id)) {
                         returnBufferCard
                     }
@@ -182,7 +182,9 @@ struct HomeScreen: View {
                     case .notice:
                         PromotedNoticeCard(notices: visibleNotices, now: now)
                     case .tripEvent:
-                        PromotedTripEventCard(events: Array(upcomingTripEvents.prefix(2)), now: now)
+                        if prefs?.tripShowOnHome ?? true {
+                            PromotedTripEventCard(events: Array(upcomingTripEvents.prefix(2)), now: now)
+                        }
                     }
                 }
 
@@ -193,7 +195,7 @@ struct HomeScreen: View {
                         if showsExamSection {
                             examSection
                         }
-                        if !visibleTrips.isEmpty {
+                        if (prefs?.tripShowOnHome ?? true), !visibleTrips.isEmpty {
                             tripSection
                         }
                         noticeSection
@@ -204,7 +206,7 @@ struct HomeScreen: View {
                     if showsExamSection {
                         examSection
                     }
-                    if !visibleTrips.isEmpty {
+                    if (prefs?.tripShowOnHome ?? true), !visibleTrips.isEmpty {
                         tripSection
                     }
                     noticeSection

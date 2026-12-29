@@ -9,7 +9,12 @@ struct AgendaListView: View {
     @Query(sort: \Course.name) private var courses: [Course]
     @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
     @Query(sort: \TripEvent.startDate) private var tripEvents: [TripEvent]
+    @Query private var preferences: [AppPreferences]
     @Environment(\.lumenClock24h) private var clock24h
+
+    private var visibleTripEvents: [TripEvent] {
+        (preferences.first?.tripShowOnTimeline ?? true) ? tripEvents : []
+    }
 
     @State private var tagFilter: String?
 
@@ -50,7 +55,7 @@ struct AgendaListView: View {
                     TagPillBar(tags: allTags, selection: $tagFilter)
                 }
 
-                EntryInsightsCard(mode: .schedule, assignments: [], exams: [], schedules: schedules, tripEvents: tripEvents)
+                EntryInsightsCard(mode: .schedule, assignments: [], exams: [], schedules: schedules, tripEvents: visibleTripEvents)
 
                 if tagFilter == nil {
                     coursesSection
@@ -58,9 +63,11 @@ struct AgendaListView: View {
 
                 schedulesSection
 
-                tripEventsSection
+                if preferences.first?.tripShowOnTimeline ?? true {
+                    tripEventsSection
+                }
 
-                if filteredSchedules.isEmpty && courses.isEmpty && tripEvents.isEmpty {
+                if filteredSchedules.isEmpty && courses.isEmpty && visibleTripEvents.isEmpty {
                     LumenEmptyState(
                         title: "还没有课程、日程或旅程",
                         message: "添加课程、日程或旅程后，会在这里汇总。",
@@ -155,7 +162,7 @@ struct AgendaListView: View {
 
     private var tripEventsSection: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-            SectionHeader(title: "旅程日程 · \(tripEvents.count)", subtitle: "与课程、日程共用时间线")
+            SectionHeader(title: "旅程日程 · \(visibleTripEvents.count)", subtitle: "与课程、日程共用时间线")
             TripGatedLink(destination: Route.tripList) {
                 Label("管理全部旅程", systemImage: "airplane.departure")
                     .font(.caption.weight(.semibold))
@@ -164,7 +171,7 @@ struct AgendaListView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.plain)
-            if tripEvents.isEmpty {
+            if visibleTripEvents.isEmpty {
                 Text("旅程中的交通、住宿、活动和清单会出现在这里。")
                     .font(.caption)
                     .foregroundStyle(Color.lumenInkSecondary)
@@ -173,9 +180,9 @@ struct AgendaListView: View {
                     .background(RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous).fill(Color.lumenSurface))
             } else {
                 VStack(spacing: 0) {
-                    ForEach(Array(tripEvents.enumerated()), id: \.element.id) { index, event in
+                    ForEach(Array(visibleTripEvents.enumerated()), id: \.element.id) { index, event in
                         tripEventRow(event)
-                        if index < tripEvents.count - 1 {
+                        if index < visibleTripEvents.count - 1 {
                             LumenHairline(leading: 0)
                         }
                     }
