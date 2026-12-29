@@ -187,6 +187,7 @@ struct TripEventEditorView: View {
         Form {
             basicSection
             locationSection
+            endpointLocationSection
             badgeSection
             timeSection
             typeSpecificSections
@@ -355,7 +356,6 @@ struct TripEventEditorView: View {
         if isFlight {
             flightSection
         } else if isTrain || isFerry || isCar {
-            endpointSection
             transportSection
         } else if isStay {
             staySection
@@ -389,9 +389,6 @@ struct TripEventEditorView: View {
                     .textInputAutocapitalization(.characters)
                     .frame(maxWidth: .infinity)
             }
-
-            airportButton(title: "起飞机场", place: details.origin, target: .flightOrigin)
-            airportButton(title: "到达机场", place: details.destination, target: .flightDestination)
 
             Toggle("经停或中转", isOn: Binding(
                 get: { details.stopMode != "none" },
@@ -461,13 +458,6 @@ struct TripEventEditorView: View {
                 }
             }
 
-            if let distance = AirportDirectory.distanceKm(from: details.origin, to: details.destination) {
-                LabeledContent("航程距离") {
-                    Text(String(format: "%.0f km", distance))
-                        .monospacedDigit()
-                }
-            }
-
             TextField("登机口（可选）", text: $details.gate)
             TextField("值机柜台（可选）", text: $details.checkInCounter)
             TextField("座位（可选）", text: $details.seat)
@@ -475,6 +465,26 @@ struct TripEventEditorView: View {
             Text("航班信息")
         } footer: {
             Text("机场来自内置 OurAirports 数据，含经纬度；选择起降机场后可自动计算航程距离。")
+        }
+    }
+
+    @ViewBuilder
+    private var endpointLocationSection: some View {
+        if isFlight {
+            Section {
+                airportButton(title: "起飞机场", place: details.origin, target: .flightOrigin)
+                airportButton(title: "到达机场", place: details.destination, target: .flightDestination)
+                if let distance = AirportDirectory.distanceKm(from: details.origin, to: details.destination) {
+                    LabeledContent("航程距离") {
+                        Text(String(format: "%.0f km", distance))
+                            .monospacedDigit()
+                    }
+                }
+            } header: {
+                Text("机场")
+            }
+        } else if usesEndpoints {
+            endpointSection
         }
     }
 

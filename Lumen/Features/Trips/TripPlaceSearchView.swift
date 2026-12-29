@@ -506,6 +506,7 @@ private struct TripMapPointPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var center: CLLocationCoordinate2D
     @State private var jumpCoordinate: CLLocationCoordinate2D?
+    @State private var jumpGeneration = 0
     @State private var name = ""
     @State private var isResolving = false
     @State private var isDragging = false
@@ -535,7 +536,8 @@ private struct TripMapPointPicker: View {
                 TripMapPickerRepresentable(
                     initialCoordinate: initialCoordinate,
                     center: $center,
-                    jumpCoordinate: $jumpCoordinate,
+                    jumpCoordinate: jumpCoordinate,
+                    jumpGeneration: jumpGeneration,
                     isDragging: $isDragging
                 )
 
@@ -662,6 +664,7 @@ private struct TripMapPointPicker: View {
     private func jumpTo(_ place: TripPlace) {
         guard let coordinate = place.coordinate else { return }
         jumpCoordinate = coordinate
+        jumpGeneration += 1
         center = coordinate
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             name = place.name
@@ -752,7 +755,8 @@ private struct TripMapPinNeedle: Shape {
 private struct TripMapPickerRepresentable: UIViewRepresentable {
     let initialCoordinate: CLLocationCoordinate2D
     @Binding var center: CLLocationCoordinate2D
-    @Binding var jumpCoordinate: CLLocationCoordinate2D?
+    var jumpCoordinate: CLLocationCoordinate2D?
+    var jumpGeneration: Int
     @Binding var isDragging: Bool
 
     func makeUIView(context: Context) -> MKMapView {
@@ -771,19 +775,16 @@ private struct TripMapPickerRepresentable: UIViewRepresentable {
     func updateUIView(_ uiView: MKMapView, context: Context) {
         context.coordinator.center = $center
         context.coordinator.isDragging = $isDragging
+        guard jumpGeneration != context.coordinator.appliedJumpGeneration else { return }
+        context.coordinator.appliedJumpGeneration = jumpGeneration
         guard let jump = jumpCoordinate else { return }
-        let current = uiView.centerCoordinate
-        let jumped = abs(current.latitude - jump.latitude) > 0.00001
-            || abs(current.longitude - jump.longitude) > 0.00001
-        if jumped {
-            uiView.setRegion(
-                MKCoordinateRegion(
-                    center: jump,
-                    span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
-                ),
-                animated: true
-            )
-        }
+        uiView.setRegion(
+            MKCoordinateRegion(
+                center: jump,
+                span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
+            ),
+            animated: true
+        )
     }
 
     func makeCoordinator() -> Coordinator {
@@ -793,6 +794,7 @@ private struct TripMapPickerRepresentable: UIViewRepresentable {
     final class Coordinator: NSObject, MKMapViewDelegate {
         var center: Binding<CLLocationCoordinate2D>
         var isDragging: Binding<Bool>
+        var appliedJumpGeneration = 0
 
         init(center: Binding<CLLocationCoordinate2D>, isDragging: Binding<Bool>) {
             self.center = center
