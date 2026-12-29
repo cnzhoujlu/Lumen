@@ -336,7 +336,12 @@ struct TimelineScreen: View {
                                     startHour: startHour,
                                     endHour: endHour,
                                     clock24h: preferences.first?.clock24h ?? true,
-                                    onSelect: { selectedBlock = $0 }
+                                    onSelect: { block in
+                                        if block.kind == .trip, !TripAccess.require() {
+                                            return
+                                        }
+                                        selectedBlock = block
+                                    }
                                 )
                                 .frame(width: columnWidth)
                             }

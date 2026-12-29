@@ -156,7 +156,7 @@ struct AgendaListView: View {
     private var tripEventsSection: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.sm) {
             SectionHeader(title: "旅程日程 · \(tripEvents.count)", subtitle: "与课程、日程共用时间线")
-            NavigationLink(value: Route.tripList) {
+            TripGatedLink(destination: Route.tripList) {
                 Label("管理全部旅程", systemImage: "airplane.departure")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.lumenAccent)
@@ -186,7 +186,7 @@ struct AgendaListView: View {
     }
 
     private func tripEventRow(_ event: TripEvent) -> some View {
-        NavigationLink(value: event.trip.map { Route.tripDetail($0.id) } ?? Route.tripList) {
+        TripGatedLink(destination: event.trip.map { Route.tripDetail($0.id) } ?? Route.tripList) {
             HStack(alignment: .top, spacing: LumenSpacing.md) {
                 Image(systemName: event.kindInfo.symbol)
                     .font(.system(size: 15, weight: .semibold))

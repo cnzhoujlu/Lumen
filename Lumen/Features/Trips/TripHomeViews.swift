@@ -147,6 +147,12 @@ struct TripListView: View {
     }
 
     var body: some View {
+        TripPremiumGate {
+            listContent
+        }
+    }
+
+    private var listContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LumenSpacing.xl) {
                 if activeAndUpcoming.isEmpty, completed.isEmpty {
@@ -155,7 +161,10 @@ struct TripListView: View {
                         message: "创建一段旅程，把交通、住宿、餐饮、活动和清单集中规划。旅程日程也会进入时间线与主页今日安排。",
                         systemImage: "airplane.departure",
                         actionTitle: "新建旅程",
-                        action: { showNewTrip = true }
+                        action: {
+                            guard TripAccess.require() else { return }
+                            showNewTrip = true
+                        }
                     )
                     .lumenCard()
                 }
@@ -178,6 +187,7 @@ struct TripListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    guard TripAccess.require() else { return }
                     showNewTrip = true
                 } label: {
                     Image(systemName: "plus")
@@ -202,7 +212,7 @@ struct TripListView: View {
             SectionHeader(title: "\(title) · \(items.count)")
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, trip in
-                    NavigationLink(value: Route.tripDetail(trip.id)) {
+                    TripGatedLink(destination: Route.tripDetail(trip.id)) {
                         TripHomeRow(trip: trip, now: now)
                     }
                     .buttonStyle(LumenPressStyle())

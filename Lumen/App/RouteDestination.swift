@@ -27,11 +27,11 @@ struct RouteDestination: View {
         case .noticeForm:
             NoticeFormView()
         case .tripForm:
-            TripEditorView()
+            TripPremiumGate { TripEditorView() }
         case .tripList:
-            TripListView()
+            TripPremiumGate { TripListView() }
         case .tripDetail(let id):
-            TripDetailView(tripID: id)
+            TripPremiumGate { TripDetailView(tripID: id) }
         case .courseSettings:
             CourseSettingsView()
         case .periodEditor:

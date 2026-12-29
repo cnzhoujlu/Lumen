@@ -48,6 +48,12 @@ struct TripEditorView: View {
     }
 
     var body: some View {
+        TripPremiumGate {
+            editorForm
+        }
+    }
+
+    private var editorForm: some View {
         Form {
             Section {
                 coverEditor

@@ -166,7 +166,7 @@ struct HomeScreen: View {
                     )
                 }
                 if !returningTrips.isEmpty {
-                    NavigationLink(value: Route.tripDetail(returningTrips[0].id)) {
+                    TripGatedLink(destination: Route.tripDetail(returningTrips[0].id)) {
                         returnBufferCard
                     }
                     .buttonStyle(LumenPressStyle())
@@ -611,14 +611,20 @@ struct HomeScreen: View {
             accentKey: "coral",
             count: trips.filter { $0.status(now: now) != .completed }.count,
             route: .tripList,
-            addRoute: .tripForm
+            addRoute: .tripForm,
+            premiumFeature: .trips
         ) {
             if visibleTrips.isEmpty {
-                EmptyModuleRow(text: "添加旅程后，会在这里显示出发倒计时与行程进度。", actionTitle: "添加旅程", route: .tripForm)
+                EmptyModuleRow(
+                    text: "添加旅程后，会在这里显示出发倒计时与行程进度。",
+                    actionTitle: "添加旅程",
+                    route: .tripForm,
+                    premiumFeature: .trips
+                )
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleTrips.enumerated()), id: \.element.id) { index, trip in
-                        NavigationLink(value: Route.tripDetail(trip.id)) {
+                        TripGatedLink(destination: Route.tripDetail(trip.id)) {
                             TripHomeRow(
                                 trip: trip,
                                 now: now,
@@ -678,7 +684,14 @@ private struct ModuleCard<Content: View>: View {
     let count: Int
     let route: Route
     let addRoute: Route
+    var premiumFeature: LumenPremiumFeature? = nil
     @ViewBuilder var content: Content
+    @EnvironmentObject private var entitlements: EntitlementStore
+
+    private var locked: Bool {
+        guard let premiumFeature else { return false }
+        return !entitlements.canUse(premiumFeature)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: LumenSpacing.md) {
@@ -703,7 +716,7 @@ private struct ModuleCard<Content: View>: View {
                         .background(Capsule().fill(Color.lumenSurfaceAlt))
                 }
                 Spacer()
-                NavigationLink(value: addRoute) {
+                moduleAction(route: addRoute) {
                     Image(systemName: "plus")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(Color.lumenAccent)
@@ -711,7 +724,7 @@ private struct ModuleCard<Content: View>: View {
                         .contentShape(Circle())
                 }
                 .accessibilityLabel("添加\(title)")
-                NavigationLink(value: route) {
+                moduleAction(route: route) {
                     Text("全部")
                         .font(.subheadline)
                         .foregroundStyle(Color.lumenAccent)
@@ -722,12 +735,33 @@ private struct ModuleCard<Content: View>: View {
         }
         .lumenCard(padding: horizontalSizeClass == .regular ? 20 : LumenSpacing.lg)
     }
+
+    @ViewBuilder
+    private func moduleAction<Label: View>(route: Route, @ViewBuilder label: () -> Label) -> some View {
+        if locked, let premiumFeature {
+            Button {
+                LumenHaptic.light()
+                PaywallCenter.shared.present(premiumFeature)
+            } label: {
+                label()
+            }
+        } else {
+            NavigationLink(value: route, label: label)
+        }
+    }
 }
 
 private struct EmptyModuleRow: View {
     let text: String
     let actionTitle: String
     let route: Route
+    var premiumFeature: LumenPremiumFeature? = nil
+    @EnvironmentObject private var entitlements: EntitlementStore
+
+    private var locked: Bool {
+        guard let premiumFeature else { return false }
+        return !entitlements.canUse(premiumFeature)
+    }
 
     var body: some View {
         HStack(spacing: LumenSpacing.md) {
@@ -736,16 +770,31 @@ private struct EmptyModuleRow: View {
                 .foregroundStyle(Color.lumenInkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: LumenSpacing.sm)
-            NavigationLink(value: route) {
-                Text(actionTitle)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.lumenAccent)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(Color.lumenAccentSoft))
+            Group {
+                if locked, let premiumFeature {
+                    Button {
+                        LumenHaptic.light()
+                        PaywallCenter.shared.present(premiumFeature)
+                    } label: {
+                        actionLabel
+                    }
+                } else {
+                    NavigationLink(value: route) {
+                        actionLabel
+                    }
+                }
             }
             .buttonStyle(LumenPressStyle())
         }
+    }
+
+    private var actionLabel: some View {
+        Text(actionTitle)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.lumenAccent)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Color.lumenAccentSoft))
     }
 }
 
@@ -965,7 +1014,8 @@ private struct PromotedTripEventCard: View {
                 target: first.startDateTime,
                 accentKey: first.kindInfo.accentKey,
                 route: first.trip.map { Route.tripDetail($0.id) } ?? Route.tripList,
-                now: now
+                now: now,
+                premiumFeature: .trips
             )
         }
     }
@@ -979,51 +1029,73 @@ private struct PromotedCard: View {
     let accentKey: String
     let route: Route
     let now: Date
+    var premiumFeature: LumenPremiumFeature? = nil
+    @EnvironmentObject private var entitlements: EntitlementStore
+
+    private var locked: Bool {
+        guard let premiumFeature else { return false }
+        return !entitlements.canUse(premiumFeature)
+    }
 
     var body: some View {
-        NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-                Text(eyebrow)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.lumenAccentDeep(accentKey))
-                Text(title)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Color.lumenInk)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                        .lineLimit(1)
+        Group {
+            if locked, let premiumFeature {
+                Button {
+                    LumenHaptic.light()
+                    PaywallCenter.shared.present(premiumFeature)
+                } label: {
+                    cardContent
                 }
-                HStack(alignment: .firstTextBaseline) {
-                    CountdownText(
-                        target: target,
-                        font: .system(size: 30, weight: .bold, design: .rounded),
-                        tint: Color.lumenAccentDeep(accentKey)
-                    )
-                    Spacer()
-                    Text(deadlineText)
-                        .font(.caption)
-                        .foregroundStyle(Color.lumenInkSecondary)
-                        .monospacedDigit()
+            } else {
+                NavigationLink(value: route) {
+                    cardContent
                 }
             }
-            .padding(LumenSpacing.lg)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .fill(Color.lumenAccentSoft(accentKey).opacity(0.7))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
-                    .strokeBorder(Color.lumenAccent(accentKey).opacity(0.18), lineWidth: 0.5)
-            )
-            .shadow(color: Color.lumenAccent(accentKey).opacity(0.10), radius: 12, y: 6)
         }
         .buttonStyle(LumenPressStyle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var cardContent: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            Text(eyebrow)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.lumenAccentDeep(accentKey))
+            Text(title)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color.lumenInk)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(1)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                CountdownText(
+                    target: target,
+                    font: .system(size: 30, weight: .bold, design: .rounded),
+                    tint: Color.lumenAccentDeep(accentKey)
+                )
+                Spacer()
+                Text(deadlineText)
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .monospacedDigit()
+            }
+        }
+        .padding(LumenSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .fill(Color.lumenAccentSoft(accentKey).opacity(0.7))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: LumenRadius.card, style: .continuous)
+                .strokeBorder(Color.lumenAccent(accentKey).opacity(0.18), lineWidth: 0.5)
+        )
+        .shadow(color: Color.lumenAccent(accentKey).opacity(0.10), radius: 12, y: 6)
     }
 
     private var deadlineText: String {

@@ -53,6 +53,12 @@ struct TripDetailView: View {
     }
 
     var body: some View {
+        TripPremiumGate {
+            detailBody
+        }
+    }
+
+    private var detailBody: some View {
         Group {
             if let trip {
                 content(trip)

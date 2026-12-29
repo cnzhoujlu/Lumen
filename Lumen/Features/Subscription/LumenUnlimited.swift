@@ -19,6 +19,7 @@ enum LumenPremiumFeature: String, Identifiable {
     case cloudSync
     case cloudOCR
     case premiumTools
+    case trips
     case multiDevice
     case cloudHistory
     case accountUpgrade
@@ -30,6 +31,7 @@ enum LumenPremiumFeature: String, Identifiable {
         case .cloudSync: return "多端云同步"
         case .cloudOCR: return "截图与照片识别"
         case .premiumTools: return "高级工具箱"
+        case .trips: return "旅程规划"
         case .multiDevice: return "多设备在线"
         case .cloudHistory: return "云端历史数据"
         case .accountUpgrade: return "Lumen Unlimited"
@@ -41,6 +43,7 @@ enum LumenPremiumFeature: String, Identifiable {
         case .cloudSync: return "云同步与云备份是 Lumen Unlimited 功能。免费版仍会把数据自动保存在本机。"
         case .cloudOCR: return "从截图、照片识别信息属于 Lumen Unlimited 功能。"
         case .premiumTools: return "这个工具属于 Lumen Unlimited 高级工具箱。"
+        case .trips: return "旅程规划是 Lumen Unlimited 功能。已有旅程数据仍会保存在本机。"
         case .multiDevice: return "免费版同时支持 1 台设备，Lumen Unlimited 最多支持 6 台设备同时在线。"
         case .cloudHistory: return "无限期云端历史数据是 Lumen Unlimited 功能。"
         case .accountUpgrade: return "解锁 Lumen Unlimited，获得完整的多端与云端能力。"
@@ -256,7 +259,7 @@ final class EntitlementStore: ObservableObject {
 
     func canUse(_ feature: LumenPremiumFeature) -> Bool {
         switch feature {
-        case .cloudSync, .cloudOCR, .premiumTools, .multiDevice, .cloudHistory, .accountUpgrade:
+        case .cloudSync, .cloudOCR, .premiumTools, .trips, .multiDevice, .cloudHistory, .accountUpgrade:
             return isUnlimited
         }
     }
@@ -431,5 +434,68 @@ final class PaywallCenter: ObservableObject {
     func present(_ feature: LumenPremiumFeature = .accountUpgrade) {
         self.feature = feature
         isPresented = true
+    }
+}
+
+enum TripAccess {
+    static var isAllowed: Bool {
+        EntitlementStore.shared.canUse(.trips)
+    }
+
+    /// Returns `true` when the current account may use the trip planner.
+    /// Free users see the existing membership paywall instead.
+    @discardableResult
+    static func require() -> Bool {
+        if isAllowed { return true }
+        PaywallCenter.shared.present(.trips)
+        return false
+    }
+}
+
+/// Replaces a trip `NavigationLink` with the membership paywall for free users,
+/// matching the locked-tile pattern used by premium tools.
+struct TripGatedLink<Label: View>: View {
+    let destination: Route
+    @ViewBuilder var label: () -> Label
+    @EnvironmentObject private var entitlements: EntitlementStore
+
+    var body: some View {
+        if entitlements.canUse(.trips) {
+            NavigationLink(value: destination, label: label)
+        } else {
+            Button {
+                LumenHaptic.light()
+                PaywallCenter.shared.present(.trips)
+            } label: {
+                label()
+            }
+        }
+    }
+}
+
+/// Safety net for trip screens reached by route, sheet, or restored navigation.
+struct TripPremiumGate<Content: View>: View {
+    @EnvironmentObject private var entitlements: EntitlementStore
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if entitlements.canUse(.trips) {
+            content()
+        } else {
+            LumenEmptyState(
+                title: "旅程是会员功能",
+                message: "升级 Lumen Unlimited 后即可规划旅程。已有旅程数据仍会保存在本机。",
+                systemImage: "airplane.departure",
+                actionTitle: "查看会员",
+                action: { PaywallCenter.shared.present(.trips) }
+            )
+            .lumenCard()
+            .padding(LumenSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(LumenBackground())
+            .onAppear {
+                PaywallCenter.shared.present(.trips)
+            }
+        }
     }
 }
