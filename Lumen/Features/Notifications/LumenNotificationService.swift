@@ -98,6 +98,8 @@ final class LumenNotificationService {
         let allAssignments = (try? context.fetch(FetchDescriptor<Assignment>())) ?? []
         let allExams = (try? context.fetch(FetchDescriptor<Exam>())) ?? []
         let allVacations = (try? context.fetch(FetchDescriptor<Vacation>())) ?? []
+        let allTrips = (try? context.fetch(FetchDescriptor<Trip>())) ?? []
+        let allTripEvents = (try? context.fetch(FetchDescriptor<TripEvent>())) ?? []
 
         if prefs.assignmentNotificationsEnabled {
             for assignment in allAssignments where !assignment.done {
@@ -223,9 +225,74 @@ final class LumenNotificationService {
             }
         }
 
-        for request in (vacationReminders + requests).prefix(60) {
+        var tripReminders: [UNNotificationRequest] = []
+        if prefs.tripNotificationsEnabled {
+            tripReminders.append(contentsOf: tripRequests(
+                trips: allTrips,
+                events: allTripEvents,
+                now: now,
+                horizon: horizon,
+                prefs: prefs
+            ))
+        }
+
+        for request in (vacationReminders + tripReminders + requests).prefix(60) {
             try? await center.add(request)
         }
+    }
+
+    private func tripRequests(
+        trips: [Trip],
+        events: [TripEvent],
+        now: Date,
+        horizon: Date,
+        prefs: AppPreferences
+    ) -> [UNNotificationRequest] {
+        var requests: [UNNotificationRequest] = []
+        let offsets = prefs.tripTemplateMinutes.isEmpty ? ReminderPreset.tripDefaults : prefs.tripTemplateMinutes
+
+        for trip in trips {
+            let start = trip.startDateTime
+            for offset in offsets {
+                guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: start) else { continue }
+                let fire = prefs.deferredNotificationDate(date)
+                guard fire > now, fire < horizon else { continue }
+                let content = makeContent(
+                    prefs: prefs,
+                    kind: "trip",
+                    id: trip.id,
+                    title: "旅程提醒",
+                    body: "\(trip.title.isEmpty ? "未命名旅程" : trip.title) · \(ReminderText.offsetLabel(offset))后出发",
+                    hiddenBody: "有一段旅程即将出发，点击查看详情。",
+                    exam: false
+                )
+                requests.append(request(id: "trip.\(trip.id).\(offset)", content: content, date: fire))
+            }
+        }
+
+        for event in events where !event.isList {
+            let start = event.startDateTime
+            for offset in offsets {
+                guard let date = Calendar.current.date(byAdding: .minute, value: -offset, to: start) else { continue }
+                let fire = prefs.deferredNotificationDate(date)
+                guard fire > now, fire < horizon else { continue }
+                let title = event.title.isEmpty ? event.kindInfo.title : event.title
+                let content = makeContent(
+                    prefs: prefs,
+                    kind: "tripEvent",
+                    id: event.id,
+                    title: "旅程日程提醒",
+                    body: [title, event.place.name, "\(ReminderText.offsetLabel(offset))后开始"]
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " · "),
+                    hiddenBody: "有一项旅程安排即将开始，点击查看详情。",
+                    exam: false
+                )
+                requests.append(request(id: "tripEvent.\(event.id).\(offset)", content: content, date: fire))
+            }
+        }
+
+        return requests
     }
 
     func sendTest(kind: Int, after seconds: TimeInterval) async -> Bool {

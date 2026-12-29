@@ -287,6 +287,16 @@ struct VacationSettingsView: View {
                     )
                 )
                 Toggle(
+                    "主页显示假期卡片",
+                    isOn: Binding(
+                        get: { prefs.vacationShowOnHome },
+                        set: {
+                            prefs.vacationShowOnHome = $0
+                            try? context.save()
+                        }
+                    )
+                )
+                Toggle(
                     "主页显示假期结束倒计时",
                     isOn: Binding(
                         get: { prefs.vacationShowCountdown },

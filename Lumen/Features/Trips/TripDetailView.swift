@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Combine
+import CoreLocation
 import Foundation
 
 enum TripDetailTab: String, CaseIterable, Identifiable {
@@ -185,44 +186,27 @@ struct TripDetailView: View {
             }
         }
         .background(LumenBackground())
-        .safeAreaInset(edge: .bottom) {
-            tripTabBar
-        }
-    }
-
-    private var tripTabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(TripDetailTab.allCases) { tab in
-                Button {
-                    withAnimation(.snappy(duration: 0.2)) {
+        .toolbar {
+            ToolbarItemGroup(placement: .bottomBar) {
+                ForEach(TripDetailTab.allCases) { tab in
+                    Button {
                         selectedTab = tab
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 17, weight: .semibold))
+                            Text(tab.title)
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 18, weight: .semibold))
-                        Text(tab.title)
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .foregroundStyle(selectedTab == tab ? Color.lumenAccent : Color.lumenInkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(selectedTab == tab ? Color.lumenAccentSoft : Color.clear)
-                    )
+                    .tint(selectedTab == tab ? Color.lumenAccent : Color.lumenInkSecondary)
+                    .accessibilityLabel(tab.title)
+                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
             }
         }
-        .padding(6)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.lumenHairline, lineWidth: 0.5)
-        )
-        .padding(.horizontal, LumenSpacing.lg)
-        .padding(.bottom, 6)
+        .toolbarBackground(.automatic, for: .bottomBar)
     }
 
     private func open(_ event: TripEvent) {
@@ -237,6 +221,9 @@ struct TripDetailView: View {
         for event in trip.events {
             for name in event.photoFileNames {
                 LumenFiles.deleteTripPhoto(named: name)
+            }
+            if !event.badgeFileName.isEmpty {
+                LumenFiles.deleteTripPhoto(named: event.badgeFileName)
             }
             for name in event.attachmentNames {
                 LumenFiles.deleteResource(named: name)
@@ -259,6 +246,12 @@ private struct TripPlanningTab: View {
     let events: [TripEvent]
     let now: Date
     var onOpen: (TripEvent) -> Void
+
+    @Query private var preferences: [AppPreferences]
+
+    private var showTravelGaps: Bool {
+        preferences.first?.tripShowTravelGaps ?? true
+    }
 
     private var days: [Date] {
         let calendar = Calendar.current
@@ -316,48 +309,58 @@ private struct TripPlanningTab: View {
                         .foregroundStyle(Color.lumenInkTertiary)
                 }
 
-                let allDay = dayEvents.filter(\.isAllDay)
-                let timed = dayEvents.filter { !$0.isAllDay }
-
-                if !allDay.isEmpty {
-                    dayPart(title: "全天", symbol: "sun.max", events: allDay)
+                let ordered = dayEvents.sorted { lhs, rhs in
+                    let left = lhs.segment(on: day)?.start ?? lhs.startMinute
+                    let right = rhs.segment(on: day)?.start ?? rhs.startMinute
+                    if left == right { return lhs.endDateTime < rhs.endDateTime }
+                    return left < right
                 }
-                ForEach(TripDayPart.timedParts) { part in
-                    let partEvents = timed.filter { event in
-                        let start = event.segment(on: day)?.start ?? event.startMinute
-                        return part.range.contains(start)
-                    }
-                    if !partEvents.isEmpty {
-                        dayPart(title: part.title, symbol: part.symbol, events: partEvents)
-                    }
+                dayEventList(ordered, day: day)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dayEventList(_ ordered: [TripEvent], day: Date) -> some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            ForEach(Array(ordered.enumerated()), id: \.element.id) { index, event in
+                let part = dayPart(for: event, day: day)
+                if index == 0 || dayPart(for: ordered[index - 1], day: day) != part {
+                    dayPartHeader(part)
+                }
+                TripEventRow(event: event, now: now) {
+                    onOpen(event)
+                }
+                if showTravelGaps, index < ordered.count - 1 {
+                    TripTravelGapView(from: event, to: ordered[index + 1])
                 }
             }
         }
     }
 
-    private func dayPart(title: String, symbol: String, events: [TripEvent]) -> some View {
-        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.caption)
-                Text(title)
-                    .font(.caption.weight(.bold))
-            }
-            .foregroundStyle(Color.lumenInkSecondary)
-            .padding(.leading, 2)
+    private func dayPart(for event: TripEvent, day: Date) -> TripDayPart {
+        if event.isAllDay { return .allDay }
+        let start = event.segment(on: day)?.start ?? event.startMinute
+        if TripDayPart.morning.range.contains(start) { return .morning }
+        if TripDayPart.afternoon.range.contains(start) { return .afternoon }
+        return .evening
+    }
 
-            VStack(spacing: LumenSpacing.sm) {
-                ForEach(events) { event in
-                    TripEventRow(event: event, now: now) {
-                        onOpen(event)
-                    }
-                }
-            }
+    private func dayPartHeader(_ part: TripDayPart) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: part.symbol)
+                .font(.caption)
+            Text(part.title)
+                .font(.caption.weight(.bold))
         }
+        .foregroundStyle(Color.lumenInkSecondary)
+        .padding(.leading, 2)
+        .padding(.top, 4)
     }
 }
 
 private enum TripDayPart: String, CaseIterable, Identifiable {
+    case allDay
     case morning
     case afternoon
     case evening
@@ -366,6 +369,7 @@ private enum TripDayPart: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .allDay: return "全天"
         case .morning: return "上午"
         case .afternoon: return "下午"
         case .evening: return "晚上"
@@ -374,6 +378,7 @@ private enum TripDayPart: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .allDay: return "sun.max"
         case .morning: return "sunrise"
         case .afternoon: return "sun.max"
         case .evening: return "moon.stars"
@@ -382,13 +387,12 @@ private enum TripDayPart: String, CaseIterable, Identifiable {
 
     var range: Range<Int> {
         switch self {
+        case .allDay: return 0..<24 * 60
         case .morning: return 0..<12 * 60
         case .afternoon: return 12 * 60..<18 * 60
         case .evening: return 18 * 60..<24 * 60
         }
     }
-
-    static let timedParts: [TripDayPart] = [.morning, .afternoon, .evening]
 }
 
 // MARK: - Summary
@@ -600,21 +604,7 @@ private struct TripEventRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(alignment: .top, spacing: LumenSpacing.md) {
-                VStack(spacing: 4) {
-                    Image(systemName: event.kindInfo.symbol)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(accent)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(Color.lumenAccentSoft(event.kindInfo.accentKey))
-                        )
-                    if !event.photoFileNames.isEmpty, let photo = event.photoFileNames.first {
-                        TripEventPhotoView(fileName: photo)
-                            .frame(width: 36, height: 36)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                }
+                TripEventIconBadge(event: event, accent: accent)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -690,6 +680,73 @@ private struct TripEventRow: View {
                 .font(.caption2)
                 .foregroundStyle(Color.lumenInkTertiary)
                 .monospacedDigit()
+        }
+    }
+}
+
+private struct TripEventIconBadge: View {
+    let event: TripEvent
+    let accent: Color
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Image(systemName: event.kindInfo.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(accent)
+                .frame(width: 36, height: 36)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.lumenAccentSoft(event.kindInfo.accentKey))
+                )
+            if !event.badgeFileName.isEmpty {
+                TripEventPhotoView(fileName: event.badgeFileName)
+                    .frame(width: 22, height: 22)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Color.lumenSurface, lineWidth: 1.5))
+                    .offset(x: 8, y: 8)
+            }
+        }
+        .frame(width: event.badgeFileName.isEmpty ? 36 : 44, height: event.badgeFileName.isEmpty ? 36 : 44, alignment: .topLeading)
+    }
+}
+
+private struct TripTravelGapView: View {
+    let from: TripEvent
+    let to: TripEvent
+
+    @State private var estimate: TripTravelEstimate?
+    @State private var isLoading = false
+
+    var body: some View {
+        Group {
+            if let start = from.place.coordinate, let end = to.place.coordinate {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down")
+                        .font(.caption2.weight(.bold))
+                    if let estimate {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(estimate.distanceLabel)
+                                .font(.caption.weight(.semibold))
+                            if let duration = estimate.durationLabel {
+                                Text(duration)
+                                    .font(.caption2)
+                            }
+                        }
+                    } else if isLoading {
+                        Text("正在计算路程…")
+                            .font(.caption)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Color.lumenInkSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .task(id: "\(from.id)-\(to.id)-\(start.latitude)-\(end.latitude)") {
+                    isLoading = true
+                    estimate = await TripTravelService.estimate(from: start, to: end)
+                    isLoading = false
+                }
+            }
         }
     }
 }

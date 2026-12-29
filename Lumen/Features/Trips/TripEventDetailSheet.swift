@@ -385,6 +385,9 @@ struct TripEventDetailSheet: View {
         for name in event.photoFileNames {
             LumenFiles.deleteTripPhoto(named: name)
         }
+        if !event.badgeFileName.isEmpty {
+            LumenFiles.deleteTripPhoto(named: event.badgeFileName)
+        }
         for name in event.attachmentNames {
             LumenFiles.deleteResource(named: name)
         }

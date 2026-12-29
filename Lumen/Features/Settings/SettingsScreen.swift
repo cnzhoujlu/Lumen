@@ -87,6 +87,7 @@ private struct SettingsForm: View {
     @AppStorage("lumen.entrySortAscending") private var sortAscending = true
     @AppStorage("lumen.home.showMagicCards") private var showMagicCards = true
     @Query private var vacations: [Vacation]
+    @Query(sort: \Trip.startDate) private var trips: [Trip]
 
     private var vacationLinkValue: String {
         if let active = vacations.first(where: { $0.isActive() }) {
@@ -99,6 +100,13 @@ private struct SettingsForm: View {
             return upcoming.name
         }
         return vacations.isEmpty ? "未设置" : "\(vacations.count) 个"
+    }
+
+    private var tripLinkValue: String {
+        if trips.isEmpty { return "未创建" }
+        let active = trips.filter { $0.status() == .active }.count
+        if active > 0 { return "\(active) 段进行中" }
+        return "\(trips.count) 段"
     }
 
     var body: some View {
@@ -158,10 +166,30 @@ private struct SettingsForm: View {
                 NavigationLink(value: Route.vacationSettings) {
                     LabeledContent("假期模式设置", value: vacationLinkValue)
                 }
+                Toggle("主页显示假期卡片", isOn: $prefs.vacationShowOnHome)
             } header: {
                 Text("假期模式")
             } footer: {
-                Text("设置假期名称与起止时间。假期期间考试卡片会按规则隐藏，主页会显示假期结束倒计时；仍可正常添加考试，假期内出现考试后考试卡片会自动恢复。")
+                Text("假期模式免费可用。到达起止时间后会自动进入假期模式。隐藏考试卡片、倒计时和假期作业工具仍在「假期模式设置」中调整。")
+            }
+
+            Section {
+                TripGatedLink(destination: Route.tripList) {
+                    LabeledContent("旅程列表", value: tripLinkValue)
+                }
+                Toggle("主页显示旅程", isOn: $prefs.tripShowOnHome)
+                Toggle("时间线显示旅程日程", isOn: $prefs.tripShowOnTimeline)
+                Toggle("规划页显示相邻事件路程", isOn: $prefs.tripShowTravelGaps)
+                Picker("地点搜索默认范围", selection: $prefs.tripDefaultSearchRadiusMeters) {
+                    Text("附近 5 公里").tag(5_000.0)
+                    Text("附近 10 公里").tag(10_000.0)
+                    Text("附近 25 公里").tag(25_000.0)
+                    Text("附近 50 公里").tag(50_000.0)
+                }
+            } header: {
+                Text("旅程")
+            } footer: {
+                Text("旅程规划属于 Lumen Unlimited。关闭主页或时间线显示不会删除已有旅程。规划页会优先使用地图返回的路程和步行/驾车时间，无法取得路线时只显示直线距离。")
             }
 
             Section {
@@ -468,7 +496,12 @@ private struct SettingsForm: View {
             String(prefs.examUrgentHours),
             prefs.gpaSyncEnabled.description,
             prefs.ledgerSyncEnabled.description,
-            prefs.cineSyncEnabled.description
+            prefs.cineSyncEnabled.description,
+            prefs.vacationShowOnHome.description,
+            prefs.tripShowOnHome.description,
+            prefs.tripShowOnTimeline.description,
+            prefs.tripShowTravelGaps.description,
+            String(prefs.tripDefaultSearchRadiusMeters)
         ].joined(separator: "|")
     }
 
@@ -590,6 +623,17 @@ private struct NotificationForm: View {
                 }
 
                 Section {
+                    Toggle("旅程提醒", isOn: $prefs.tripNotificationsEnabled)
+                    if prefs.tripNotificationsEnabled {
+                        ScheduleTemplateEditor(offsets: $prefs.tripTemplateMinutes)
+                    }
+                } header: {
+                    Text("旅程")
+                } footer: {
+                    Text("按所选提前量提醒旅程出发，以及尚未开始的旅程事件。旅程功能需要 Lumen Unlimited。")
+                }
+
+                Section {
                     Toggle("安静时段", isOn: $prefs.quietHoursEnabled)
                     if prefs.quietHoursEnabled {
                         DatePicker(
@@ -641,6 +685,7 @@ private struct NotificationForm: View {
         .lumenAnimate(prefs.scheduleNotificationsEnabled)
         .lumenAnimate(prefs.noticeNotificationsEnabled)
         .lumenAnimate(prefs.vacationNotificationsEnabled)
+        .lumenAnimate(prefs.tripNotificationsEnabled)
         .lumenAnimate(prefs.quietHoursEnabled)
     }
 
@@ -651,10 +696,12 @@ private struct NotificationForm: View {
             prefs.scheduleNotificationsEnabled.description,
             prefs.noticeNotificationsEnabled.description,
             prefs.vacationNotificationsEnabled.description,
+            prefs.tripNotificationsEnabled.description,
             prefs.assignmentTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.examTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.scheduleTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.noticeTemplateMinutes.map(String.init).joined(separator: ","),
+            prefs.tripTemplateMinutes.map(String.init).joined(separator: ","),
             prefs.quietHoursEnabled.description,
             String(prefs.quietStartMinute),
             String(prefs.quietEndMinute),

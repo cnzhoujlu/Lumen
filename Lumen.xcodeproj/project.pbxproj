@@ -707,6 +707,10 @@
 			isa = PBXBuildFile;
 			fileRef = 8368EDF9B6662DC45EABF5DF /* TripPlaceSearchView.swift */;
 		};
+		A61A4E11C0FFEE0000000001 /* TripTravelService.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A61A4E11C0FFEE0000000002 /* TripTravelService.swift */;
+		};
 		31EAEBB6086361E0AAEE4A6B /* TripTimelineTab.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = AF3DB32A6C9C4848A48D2255 /* TripTimelineTab.swift */;
@@ -1897,6 +1901,12 @@
 			path = "TripPlaceSearchView.swift";
 			sourceTree = "<group>";
 		};
+		A61A4E11C0FFEE0000000002 /* TripTravelService.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "TripTravelService.swift";
+			sourceTree = "<group>";
+		};
 		AF3DB32A6C9C4848A48D2255 /* TripTimelineTab.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -2609,6 +2619,7 @@
 				EDF80E1AE2491C86D7C7FCDD,
 				F56385D945B4DB11282DCCB2,
 				8368EDF9B6662DC45EABF5DF,
+				A61A4E11C0FFEE0000000002,
 				AF3DB32A6C9C4848A48D2255,
 			);
 			name = Trips;
@@ -2986,6 +2997,7 @@
 				DDBEB9FDBC6E34B75DFCFF0B,
 				2C4510A7CC0EAEEAFF798F47,
 				C60589DBFAD63817017894E1,
+				A61A4E11C0FFEE0000000001,
 				31EAEBB6086361E0AAEE4A6B,
 				D33658F32FBCD8A65477F04C,
 			);

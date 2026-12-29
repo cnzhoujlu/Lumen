@@ -27,6 +27,8 @@ struct TripEventEditorView: View {
     @State private var priceItems: [TripPriceItem]
     @State private var currencyCode: String
     @State private var photoFileNames: [String]
+    @State private var badgeFileName: String
+    @State private var badgeItem: PhotosPickerItem?
     @State private var attachmentNames: [String]
     @State private var linkURL: String
     @State private var notes: String
@@ -38,6 +40,7 @@ struct TripEventEditorView: View {
     @State private var tripCenterCoordinate: CLLocationCoordinate2D?
 
     private let originalPhotoFileNames: [String]
+    private let originalBadgeFileName: String
     private let originalAttachmentNames: [String]
 
     private enum PlaceTarget: String, Identifiable {
@@ -88,10 +91,12 @@ struct TripEventEditorView: View {
         _priceItems = State(initialValue: editing?.priceItems ?? [])
         _currencyCode = State(initialValue: editing?.currencyCode ?? "CNY")
         _photoFileNames = State(initialValue: editing?.photoFileNames ?? [])
+        _badgeFileName = State(initialValue: editing?.badgeFileName ?? "")
         _attachmentNames = State(initialValue: editing?.attachmentNames ?? [])
         _linkURL = State(initialValue: editing?.linkURL ?? "")
         _notes = State(initialValue: editing?.notes ?? "")
         originalPhotoFileNames = editing?.photoFileNames ?? []
+        originalBadgeFileName = editing?.badgeFileName ?? ""
         originalAttachmentNames = editing?.attachmentNames ?? []
     }
 
@@ -104,6 +109,11 @@ struct TripEventEditorView: View {
     private var usesEndpoints: Bool { isTrain || isFerry || isCar }
 
     private var calendar: Calendar { Calendar.current }
+
+    private var defaultSearchRadiusMeters: Double {
+        let prefs = (try? context.fetch(FetchDescriptor<AppPreferences>()))?.first
+        return prefs?.tripDefaultSearchRadiusMeters ?? 10_000
+    }
 
     private var startDateTime: Date {
         calendar.date(
@@ -176,9 +186,10 @@ struct TripEventEditorView: View {
     var body: some View {
         Form {
             basicSection
+            locationSection
+            badgeSection
             timeSection
             typeSpecificSections
-            locationSection
             priceSection
             mediaSection
             linkAndNotesSection
@@ -233,7 +244,8 @@ struct TripEventEditorView: View {
                 TripPlacePickerView(
                     title: placeSheetTitle(target),
                     kindInfo: target == .location ? kindInfo : TripEventCatalog.endpoint,
-                    initialCoordinate: placeSheetInitialCoordinate(target)
+                    initialCoordinate: placeSheetInitialCoordinate(target),
+                    defaultRadiusMeters: defaultSearchRadiusMeters
                 ) { place in
                     applyPlace(place, to: target)
                 }
@@ -251,6 +263,9 @@ struct TripEventEditorView: View {
         }
         .onChange(of: photoItems) { _, items in
             loadPhotos(items)
+        }
+        .onChange(of: badgeItem) { _, item in
+            loadBadge(item)
         }
         .alert("无法添加文件", isPresented: Binding(
             get: { !importError.isEmpty },
@@ -524,6 +539,48 @@ struct TripEventEditorView: View {
         }
     }
 
+    // MARK: Badge
+
+    private var badgeSection: some View {
+        Section {
+            HStack(spacing: LumenSpacing.md) {
+                eventTypeIconPreview
+                if !badgeFileName.isEmpty {
+                    TripEventPhotoView(fileName: badgeFileName)
+                        .frame(width: 36, height: 36)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.lumenHairline, lineWidth: 0.5))
+                }
+                Spacer(minLength: 0)
+                PhotosPicker(selection: $badgeItem, matching: .images) {
+                    Text(badgeFileName.isEmpty ? "添加圆形图片" : "更换圆形图片")
+                }
+            }
+            if !badgeFileName.isEmpty {
+                Button("移除圆形图片", role: .destructive) {
+                    badgeFileName = ""
+                    badgeItem = nil
+                }
+                .font(.caption)
+            }
+        } header: {
+            Text("事件标识")
+        } footer: {
+            Text("圆形图片会和事件类型图标并列显示。不添加时，规划页只显示圆角矩形图标。")
+        }
+    }
+
+    private var eventTypeIconPreview: some View {
+        Image(systemName: kindInfo.symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(Color.lumenAccentDeep(kindInfo.accentKey))
+            .frame(width: 36, height: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Color.lumenAccentSoft(kindInfo.accentKey))
+            )
+    }
+
     // MARK: Location
 
     private var locationSection: some View {
@@ -556,6 +613,7 @@ struct TripEventEditorView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.lumenInkTertiary)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if !location.isEmpty {
@@ -797,10 +855,25 @@ struct TripEventEditorView: View {
 
     private func applyPlace(_ place: TripPlace, to target: PlaceTarget) {
         switch target {
-        case .location: location = place
-        case .origin: details.origin = place
-        case .destination: details.destination = place
+        case .location:
+            location = place
+            fillTitleFromMapPlaceIfNeeded(place)
+        case .origin:
+            details.origin = place
+            fillTitleFromMapPlaceIfNeeded(place)
+        case .destination:
+            details.destination = place
+            fillTitleFromMapPlaceIfNeeded(place)
         }
+    }
+
+    private func fillTitleFromMapPlaceIfNeeded(_ place: TripPlace) {
+        guard place.category == "地图选点" else { return }
+        let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard typed.isEmpty else { return }
+        let placeName = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !placeName.isEmpty else { return }
+        title = placeName
     }
 
     // MARK: Bindings / time
@@ -884,6 +957,7 @@ struct TripEventEditorView: View {
                 priceItems: priceItems,
                 currencyCode: currencyCode,
                 photoFileNames: photoFileNames,
+                badgeFileName: badgeFileName,
                 attachmentNames: attachmentNames,
                 linkURL: linkURL.trimmingCharacters(in: .whitespacesAndNewlines),
                 notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -905,12 +979,16 @@ struct TripEventEditorView: View {
             target.priceItems = priceItems
             target.currencyCode = currencyCode
             target.photoFileNames = photoFileNames
+            target.badgeFileName = badgeFileName
             target.attachmentNames = attachmentNames
             target.linkURL = linkURL.trimmingCharacters(in: .whitespacesAndNewlines)
             target.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             target.updatedAt = .now
             for name in originalPhotoFileNames where !photoFileNames.contains(name) {
                 LumenFiles.deleteTripPhoto(named: name)
+            }
+            if !originalBadgeFileName.isEmpty, originalBadgeFileName != badgeFileName {
+                LumenFiles.deleteTripPhoto(named: originalBadgeFileName)
             }
             for name in originalAttachmentNames where !attachmentNames.contains(name) {
                 LumenFiles.deleteResource(named: name)
@@ -927,6 +1005,20 @@ struct TripEventEditorView: View {
     }
 
     // MARK: Photos / files
+
+    private func loadBadge(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = UIImage(data: data),
+               let name = LumenFiles.saveTripPhoto(image) {
+                await MainActor.run {
+                    badgeFileName = name
+                    badgeItem = nil
+                }
+            }
+        }
+    }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }

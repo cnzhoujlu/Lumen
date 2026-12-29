@@ -540,6 +540,9 @@ final class TripEvent {
     var listJSON: String = ""
     var currencyCode: String = "CNY"
     var photoFileNames: [String] = []
+    /// Optional circular identifier image shown beside the event-type icon.
+    /// Empty means the planning row shows only the rounded-rectangle icon.
+    var badgeFileName: String = ""
     var attachmentNames: [String] = []
     var linkURL: String = ""
     var notes: String = ""
@@ -562,6 +565,7 @@ final class TripEvent {
         listItems: [TripListItem] = [],
         currencyCode: String = "CNY",
         photoFileNames: [String] = [],
+        badgeFileName: String = "",
         attachmentNames: [String] = [],
         linkURL: String = "",
         notes: String = "",
@@ -583,6 +587,7 @@ final class TripEvent {
         self.listJSON = TripJSON.encode(listItems)
         self.currencyCode = currencyCode
         self.photoFileNames = photoFileNames
+        self.badgeFileName = badgeFileName
         self.attachmentNames = attachmentNames
         self.linkURL = linkURL
         self.notes = notes

@@ -229,6 +229,7 @@ struct ReminderPreset: Identifiable, Hashable, Sendable {
     static let examDefaults: [Int] = [10080, 2880, 120, 30]
     static let scheduleDefaults: [Int] = [1440, 60, 15]
     static let noticeDefaults: [Int] = [1440, 60, 10]
+    static let tripDefaults: [Int] = [1_440, 120, 30]
 
     /// Every offset the editor offers, ordered from earliest to latest.
     static let editable: [Int] = [5, 10, 15, 30, 60, 120, 360, 720, 1_440, 2_880, 4_320, 10_080]

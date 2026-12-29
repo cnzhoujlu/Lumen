@@ -1078,6 +1078,11 @@ final class AppPreferences {
     var useChineseCountdownUnits: Bool
     var vacationHideExamCard: Bool = true
     var vacationShowCountdown: Bool = true
+    var vacationShowOnHome: Bool = true
+    var tripShowOnHome: Bool = true
+    var tripShowOnTimeline: Bool = true
+    var tripShowTravelGaps: Bool = true
+    var tripDefaultSearchRadiusMeters: Double = 10_000
 
     // Notifications
     var notificationsEnabled: Bool
@@ -1086,10 +1091,12 @@ final class AppPreferences {
     var scheduleNotificationsEnabled: Bool
     var noticeNotificationsEnabled: Bool
     var vacationNotificationsEnabled: Bool = true
+    var tripNotificationsEnabled: Bool = true
     var assignmentTemplateMinutes: [Int]
     var examTemplateMinutes: [Int]
     var scheduleTemplateMinutes: [Int]
     var noticeTemplateMinutes: [Int]
+    var tripTemplateMinutes: [Int] = [1_440, 120, 30]
     var quietHoursEnabled: Bool
     var quietStartMinute: Int
     var quietEndMinute: Int
@@ -1143,6 +1150,11 @@ final class AppPreferences {
         useChineseCountdownUnits = false
         vacationHideExamCard = true
         vacationShowCountdown = true
+        vacationShowOnHome = true
+        tripShowOnHome = true
+        tripShowOnTimeline = true
+        tripShowTravelGaps = true
+        tripDefaultSearchRadiusMeters = 10_000
 
         notificationsEnabled = true
         assignmentNotificationsEnabled = true
@@ -1150,10 +1162,12 @@ final class AppPreferences {
         scheduleNotificationsEnabled = true
         noticeNotificationsEnabled = true
         vacationNotificationsEnabled = true
+        tripNotificationsEnabled = true
         assignmentTemplateMinutes = ReminderPreset.assignmentDefaults
         examTemplateMinutes = ReminderPreset.examDefaults
         scheduleTemplateMinutes = ReminderPreset.scheduleDefaults
         noticeTemplateMinutes = ReminderPreset.noticeDefaults
+        tripTemplateMinutes = ReminderPreset.tripDefaults
         quietHoursEnabled = false
         quietStartMinute = 23 * 60
         quietEndMinute = 7 * 60
