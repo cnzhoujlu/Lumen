@@ -23,6 +23,8 @@ struct HomeScreen: View {
     @AppStorage("lumen.home.showMagicCards") private var showMagicCards = true
 
     private var prefs: AppPreferences? { preferences.first }
+    private var assignmentLayout: EntryLayoutStyle { prefs?.assignmentLayout ?? .vertical }
+    private var examLayout: EntryLayoutStyle { prefs?.examLayout ?? .vertical }
 
     private var isPad: Bool { horizontalSizeClass == .regular }
 
@@ -140,6 +142,9 @@ struct HomeScreen: View {
         .onAppear {
             updateWidgetSnapshot()
         }
+        .lumenAnimate(showMagicCards)
+        .lumenAnimate(assignmentLayout)
+        .lumenAnimate(examLayout)
     }
 
     /// Keeps the widget / Live Activity data in sync with the most imminent
@@ -321,13 +326,17 @@ struct HomeScreen: View {
 
     @ViewBuilder
     private var quickAccessSection: some View {
-        if showMagicCards {
-            HStack(spacing: LumenSpacing.md) {
-                magicQuickCard
+        Group {
+            if showMagicCards {
+                HStack(spacing: LumenSpacing.md) {
+                    magicQuickCard
+                    vocabQuickCard
+                }
+                .transition(.opacity)
+            } else {
                 vocabQuickCard
+                    .transition(.opacity)
             }
-        } else {
-            vocabQuickCard
         }
     }
 
@@ -390,6 +399,18 @@ struct HomeScreen: View {
         ) {
             if visibleAssignments.isEmpty {
                 EmptyModuleRow(text: "添加作业后，会在这里显示最近截止时间。", actionTitle: "添加作业", route: .assignmentForm)
+            } else if assignmentLayout == .horizontal {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: LumenSpacing.md) {
+                        ForEach(visibleAssignments) { assignment in
+                            NavigationLink(value: Route.assignmentList) {
+                                AssignmentMiniCard(assignment: assignment, now: now)
+                            }
+                            .buttonStyle(LumenPressStyle())
+                        }
+                    }
+                }
+                .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleAssignments.enumerated()), id: \.element.id) { index, assignment in
@@ -402,6 +423,7 @@ struct HomeScreen: View {
                         }
                     }
                 }
+                .transition(.opacity)
             }
         }
     }
@@ -419,6 +441,18 @@ struct HomeScreen: View {
         ) {
             if visibleExams.isEmpty {
                 EmptyModuleRow(text: "添加考试后，会显示日期、考场与倒计时。", actionTitle: "添加考试", route: .examForm)
+            } else if examLayout == .horizontal {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: LumenSpacing.md) {
+                        ForEach(visibleExams) { exam in
+                            NavigationLink(value: Route.examList) {
+                                ExamMiniCard(exam: exam, now: now)
+                            }
+                            .buttonStyle(LumenPressStyle())
+                        }
+                    }
+                }
+                .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleExams.enumerated()), id: \.element.id) { index, exam in
@@ -431,6 +465,7 @@ struct HomeScreen: View {
                         }
                     }
                 }
+                .transition(.opacity)
             }
         }
     }
@@ -807,8 +842,10 @@ private struct PromotedCard: View {
         else if calendar.isDateInTomorrow(target) { day = "明天" }
         else { day = LumenText.shortDate(target) }
         let minute = calendar.component(.hour, from: target) * 60 + calendar.component(.minute, from: target)
-        return "\(day) \(LumenText.timeLabel(minute))"
+        return "\(day) \(LumenText.timeLabel(minute, clock24h: clock24h))"
     }
+
+    @Environment(\.lumenClock24h) private var clock24h
 }
 
 // MARK: - Rows
@@ -817,19 +854,24 @@ struct AssignmentRowView: View {
     let assignment: Assignment
     let now: Date
     @Environment(\.modelContext) private var context
+    @Environment(\.lumenClock24h) private var clock24h
+    @Environment(\.lumenAssignmentUrgentHours) private var urgentHours
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var overdue: Bool { assignment.dueDateTime < now && !assignment.done }
 
     private var urgent: Bool {
-        ScheduleEngine.isAssignmentUrgent(assignment, now: now, hours: 12) && assignment.dueDateTime >= now
+        ScheduleEngine.isAssignmentUrgent(assignment, now: now, hours: urgentHours) && assignment.dueDateTime >= now
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: LumenSpacing.md) {
             Button {
                 LumenHaptic.selection()
-                assignment.done.toggle()
-                assignment.updatedAt = .now
+                withAnimation(.lumenSettle(reduceMotion: reduceMotion)) {
+                    assignment.done.toggle()
+                    assignment.updatedAt = .now
+                }
                 try? context.save()
             } label: {
                 Image(systemName: assignment.done ? "checkmark.circle.fill" : "circle")
@@ -887,16 +929,18 @@ struct AssignmentRowView: View {
         if calendar.isDateInToday(assignment.dueDate) { day = "今天" }
         else if calendar.isDateInTomorrow(assignment.dueDate) { day = "明天" }
         else { day = LumenText.shortDate(assignment.dueDate) }
-        return "\(day) \(LumenText.timeLabel(assignment.dueMinute))"
+        return "\(day) \(LumenText.timeLabel(assignment.dueMinute, clock24h: clock24h))"
     }
 }
 
 struct ExamRowView: View {
     let exam: Exam
     let now: Date
+    @Environment(\.lumenClock24h) private var clock24h
+    @Environment(\.lumenExamUrgentHours) private var urgentHours
 
     private var urgent: Bool {
-        ScheduleEngine.isExamUrgent(exam, now: now, hours: 36)
+        ScheduleEngine.isExamUrgent(exam, now: now, hours: urgentHours)
     }
 
     var body: some View {
@@ -924,7 +968,7 @@ struct ExamRowView: View {
                     if urgent { AccentPill(text: "临近", accentKey: "violet") }
                 }
                 HStack(spacing: LumenSpacing.sm) {
-                    MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute))
+                    MetaLabel(systemImage: "clock", text: LumenText.timeRange(exam.startMinute, exam.endMinute, clock24h: clock24h))
                     if !exam.location.isEmpty {
                         MetaLabel(systemImage: "mappin.and.ellipse", text: exam.location)
                     }
@@ -963,6 +1007,8 @@ struct NoticeRowView: View {
     let notice: Notice
     let now: Date
     @Environment(\.modelContext) private var context
+    @Environment(\.lumenClock24h) private var clock24h
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .center, spacing: LumenSpacing.md) {
@@ -1007,7 +1053,9 @@ struct NoticeRowView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard !notice.read else { return }
-            notice.read = true
+            withAnimation(.lumenSettle(reduceMotion: reduceMotion)) {
+                notice.read = true
+            }
             try? context.save()
         }
         .accessibilityElement(children: .combine)
@@ -1029,7 +1077,79 @@ struct NoticeRowView: View {
         else if calendar.isDateInTomorrow(date) { day = "明天" }
         else { day = LumenText.shortDate(date) }
         let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        return "\(day) \(LumenText.timeLabel(minute))"
+        return "\(day) \(LumenText.timeLabel(minute, clock24h: clock24h))"
+    }
+}
+
+private struct AssignmentMiniCard: View {
+    let assignment: Assignment
+    let now: Date
+    @Environment(\.lumenClock24h) private var clock24h
+    @Environment(\.lumenAssignmentUrgentHours) private var urgentHours
+
+    private var overdue: Bool { assignment.dueDateTime < now && !assignment.done }
+    private var urgent: Bool {
+        ScheduleEngine.isAssignmentUrgent(assignment, now: now, hours: urgentHours) && assignment.dueDateTime >= now
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            Text(assignment.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.lumenInk)
+                .lineLimit(2)
+            if !assignment.effectiveCourseName.isEmpty {
+                Text(assignment.effectiveCourseName)
+                    .font(.caption)
+                    .foregroundStyle(Color.lumenInkSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            TrailingCountdown(
+                target: assignment.dueDateTime,
+                tint: overdue || urgent ? Color.lumenCoral : Color.lumenAccent,
+                size: 18
+            )
+            Text(LumenText.timeLabel(assignment.dueMinute, clock24h: clock24h))
+                .font(.caption2)
+                .foregroundStyle(Color.lumenInkTertiary)
+                .monospacedDigit()
+        }
+        .padding(LumenSpacing.md)
+        .frame(width: 168, height: 132, alignment: .leading)
+        .lumenSurface()
+    }
+}
+
+private struct ExamMiniCard: View {
+    let exam: Exam
+    let now: Date
+    @Environment(\.lumenClock24h) private var clock24h
+    @Environment(\.lumenExamUrgentHours) private var urgentHours
+
+    private var urgent: Bool {
+        ScheduleEngine.isExamUrgent(exam, now: now, hours: urgentHours)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LumenSpacing.sm) {
+            Text(exam.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.lumenInk)
+                .lineLimit(2)
+            Text(LumenText.timeRange(exam.startMinute, exam.endMinute, clock24h: clock24h))
+                .font(.caption)
+                .foregroundStyle(Color.lumenInkSecondary)
+            Spacer(minLength: 0)
+            TrailingCountdown(
+                target: exam.startDateTime,
+                tint: urgent ? Color.lumenCoral : Color.lumenMint,
+                size: 18
+            )
+        }
+        .padding(LumenSpacing.md)
+        .frame(width: 168, height: 132, alignment: .leading)
+        .lumenSurface()
     }
 }
 

@@ -14,6 +14,7 @@ struct LaunchSplashView: View {
     @State private var wordmark = false
     @State private var tagline = false
     @State private var exiting = false
+    @State private var overlayOpacity = 1.0
     @State private var finished = false
 
     var body: some View {
@@ -24,6 +25,7 @@ struct LaunchSplashView: View {
                 .offset(y: exiting && !reduceMotion ? -18 : 0)
                 .opacity(exiting ? 0 : 1)
         }
+        .opacity(overlayOpacity)
         .ignoresSafeArea()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Lumen")
@@ -117,6 +119,7 @@ struct LaunchSplashView: View {
             try? await Task.sleep(nanoseconds: 420_000_000)
             withAnimation(.easeInOut(duration: 0.2)) { exiting = true }
             try? await Task.sleep(nanoseconds: 220_000_000)
+            await fadeOutOverlay(duration: 0.22)
             finish()
             return
         }
@@ -131,7 +134,19 @@ struct LaunchSplashView: View {
         try? await Task.sleep(nanoseconds: 320_000_000)
         withAnimation(.easeInOut(duration: 0.34)) { exiting = true }
         try? await Task.sleep(nanoseconds: 340_000_000)
+        await fadeOutOverlay(duration: 0.48)
         finish()
+    }
+
+    /// After the mark has left and the canvas is white, dissolve the overlay so
+    /// the home screen can fade in instead of cutting in.
+    @MainActor
+    private func fadeOutOverlay(duration: Double) async {
+        withAnimation(.easeInOut(duration: duration)) {
+            overlayOpacity = 0
+        }
+        let nanos = UInt64((duration + 0.04) * 1_000_000_000)
+        try? await Task.sleep(nanoseconds: nanos)
     }
 
     private func finish() {

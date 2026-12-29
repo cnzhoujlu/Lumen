@@ -156,6 +156,7 @@ struct GlassCapsuleLabel: View {
 /// The one tinted control on a screen: a primary action.
 struct GlassProminentButtonStyle: ButtonStyle {
     var tint: Color = .lumenAccent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -165,8 +166,11 @@ struct GlassProminentButtonStyle: ButtonStyle {
             .frame(minHeight: 50)
             .lumenGlass(Capsule(), material: .thinMaterial, tint: tint)
             .opacity(configuration.isPressed ? 0.9 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.75), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(
+                reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.22, dampingFraction: 0.75),
+                value: configuration.isPressed
+            )
             .contentShape(Capsule())
     }
 }

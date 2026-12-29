@@ -74,6 +74,7 @@ struct MainTabView: View {
                     .padding(.trailing, LumenSpacing.xl)
                     .padding(.bottom, 78)
                 }
+                .transition(.opacity)
             }
 
             if let message = toast.message {
@@ -82,6 +83,8 @@ struct MainTabView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .lumenAnimate(isAtRoot)
+        .lumenAnimate(toast.message)
         .sheet(isPresented: $quickAddPresented) {
             QuickAddSheet { route in
                 quickAddPresented = false

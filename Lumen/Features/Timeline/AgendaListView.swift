@@ -8,6 +8,7 @@ struct AgendaListView: View {
     @Environment(ToastCenter.self) private var toast
     @Query(sort: \Course.name) private var courses: [Course]
     @Query(sort: \ScheduleItem.date) private var schedules: [ScheduleItem]
+    @Environment(\.lumenClock24h) private var clock24h
 
     @State private var tagFilter: String?
 
@@ -73,6 +74,7 @@ struct AgendaListView: View {
         .scrollIndicators(.hidden)
         .navigationTitle("日程与课程")
         .navigationBarTitleDisplayMode(.inline)
+        .lumenAnimate(tagFilter)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.scheduleForm) {
@@ -163,7 +165,7 @@ struct AgendaListView: View {
                         .foregroundStyle(Color.lumenInk)
                     HStack(spacing: LumenSpacing.md) {
                         MetaLabel(systemImage: "calendar", text: LumenText.shortDate(item.date))
-                        MetaLabel(systemImage: "clock", text: LumenText.timeRange(item.startMinute, item.endMinute))
+                        MetaLabel(systemImage: "clock", text: LumenText.timeRange(item.startMinute, item.endMinute, clock24h: clock24h))
                     }
                     if !item.location.isEmpty || !item.notes.isEmpty {
                         Text([item.location, item.notes].filter { !$0.isEmpty }.joined(separator: " · "))

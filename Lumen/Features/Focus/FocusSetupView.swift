@@ -66,7 +66,7 @@ struct FocusSetupView: View {
         .navigationTitle("专注模式")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if plannedMinutes == 45, let prefs = preferences.first {
+            if let prefs = preferences.first {
                 plannedMinutes = prefs.focusPlanMinutes
             }
         }
@@ -328,10 +328,25 @@ private struct FocusSettingsForm: View {
         }
         .scrollContentBackground(.hidden)
         .background(LumenBackground())
+        .onChange(of: prefs.focusPlanMinutes) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusGlobalGraceSeconds) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusBreakSeconds) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusAutoForgive) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusLeftWidget) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusCenterWidget) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusRightWidget) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusClock24h) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusShowSeconds) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusAccentKey) { _, _ in persistFocus() }
+        .onChange(of: prefs.focusBackgroundKey) { _, _ in persistFocus() }
         .onDisappear {
-            prefs.updatedAt = .now
-            try? context.save()
+            persistFocus()
         }
+    }
+
+    private func persistFocus() {
+        prefs.updatedAt = .now
+        try? context.save()
     }
 }
 

@@ -95,9 +95,19 @@ struct TimelineScreen: View {
             now = value
         }
         .task {
-            if let preferred = preferences.first?.defaultTimelineMode, preferred == .day {
-                mode = .day
-            }
+            applyPreferredMode()
+        }
+        .onChange(of: preferences.first?.defaultTimelineModeRaw) { _, _ in
+            applyPreferredMode()
+        }
+        .lumenAnimate(mode)
+    }
+
+    private func applyPreferredMode() {
+        let preferred = preferences.first?.defaultTimelineMode ?? .threeDay
+        guard preferred == .day || preferred == .threeDay else { return }
+        if preferred != mode {
+            setMode(preferred)
         }
     }
 
@@ -241,8 +251,10 @@ struct TimelineScreen: View {
         guard newMode != mode else { return }
         let anchor = visibleDays.first(where: { isToday($0) }) ?? pageStart
         let target = offset(for: anchor, mode: newMode)
-        mode = newMode
-        pageIndex = target
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            mode = newMode
+            pageIndex = target
+        }
     }
 
     // MARK: Day header
@@ -412,7 +424,7 @@ struct TimelineScreen: View {
     private var hourGutter: some View {
         VStack(spacing: 0) {
             ForEach(startHour..<endHour, id: \.self) { hour in
-                Text("\(ScheduleEngine.two(hour)):00")
+                Text(LumenText.timeLabel(hour * 60, clock24h: preferences.first?.clock24h ?? true))
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(Color.lumenInkTertiary)
                     .frame(width: gutterWidth, height: hourHeight, alignment: .topTrailing)
@@ -490,7 +502,7 @@ private struct TimelineDayColumn: View {
             }
 
             ForEach(agenda.deadlines) { deadline in
-                DeadlineMarkView(deadline: deadline, compact: width < 130)
+                DeadlineMarkView(deadline: deadline, compact: width < 130, clock24h: clock24h)
                     .offset(y: y(for: deadline.minute) - 10)
             }
 
@@ -612,19 +624,20 @@ private struct TimelineBlockCard: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(block.title)，\(LumenText.timeRange(block.startMinute, block.endMinute))")
+        .accessibilityLabel("\(block.title)，\(LumenText.timeRange(block.startMinute, block.endMinute, clock24h: clock24h))")
     }
 }
 
 private struct DeadlineMarkView: View {
     let deadline: TimelineDeadline
     let compact: Bool
+    var clock24h: Bool = true
 
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: "flag.fill")
                 .font(.system(size: 7))
-            Text(compact ? "\(LumenText.timeLabel(deadline.minute)) 截止" : "\(deadline.kind) · \(deadline.title)")
+            Text(compact ? "\(LumenText.timeLabel(deadline.minute, clock24h: clock24h)) 截止" : "\(deadline.kind) · \(deadline.title)")
                 .font(.system(size: 9, weight: .semibold))
                 .lineLimit(1)
         }
@@ -633,7 +646,7 @@ private struct DeadlineMarkView: View {
         .padding(.vertical, 2)
         .background(Capsule().fill(Color.lumenCoral))
         .padding(.leading, 2)
-        .accessibilityLabel("\(deadline.kind) \(deadline.title) \(LumenText.timeLabel(deadline.minute))")
+        .accessibilityLabel("\(deadline.kind) \(deadline.title) \(LumenText.timeLabel(deadline.minute, clock24h: clock24h))")
     }
 }
 
